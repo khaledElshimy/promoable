@@ -3,6 +3,233 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spin the Wheel · demo-spin · Soft Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* MODULE 1/6: styles.css (Soft Studio tokens v1) */
+:root{--p:#6C5CE7;--bg:#FFF8F3;--sf:#fff;--tx:#2D2A32;--mu:#6B6675;--bd:#ECE4F2;--ok:#2EB67D;--er:#E5484D;--pz:#F5B841;--sh:0 4px 16px rgba(45,42,50,.08);--shb:0 2px 6px rgba(108,92,231,.25);--ease:cubic-bezier(.22,1,.36,1)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:400 16px/1.4 Inter,system-ui,sans-serif}
+html[lang=ar] body{font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;line-height:1.6}
+.top{display:flex;justify-content:space-between;align-items:center;max-width:480px;margin:0 auto;padding:16px}
+.brand{font-weight:700;color:var(--p)}
+.lang{display:flex;gap:8px}
+.lang button{border:1px solid var(--bd);background:var(--sf);color:var(--tx);border-radius:999px;padding:6px 14px;font:inherit;font-size:14px;cursor:pointer}
+.lang button[aria-pressed=true]{background:var(--p);color:#fff;border-color:var(--p)}
+main{width:calc(100% - 32px);max-width:448px;margin:0 auto 24px;background:var(--sf);border-radius:20px;box-shadow:var(--sh);padding:24px}
+main section{display:none;text-align:center}
+main section.on{display:block;animation:in .25s var(--ease)}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+h1{font-size:28px;margin:0 0 8px}h2{font-size:20px;margin:0 0 8px}h1:focus,h2:focus{outline:none}
+p{color:var(--mu);margin:0 0 16px}
+.btn{width:100%;min-height:48px;border:0;border-radius:999px;background:var(--p);color:#fff;font:inherit;font-weight:700;box-shadow:var(--shb);cursor:pointer;transition:transform .15s}
+.btn:active{transform:scale(.98)}.btn:disabled{opacity:.6;cursor:default}
+.btn.ghost{background:transparent;color:var(--p);box-shadow:none;border:1px solid var(--bd);margin-block-start:8px}
+form{text-align:start}
+.f{display:block;font-size:14px;font-weight:500;margin:0 0 4px}
+input[type=text],input[type=email]{width:100%;min-height:44px;padding-inline:12px;border:1px solid var(--bd);border-radius:8px;font:inherit;margin-block-end:12px}
+[aria-invalid=true]{border-color:var(--er)!important;outline-color:var(--er)}
+.chk{display:flex;gap:8px;align-items:flex-start;margin-block-end:12px;font-size:14px}
+.chk input{margin:3px 0 0;width:18px;height:18px;flex:none;accent-color:var(--p)}
+.err{color:var(--er);font-size:14px;min-height:20px;margin:0 0 8px}
+.wheel{position:relative;width:min(300px,80vw);aspect-ratio:1;margin:16px auto 24px}
+.wheel canvas{width:100%;height:100%;border-radius:50%;box-shadow:var(--sh)}
+.ptr{position:absolute;inset-inline:0;top:-10px;margin-inline:auto;width:0;height:0;border-inline:13px solid transparent;border-top:22px solid var(--tx);z-index:2}
+.hub{position:absolute;inset:0;margin:auto;width:44px;height:44px;border-radius:50%;background:#fff;box-shadow:var(--sh)}
+.prize{font-size:28px;font-weight:700;color:var(--p);margin:0 0 16px}
+.code{font:700 20px/1 ui-monospace,monospace;letter-spacing:2px;padding:14px;border:2px dashed var(--pz);border-radius:14px;margin:0 0 8px;direction:ltr;unicode-bidi:isolate}
+.dev{max-width:480px;margin:0 auto 32px;padding:0 16px;font-size:13px;color:var(--mu)}
+.dev details{background:#fff;border:1px solid var(--bd);border-radius:14px;padding:12px;margin-block-end:8px}
+.dev summary{font-weight:700;color:var(--tx);cursor:pointer}
+.dev ul,.dev ol{padding-inline-start:18px;margin:8px 0 0}
+#log li{font-family:ui-monospace,monospace;word-break:break-all;margin-block-end:6px}
+#seen{font-family:ui-monospace,monospace;color:var(--tx)}
+@media (prefers-reduced-motion:reduce){main section.on{animation:fade .3s}@keyframes fade{from{opacity:0}}.btn{transition:none}}
+/* END OF MODULE 1/6: styles.css */
+</style>
+</head>
+<body>
+<div class="top"><span class="brand">Soft Studio</span>
+<div class="lang"><button data-l="en" aria-pressed="true">EN</button><button data-l="ar" aria-pressed="false">عربي</button></div></div>
+<main>
+<section id="s-intro" class="on"><h1 data-t="title"></h1><p data-t="introP"></p><button class="btn" id="btn-start" data-t="start"></button></section>
+<section id="s-lead"><h2 data-t="leadH"></h2>
+<form id="lead" novalidate>
+<label class="f" for="fullname" data-t="name"></label><input type="text" id="fullname" name="fullname" autocomplete="name">
+<label class="f" for="email" data-t="email"></label><input type="email" id="email" name="email" autocomplete="email" dir="ltr">
+<label class="chk"><input type="checkbox" name="terms" id="terms"><span data-t="terms"></span></label>
+<label class="chk"><input type="checkbox" name="marketing"><span data-t="mkt"></span></label>
+<p class="err" id="lead-err" role="alert"></p>
+<button class="btn" type="submit" id="btn-cont" data-t="cont"></button></form></section>
+<section id="s-game"><h2 data-t="gameH"></h2>
+<div class="wheel"><div class="ptr"></div><canvas id="wheel" width="300" height="300" aria-hidden="true"></canvas><div class="hub"></div></div>
+<p class="err" id="spin-err" role="alert"></p><button class="btn" id="btn-spin" data-t="spin"></button></section>
+<section id="s-prize" aria-live="polite"><h2 id="prize-h"></h2><div class="prize" id="prize-name"></div>
+<div id="code-box"><p data-t="code"></p><div class="code" id="code"></div><button class="btn ghost" id="btn-copy" data-t="copy"></button></div>
+<button class="btn" id="btn-done" data-t="cont" style="margin-block-start:16px"></button></section>
+<section id="s-thanks"><h2 data-t="thanksH"></h2><p data-t="thanksP"></p><button class="btn ghost" id="btn-again" data-t="again"></button></section>
+</main>
+<aside class="dev" dir="ltr" lang="en">
+<details open><summary>Build notes: Youssef, Sprint 70</summary><ul>
+<li><b>Is the Sprint 69 file complete? Not confirmed.</b> The repo copy (web/play/spin-the-wheel/index.html on branch feature/build-spin-the-wheel-as-one-html-file-wi, 16,367 bytes) has no end markers. That means nobody can tell if it was cut off. This resend replaces it.</li>
+<li>The file is now 6 modules, each under 150 lines and each ending with an "END OF MODULE" line: 1 styles, 2 text and public config, 3 mock server, 4 API and events, 5 wheel, 6 screens and flow.</li>
+<li>The browser only holds prize IDs and labels. Odds, daily caps and voucher codes stay in module 3. In the repo that module is mock-api/ and is not in the browser bundle. In this standalone preview, module 3 runs as a stand-in for the server.</li>
+<li>Still open: the feature/wave0-spin-wheel branch, the pull request, CI and the staging link. All of these need the founder's approval. Nothing has been sent in this step.</li></ul></details>
+<details><summary>Local self-check (not gate proof)</summary><ul id="selfcheck"></ul></details>
+<details open><summary>Network capture</summary><div id="seen"></div><ol id="log"></ol></details>
+</aside>
+
+<script>
+// MODULE 2/6: i18n.js + public config (labels only, no odds)
+const PUBLIC={campaignId:'demo-spin',prizes:[
+{prizeId:'p1',label:{en:'Free coffee',ar:'قهوة مجانية'}},
+{prizeId:'p2',label:{en:'10% off voucher',ar:'قسيمة خصم 10%'}},
+{prizeId:'p3',label:{en:'Free delivery',ar:'توصيل مجاني'}},
+{prizeId:'p4',label:{en:'EGP 100 voucher',ar:'قسيمة 100 جنيه'}},
+{prizeId:'none',label:{en:'Try again',ar:'حاول مرة أخرى'}}]};
+const T={
+en:{title:'Spin to win',introP:'Spin the wheel once for a chance to win a prize.',start:'Start',leadH:'Your details',name:'Full name',email:'Email',terms:'I accept the terms and privacy policy (required)',mkt:'Send me offers by email (optional)',cont:'Continue',errName:'Please enter your name.',errEmail:'Please enter a valid email.',errTerms:'Please accept the terms to continue.',gameH:'Tap Spin to play',spin:'Spin',spinning:'Spinning…',winH:'You won!',loseH:'Not this time',code:'Your voucher code',copy:'Copy code',copied:'Copied',thanksH:'Thank you for playing',thanksP:'Show your code at checkout. One play per person.',again:'Back to start',netErr:'Something went wrong. Please try again.'},
+ar:{title:'لف واكسب',introP:'لف العجلة مرة واحدة لفرصة الفوز بجائزة.',start:'ابدأ',leadH:'بياناتك',name:'الاسم الكامل',email:'البريد الإلكتروني',terms:'أوافق على الشروط وسياسة الخصوصية (مطلوب)',mkt:'أرسل لي العروض بالبريد (اختياري)',cont:'متابعة',errName:'يرجى إدخال اسمك.',errEmail:'يرجى إدخال بريد إلكتروني صحيح.',errTerms:'يرجى قبول الشروط للمتابعة.',gameH:'اضغط لف للعب',spin:'لف',spinning:'جارٍ اللف…',winH:'مبروك! لقد فزت',loseH:'ليس هذه المرة',code:'رمز القسيمة',copy:'نسخ الرمز',copied:'تم النسخ',thanksH:'شكرًا لمشاركتك',thanksP:'اعرض الرمز عند الدفع. محاولة واحدة لكل شخص.',again:'العودة للبداية',netErr:'حدث خطأ. يرجى المحاولة مرة أخرى.'}};
+let locale=new URLSearchParams(location.search).get('locale')==='ar'?'ar':'en';
+const localeHooks=[];
+function applyLocale(l){locale=l;const h=document.documentElement;h.lang=l;h.dir=l==='ar'?'rtl':'ltr';
+document.querySelectorAll('main [data-t]').forEach(e=>{e.textContent=T[l][e.dataset.t]});
+document.querySelectorAll('.lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===l));
+localeHooks.forEach(f=>f())}
+// END OF MODULE 2/6: i18n.js
+</script>
+
+<script>
+// MODULE 3/6: mock-server.js. PREVIEW ONLY. In the repo this lives in mock-api/ and is never shipped to the browser.
+function createMock(){
+const PRIZES=[['p1',300,50],['p2',250,40],['p3',200,30],['p4',50,5],['none',200,null]].map(([prizeId,weight,dailyCap])=>({prizeId,weight,dailyCap}));
+const used=new Map(),issued=new Set(),played=new Set();
+const day=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo'}).format(t||new Date());
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
+function draw(t){const d=day(t);
+const pool=PRIZES.filter(p=>p.dailyCap===null||(used.get(d+'|'+p.prizeId)||0)<p.dailyCap);
+let r=rnd(pool.reduce((s,p)=>s+p.weight,0));
+for(const p of pool){if(r<p.weight){if(p.dailyCap!==null)used.set(d+'|'+p.prizeId,(used.get(d+'|'+p.prizeId)||0)+1);return p}r-=p.weight}}
+function voucher(){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let c;
+do{c='SPN-';for(let i=0;i<8;i++)c+=A[rnd(A.length)]}while(issued.has(c));issued.add(c);return c}
+function lint(body){const s=JSON.stringify(body);return['"game"','"weight"','"dailyCap"','"odds"'].filter(k=>s.includes(k))}
+function handle(path,body,t){const bad=lint(body);
+if(bad.length)return{status:400,body:{error:'forbidden_fields',fields:bad}};
+if(path==='/spin'){
+if(body.campaignId!=='demo-spin')return{status:404,body:{error:'unknown_campaign'}};
+if(played.has(body.sessionId))return{status:409,body:{error:'already_played'}};
+played.add(body.sessionId);const p=draw(t),win=p.prizeId!=='none';
+return{status:200,body:{prizeId:win?p.prizeId:null,voucherCode:win?voucher():null}}}
+if(path==='/events'||path==='/leads')return{status:202,body:{}};
+return{status:404,body:{}}}
+return{handle,total:()=>PRIZES.reduce((s,p)=>s+p.weight,0)}}
+const MockServer=createMock();
+function selfCheck(){const m=createMock(),out=[],ok=b=>b?' (pass)':' (fail)';
+out.push('Odds total '+m.total()+' out of 1000'+ok(m.total()===1000));
+const d1=new Date('2026-12-20T10:00:00+02:00');let p4=0,dup=0;const codes=new Set();
+for(let i=0;i<3000;i++){const r=m.handle('/spin',{campaignId:'demo-spin',sessionId:'a'+i},d1).body;
+if(r.prizeId==='p4')p4++;if(r.voucherCode){if(codes.has(r.voucherCode))dup++;codes.add(r.voucherCode)}}
+out.push('EGP 100 voucher won '+p4+' times in 3,000 spins on one Cairo day, cap 5'+ok(p4<=5));
+const d2=new Date('2026-12-21T00:05:00+02:00');let p4b=0;
+for(let i=0;i<500;i++)if(m.handle('/spin',{campaignId:'demo-spin',sessionId:'b'+i},d2).body.prizeId==='p4')p4b++;
+out.push('After Cairo midnight the cap resets: won '+p4b+' more'+ok(p4b>0&&p4b<=5));
+out.push('Voucher codes: '+codes.size+' issued, '+dup+' repeated'+ok(dup===0));
+out.push('Second spin in the same session refused: '+(m.handle('/spin',{campaignId:'demo-spin',sessionId:'a1'},d1).status===409?'yes (pass)':'no (fail)'));
+return out}
+// END OF MODULE 3/6: mock-server.js
+</script>
+
+<script>
+// MODULE 4/6: api.js + events.js (envelope per Omar's Sprint 59 spec, no game field)
+const newId=()=>'s-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
+let sessionId=newId();
+function ts(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o),p=n=>String(n).padStart(2,'0');
+return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())+(o>=0?'+':'-')+p(a/60|0)+':'+p(a%60)}
+function hide(b){const c=JSON.parse(JSON.stringify(b));if('name'in c)c.name='[hidden]';if('email'in c)c.email='[hidden]';return c}
+function logNet(path,body,res){const li=document.createElement('li');
+li.textContent='POST '+path+' '+JSON.stringify(hide(body))+' → '+res.status+(Object.keys(res.body||{}).length?' '+JSON.stringify(res.body):'');
+document.getElementById('log').append(li)}
+// In production this is fetch(API_BASE+path,{method:'POST',body}). Here the preview mock answers.
+async function post(path,body){await new Promise(r=>setTimeout(r,150));
+const res=MockServer.handle(path,JSON.parse(JSON.stringify(body)));logNet(path,body,res);
+if(res.status>=400)throw new Error(res.body.error||String(res.status));return res.body}
+const seen=new Set();
+function updateSeen(){document.getElementById('seen').textContent='Events sent: '+['start','score','finish','prize','lead'].map(e=>(seen.has(e)?'✓ ':'· ')+e).join('  ')}
+function track(event,data){seen.add(event);updateSeen();
+return post('/events',{event,campaignId:PUBLIC.campaignId,sessionId,locale,ts:ts(),data:data||{}}).catch(()=>{})}
+// END OF MODULE 4/6: api.js
+</script>
+
+<script>
+// MODULE 5/6: wheel.js (equal slices; never mirrored in RTL)
+const Wheel=(()=>{const cv=document.getElementById('wheel'),ctx=cv.getContext('2d');
+const C=['#6C5CE7','#FF8FAB','#7FD1C7','#F5B841','#A5B4FC'],DARK=[2,3];let rot=0;
+function draw(){const dpr=window.devicePixelRatio||1,S=300,r=S/2,n=PUBLIC.prizes.length,a=2*Math.PI/n;
+cv.width=S*dpr;cv.height=S*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,S,S);
+const fam=locale==='ar'?"'IBM Plex Sans Arabic',Tahoma,sans-serif":'Inter,system-ui,sans-serif';
+PUBLIC.prizes.forEach((p,i)=>{const s=-Math.PI/2+i*a;
+ctx.beginPath();ctx.moveTo(r,r);ctx.arc(r,r,r,s,s+a);ctx.closePath();ctx.fillStyle=C[i%C.length];ctx.fill();
+ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();
+ctx.save();ctx.translate(r,r);ctx.rotate(s+a/2);ctx.fillStyle=DARK.includes(i)?'#2D2A32':'#fff';
+ctx.font='700 13px '+fam;ctx.textAlign='right';ctx.textBaseline='middle';ctx.direction=locale==='ar'?'rtl':'ltr';
+const t=p.label[locale];let lines=[t];
+if(ctx.measureText(t).width>96&&t.includes(' ')){const w=t.split(' '),m=Math.ceil(w.length/2);lines=[w.slice(0,m).join(' '),w.slice(m).join(' ')]}
+lines.forEach((l,k)=>ctx.fillText(l,r-14,(k-(lines.length-1)/2)*16));ctx.restore()})}
+function spinTo(prizeId,reduced){return new Promise(res=>{
+const n=PUBLIC.prizes.length,i=Math.max(0,PUBLIC.prizes.findIndex(p=>p.prizeId===(prizeId||'none'))),seg=360/n;
+const c=(i+.5)*seg+(Math.random()-.5)*seg*.6,target=(360-c)%360,cur=((rot%360)+360)%360;
+rot+=(reduced?0:360*5)+((target-cur+360)%360);
+cv.style.transition=reduced?'none':'transform 4500ms cubic-bezier(.12,.8,.2,1)';
+cv.style.transform='rotate('+rot+'deg)';
+if(reduced)return setTimeout(res,50);
+let fired=false;const done=()=>{if(fired)return;fired=true;cv.removeEventListener('transitionend',done);res()};
+cv.addEventListener('transitionend',done);setTimeout(done,4900)})}
+return{draw,spinTo}})();
+localeHooks.push(Wheel.draw);
+// END OF MODULE 5/6: wheel.js
+</script>
+
+<script>
+// MODULE 6/6: flow.js (intro, lead form, spin, prize reveal, thank-you)
+const $=id=>document.getElementById(id);
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let t0=0,spins=0,result=null;
+function show(id){document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id===id));
+const h=$(id).querySelector('h1,h2');if(h){h.tabIndex=-1;h.focus({preventScroll:true})}}
+function setErr(el,key){if(key){el.dataset.t=key;el.textContent=T[locale][key]}else{el.removeAttribute('data-t');el.textContent=''}}
+$('btn-start').onclick=()=>{t0=Date.now();track('start');show('s-lead')};
+$('lead').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget,el=f.elements;
+const nm=el.fullname.value.trim(),em=el.email.value.trim();
+const checks=[['fullname',nm.length>=2,'errName'],['email',/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em),'errEmail'],['terms',el.terms.checked,'errTerms']];
+let first=null;checks.forEach(([k,ok,msg])=>{el[k].setAttribute('aria-invalid',String(!ok));if(!ok&&!first)first=[k,msg]});
+const er=$('lead-err');if(first){setErr(er,first[1]);el[first[0]].focus();return}
+setErr(er,null);const btn=$('btn-cont');btn.disabled=true;const mk=el.marketing.checked?'yes':'no';
+try{await post('/leads',{campaignId:PUBLIC.campaignId,sessionId,name:nm,email:em,consentTerms:'terms_2026_12',marketing:mk});
+await track('lead',{consentTerms:'terms_2026_12',marketing:mk});show('s-game')}
+catch(_){setErr(er,'netErr')}finally{btn.disabled=false}});
+['fullname','email','terms'].forEach(k=>$('lead').elements[k].addEventListener('input',ev=>ev.target.removeAttribute('aria-invalid')));
+$('btn-spin').onclick=async()=>{const b=$('btn-spin');b.disabled=true;b.textContent=T[locale].spinning;setErr($('spin-err'),null);
+try{result=await post('/spin',{campaignId:PUBLIC.campaignId,sessionId,locale});spins++;
+track('score',{value:spins});await Wheel.spinTo(result.prizeId,reduced);
+track('prize',{prizeId:result.prizeId,voucherCode:result.voucherCode});renderPrize();show('s-prize')}
+catch(_){setErr($('spin-err'),'netErr');b.disabled=false}finally{b.textContent=T[locale].spin}};
+function renderPrize(){if(!result)return;const win=!!result.prizeId,h=$('prize-h');
+h.dataset.t=win?'winH':'loseH';h.textContent=T[locale][h.dataset.t];
+$('prize-name').textContent=PUBLIC.prizes.find(x=>x.prizeId===(result.prizeId||'none')).label[locale];
+$('code-box').hidden=!win;$('code').textContent=result.voucherCode||''}
+localeHooks.push(renderPrize);
+$('btn-copy').onclick=()=>{const b=$('btn-copy');const ok=()=>{b.textContent=T[locale].copied;setTimeout(()=>b.textContent=T[locale].copy,1500)};
+if(navigator.clipboard)navigator.clipboard.writeText(result.voucherCode).then(ok,ok);else ok()};
+$('btn-done').onclick=()=>{track('finish',{durationMs:Date.now()-t0});show('s-thanks')};
+$('btn-again').onclick=()=>{sessionId=newId();result=null;spins=0;$('lead').reset();
+$('lead').querySelectorAll('[aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid'));$('btn-spin').disabled=false;show('s-intro')};
+document.querySelectorAll('.lang button').forEach(b=>b.onclick=()=>applyLocale(b.dataset.l));
+selfCheck().forEach(t=>{const li=document.createElement('li');li.textContent=t;$('selfcheck').append(li)});
+applyLocale(locale);updateSeen();
+// END OF MODULE 6/6: flow.js
+=======
 <title>Spin the Wheel</title>
 <style>
 :root{--p:#6C4DF6;--a:#FFB020;--bg:#F6F4FF;--ink:#1E1B2E;--mut:#6B6880;--err:#C62828;--r:16px}

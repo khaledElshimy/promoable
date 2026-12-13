@@ -1,18 +1,16 @@
 {
-  "campaign_id": "demo-spin",
-  "game": "spin_the_wheel",
-  "skin": "soft_studio",
-  "languages": ["en", "ar"],
-  "starts_at": "2026-12-13T00:00:00+02:00",
-  "ends_at": "2027-01-31T23:59:59+02:00",
-  "timezone": "Africa/Cairo",
-  "consent": {
-    "terms": {"required": true, "version": "terms_2026_12"},
-    "marketing": {"required": false, "stored_separately": true}
-  },
+  "campaignId": "demo-spin",
+  "game": "spin-the-wheel",
+  "language": ["en", "ar"],
+  "brand": { "name": "Demo Brand", "primaryColor": "#E4002B", "logo": "assets/demo-logo.png" },
+  "dates": { "start": "2026-12-30", "end": "2027-01-30" },
+  "playLimit": { "perPlayer": 1 },
   "prizes": [
-    {"id": "voucher_50", "label": {"en": "50 EGP voucher", "ar": "قسيمة ٥٠ جنيه"}, "odds": 0.10, "daily_cap": 20},
-    {"id": "voucher_20", "label": {"en": "20 EGP voucher", "ar": "قسيمة ٢٠ جنيه"}, "odds": 0.25, "daily_cap": 100},
-    {"id": "no_win", "label": {"en": "Try again tomorrow", "ar": "حاول مرة أخرى غدًا"}, "odds": 0.65, "daily_cap": null}
-  ]
+    { "id": "p1", "label": "Free coffee", "odds": 30, "dailyCap": 50, "vouchers": ["DEMO-COF-0001", "DEMO-COF-0002", "DEMO-COF-0003"] },
+    { "id": "p2", "label": "10% discount", "odds": 25, "dailyCap": 100, "vouchers": ["DEMO-D10-0001", "DEMO-D10-0002", "DEMO-D10-0003"] },
+    { "id": "p3", "label": "Free delivery", "odds": 15, "dailyCap": 40, "vouchers": ["DEMO-DEL-0001", "DEMO-DEL-0002", "DEMO-DEL-0003"] },
+    { "id": "p4", "label": "EGP 200 voucher", "odds": 5, "dailyCap": 5, "vouchers": ["DEMO-200-0001", "DEMO-200-0002", "DEMO-200-0003"] },
+    { "id": "p5", "label": "Try again", "odds": 25, "dailyCap": null, "vouchers": [] }
+  ],
+  "_end": "END OF FIXTURE"
 }

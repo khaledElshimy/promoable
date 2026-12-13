@@ -1,0 +1,18 @@
+{
+  "campaign_id": "demo-spin",
+  "game": "spin_the_wheel",
+  "skin": "soft_studio",
+  "languages": ["en", "ar"],
+  "starts_at": "2026-12-13T00:00:00+02:00",
+  "ends_at": "2027-01-31T23:59:59+02:00",
+  "timezone": "Africa/Cairo",
+  "consent": {
+    "terms": {"required": true, "version": "terms_2026_12"},
+    "marketing": {"required": false, "stored_separately": true}
+  },
+  "prizes": [
+    {"id": "voucher_50", "label": {"en": "50 EGP voucher", "ar": "قسيمة ٥٠ جنيه"}, "odds": 0.10, "daily_cap": 20},
+    {"id": "voucher_20", "label": {"en": "20 EGP voucher", "ar": "قسيمة ٢٠ جنيه"}, "odds": 0.25, "daily_cap": 100},
+    {"id": "no_win", "label": {"en": "Try again tomorrow", "ar": "حاول مرة أخرى غدًا"}, "odds": 0.65, "daily_cap": null}
+  ]
+}

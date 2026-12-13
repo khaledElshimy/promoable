@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spin the Wheel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* MODULE skin-pack/soft-studio.css v1.0.0 (Laila tokens) */
+:root{--primary:#6C5CE7;--on-primary:#fff;--secondary:#FF8FAB;--bg:#FFF8F3;--surface:#fff;--text:#2D2A32;--muted:#6B6675;--border:#ECE4F2;--success:#2EB67D;--error:#E5484D;--prize:#F5B841;--r-sm:8px;--r-md:14px;--r-lg:20px;--sh-card:0 4px 16px rgba(45,42,50,.08);--sh-btn:0 2px 6px rgba(108,92,231,.25);--sh-modal:0 12px 32px rgba(45,42,50,.16);--fast:150ms;--base:250ms;--ease:cubic-bezier(.22,1,.36,1);--spin:4500ms;--spin-ease:cubic-bezier(.12,.8,.2,1)}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:Inter,system-ui,sans-serif;line-height:1.4;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center}
+html[lang=ar] body{font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;line-height:1.6}
+header{width:100%;max-width:480px;display:flex;justify-content:space-between;align-items:center;padding:16px}
+.logo{font-weight:700;color:var(--primary);font-size:20px}
+.lang{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:6px 14px;font:inherit;font-size:14px;cursor:pointer;color:var(--text)}
+.lang:disabled{opacity:.5}
+main{width:100%;max-width:480px;padding:0 16px 24px}
+.card{background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--sh-card);padding:24px;text-align:center;animation:in var(--base) var(--ease)}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+h1{font-size:28px;margin:0 0 8px;outline:none}
+p{color:var(--muted);font-size:16px;margin:0 0 16px}
+.small{font-size:14px;margin:12px 0 0}
+.badge{font-size:48px;margin-block-end:8px}
+.btn{display:block;width:100%;border:0;border-radius:999px;background:var(--primary);color:var(--on-primary);font:inherit;font-weight:700;font-size:16px;padding:14px;cursor:pointer;box-shadow:var(--sh-btn);transition:opacity var(--fast)}
+.btn.ghost{background:var(--surface);color:var(--primary);border:1px solid var(--border);box-shadow:none;margin-block-start:12px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,.lang:focus-visible,input:focus-visible{outline:3px solid var(--secondary);outline-offset:2px}
+form{text-align:start}
+label.f{display:block;font-size:14px;font-weight:500;margin-block:12px 4px}
+input[type=text],input[type=tel]{width:100%;padding:12px;border:1px solid var(--border);border-radius:var(--r-sm);font:inherit;color:var(--text)}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin-block:12px}
+.chk input{margin-block-start:3px;width:18px;height:18px;flex:none;accent-color:var(--primary)}
+.err{color:var(--error);font-size:14px;min-height:20px;margin:8px 0}
+.wheel-wrap{position:relative;width:min(78vw,320px);aspect-ratio:1;margin:8px auto 24px;direction:ltr}
+.wheel{width:100%;height:100%;display:block;transition:transform var(--spin) var(--spin-ease)}
+.pointer{position:absolute;inset-block-start:-8px;inset-inline-start:50%;transform:translateX(-50%);border-inline:14px solid transparent;border-block-start:24px solid var(--text);z-index:2}
+.code{font-family:Inter,monospace;font-size:24px;font-weight:700;letter-spacing:2px;border:2px dashed var(--prize);border-radius:var(--r-md);padding:12px;margin:8px 0 16px;direction:ltr;color:var(--text)}
+.won{color:var(--success)}
+.qa{width:100%;max-width:480px;padding:0 16px 24px;font-size:12px;color:var(--muted)}
+.qa pre{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);padding:8px;max-height:200px;overflow:auto;white-space:pre-wrap;direction:ltr;text-align:start}
+.qa button{font:inherit;font-size:12px;border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:4px 10px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.wheel{transition:none}.card{animation:fade 300ms linear}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+/* END MODULE skin-pack/soft-studio.css */
+</style>
+</head>
+<body>
+<header><span class="logo">Soft Studio</span><button class="lang" id="lang" type="button"></button></header>
+<main id="app" aria-live="polite"></main>
+<details class="qa"><summary>QA event log</summary><pre id="log"></pre><button type="button" id="reset">Reset demo</button></details>
+<script>
+/* MODULE 1 config/campaign-demo-spin.public.js (config format v1, public view: no odds, no caps) */
+const CONFIG={schema_version:"1",campaignId:"demo-spin",game:"spin-the-wheel",skin:"soft-studio",locales:["en","ar"],consentTerms:"terms_2026_12",api:"",
+segments:[
+{prizeId:"p1",label:{en:"Free coffee",ar:"قهوة مجانية"}},
+{prizeId:"p2",label:{en:"10% off voucher",ar:"قسيمة خصم 10%"}},
+{prizeId:"p3",label:{en:"Free delivery",ar:"توصيل مجاني"}},
+{prizeId:"p4",label:{en:"EGP 100 voucher",ar:"قسيمة 100 جنيه"}},
+{prizeId:"none",label:{en:"Try again",ar:"حاول مرة أخرى"}}]};
+const TEXT={
+en:{lang:"العربية",title:"Spin the Wheel",intro:"Spin once for a chance to win coffee, discounts and more.",start:"Start",oneplay:"One spin per person.",formTitle:"Your details",formSub:"We need these to send you your prize.",name:"Full name",phone:"Mobile number",terms:"I agree to the terms and the privacy policy.",marketing:"Send me offers and news (optional).",next:"Continue",errName:"Please enter your name.",errPhone:"Please enter a valid Egyptian mobile number.",errTerms:"Please accept the terms to play.",spinTitle:"Tap to spin",spin:"Spin",spinning:"Spinning…",won:"You won!",lost:"Not this time",code:"Your voucher code",copy:"Copy code",copied:"Copied",lostSub:"Thanks for playing. Better luck next time.",cont:"Continue",thanks:"Thank you!",thanksWon:"Your prize is saved. Show your voucher code at checkout.",thanksLost:"Thanks for taking part.",played:"You have already played this campaign on this device.",errServer:"Something went wrong. Please try again."},
+ar:{lang:"English",title:"أدر العجلة",intro:"لديك محاولة واحدة لتربح قهوة أو خصومات وأكثر.",start:"ابدأ",oneplay:"محاولة واحدة لكل شخص.",formTitle:"بياناتك",formSub:"نحتاجها لنرسل لك جائزتك.",name:"الاسم الكامل",phone:"رقم الموبايل",terms:"أوافق على الشروط وسياسة الخصوصية.",marketing:"أرسلوا لي العروض والأخبار (اختياري).",next:"متابعة",errName:"من فضلك اكتب اسمك.",errPhone:"من فضلك اكتب رقم موبايل مصري صحيح.",errTerms:"من فضلك وافق على الشروط لتلعب.",spinTitle:"اضغط لتدوير العجلة",spin:"أدر",spinning:"جارٍ التدوير…",won:"مبروك! لقد ربحت",lost:"ليس هذه المرة",code:"رمز القسيمة",copy:"انسخ الرمز",copied:"تم النسخ",lostSub:"شكرًا للعب. حظًا أوفر المرة القادمة.",cont:"متابعة",thanks:"شكرًا لك!",thanksWon:"تم حفظ جائزتك. اعرض رمز القسيمة عند الدفع.",thanksLost:"شكرًا لمشاركتك.",played:"لقد لعبت هذه الحملة من قبل على هذا الجهاز.",errServer:"حدث خطأ. حاول مرة أخرى."}};
+/* END MODULE 1 config/campaign-demo-spin.public.js */
+
+/* MODULE 2 mock-api/events.js (server side only; excluded from the production browser bundle) */
+const MockAPI=(()=>{
+const FIX={campaignId:"demo-spin",timezone:"Africa/Cairo",prizes:[
+{prizeId:"p1",weight:300,dailyCap:50},{prizeId:"p2",weight:250,dailyCap:40},
+{prizeId:"p3",weight:200,dailyCap:30},{prizeId:"p4",weight:50,dailyCap:5},
+{prizeId:"none",weight:200,dailyCap:null}]};
+const used={},issued=new Set(),sessions={},store=[];
+const EVENTS=["start","score","finish","prize","lead"];
+const cairoDay=()=>new Intl.DateTimeFormat("en-CA",{timeZone:FIX.timezone}).format(new Date());
+function draw(){
+const d=cairoDay();used[d]=used[d]||{};
+const pool=FIX.prizes.filter(p=>p.dailyCap===null||(used[d][p.prizeId]||0)<p.dailyCap);
+const total=pool.reduce((s,p)=>s+p.weight,0);
+let r=Math.floor(Math.random()*total);
+for(const p of pool){if(r<p.weight){if(p.prizeId!=="none")used[d][p.prizeId]=(used[d][p.prizeId]||0)+1;return p.prizeId}r-=p.weight}
+return "none"}
+function voucher(){
+const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let c;
+do{c="SPN-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>A[b%32]).join("")}while(issued.has(c));
+issued.add(c);return c}
+function handle(b){
+const bad=m=>({status:400,body:{error:m}});
+if(!b||b.campaignId!==FIX.campaignId)return bad("unknown campaign");
+if("game" in b)return bad("game field not allowed");
+if(!EVENTS.includes(b.event))return bad("unknown event");
+if(!b.sessionId||typeof b.data!=="object")return bad("invalid envelope");
+const s=sessions[b.sessionId]=sessions[b.sessionId]||{};
+if(b.event==="lead"&&b.data.consentTerms!=="terms_2026_12")return bad("consent version");
+if(b.event==="score"){
+if(!s.result){const id=draw();s.result=id==="none"?{prizeId:null,voucherCode:null}:{prizeId:id,voucherCode:voucher()}}
+store.push(b);return{status:200,body:Object.assign({ok:true},s.result)}}
+if(b.event==="prize"){
+if(!s.result||s.result.prizeId!==b.data.prizeId||s.result.voucherCode!==b.data.voucherCode)return bad("prize mismatch")}
+store.push(b);return{status:200,body:{ok:true}}}
+const realFetch=window.fetch.bind(window);
+window.fetch=async(url,opt)=>{
+if(String(url).endsWith("/events")){
+await new Promise(r=>setTimeout(r,200));
+const res=handle(JSON.parse(opt.body));
+return new Response(JSON.stringify(res.body),{status:res.status,headers:{"Content-Type":"application/json"}})}
+return realFetch(url,opt)};
+return{store}})();
+/* END MODULE 2 mock-api/events.js */
+
+/* MODULE 3 engine/core.js (session, event envelope, one /events endpoint, one play) */
+const I18N={locale:"en"};
+const QA={log(b){const c=JSON.parse(JSON.stringify(b));if(c.data.phone)c.data.phone="•••"+c.data.phone.slice(-2);
+const el=document.getElementById("log");el.textContent+=`${c.ts} ${c.event} ${c.sessionId.slice(0,8)} ${JSON.stringify(c.data)}\n`;el.scrollTop=el.scrollHeight}};
+const Engine=(()=>{
+const KEY="played:"+CONFIG.campaignId;
+let session=null;
+const newId=()=>crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
+async function send(event,data){
+if(!session)throw new Error("no active session");
+const body={event,campaignId:CONFIG.campaignId,sessionId:session.id,locale:I18N.locale,ts:new Date().toISOString(),data:data||{}};
+QA.log(body);
+const r=await fetch(CONFIG.api+"/events",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+if(!r.ok)throw new Error("HTTP "+r.status);
+return r.json()}
+return{
+hasPlayed:()=>localStorage.getItem(KEY)==="1",
+busy:()=>!!(session&&session.spinning),
+async begin(){
+if(session)return;
+session={id:newId(),t0:Date.now(),spin:null,spinning:false};
+try{await send("start")}catch(e){session=null;throw e}},
+lead(f){return send("lead",{name:f.name,phone:f.phone,consentTerms:CONFIG.consentTerms,marketing:f.marketing?"yes":"no"})},
+spin(){
+if(session.spin)return session.spin;
+session.spinning=true;localStorage.setItem(KEY,"1");
+session.spin=send("score",{value:1}).then(r=>({prizeId:r.prizeId,voucherCode:r.voucherCode}))
+.catch(e=>{session.spin=null;throw e}).finally(()=>{session.spinning=false});
+return session.spin},
+async complete(res){
+if(session.completed)return;
+await send("prize",{prizeId:res.prizeId,voucherCode:res.voucherCode});
+await send("finish",{durationMs:Date.now()-session.t0});
+session.completed=true},
+end(){session=null}}})();
+/* END MODULE 3 engine/core.js */
+
+/* MODULE 4 games/spin-the-wheel (rules file + mechanic module; skin colours from Soft Studio) */
+const WheelRules={playsPerSession:1,spinMs:4500,turns:6,jitter:.5};
+const WheelSkin={colors:["#6C5CE7","#FF8FAB","#7FD1C7","#F5B841","#A5B4FC"],ink:["#FFFFFF","#2D2A32","#2D2A32","#2D2A32","#2D2A32"]};
+const Wheel=(()=>{
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pt=(deg,R)=>[R*Math.sin(deg*Math.PI/180),-R*Math.cos(deg*Math.PI/180)].map(v=>v.toFixed(2));
+const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+function render(svg,segs,loc){
+const n=segs.length,a=360/n,R=96;
+let h=`<circle r="99" fill="#fff" stroke="#ECE4F2" stroke-width="2"/>`;
+segs.forEach((s,i)=>{
+const[x1,y1]=pt(i*a,R),[x2,y2]=pt((i+1)*a,R);
+h+=`<path d="M0 0L${x1} ${y1}A${R} ${R} 0 0 1 ${x2} ${y2}Z" fill="${WheelSkin.colors[i%5]}" stroke="#fff" stroke-width="2"/>`;
+const w=s.label[loc].split(" "),k=Math.ceil(w.length/2);
+const lines=w.length>2?[w.slice(0,k).join(" "),w.slice(k).join(" ")]:[s.label[loc]];
+h+=`<g transform="rotate(${(i+.5)*a})"><text text-anchor="middle" font-size="9" font-weight="700" fill="${WheelSkin.ink[i%5]}">`+
+lines.map((l,j)=>`<tspan x="0" y="${-66+j*11}">${esc(l)}</tspan>`).join("")+`</text></g>`});
+h+=`<circle r="14" fill="#fff" stroke="#6C5CE7" stroke-width="4"/>`;
+svg.innerHTML=h}
+function spinTo(svg,index,n){
+const a=360/n;
+if(!svg.dataset.target)svg.dataset.target=360*WheelRules.turns-(index+.5)*a+(Math.random()-.5)*a*WheelRules.jitter;
+const tf=`rotate(${svg.dataset.target}deg)`;
+if(reduced()||svg.style.transform===tf){svg.style.transition="none";svg.style.transform=tf;return new Promise(r=>setTimeout(r,50))}
+svg.getBoundingClientRect();svg.style.transform=tf;
+return new Promise(r=>setTimeout(r,WheelRules.spinMs+150))}
+return{render,spinTo}})();
+/* END MODULE 4 games/spin-the-wheel */
+
+/* MODULE 5 screens/shared.js (intro, lead form with consent, game, prize reveal, thank-you) */
+const UI=(()=>{
+const t=k=>TEXT[I18N.locale][k];
+let current="intro",state={form:{name:"",phone:"",terms:false,marketing:false}};
+const card=html=>{const d=document.createElement("div");d.className="card";d.innerHTML=html;return d};
+function show(name){
+current=name;const app=document.getElementById("app");app.innerHTML="";app.appendChild(S[name]());
+const h=app.querySelector("h1");if(h){h.tabIndex=-1;h.focus({preventScroll:true})}}
+const digits=s=>s.replace(/[٠-٩]/g,c=>"٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/[\s-]/g,"");
+const S={
+intro(){
+if(Engine.hasPlayed())return card(`<div class="badge">🎁</div><h1>${t("title")}</h1><p>${t("played")}</p>`);
+const d=card(`<div class="badge">🎁</div><h1>${t("title")}</h1><p>${t("intro")}</p><button class="btn" id="go" type="button">${t("start")}</button><p class="err" role="alert"></p><p class="small">${t("oneplay")}</p>`);
+const b=d.querySelector("#go");
+b.onclick=async()=>{b.disabled=true;try{await Engine.begin();show("lead")}catch(_){b.disabled=false;d.querySelector(".err").textContent=t("errServer")}};
+return d},
+lead(){
+const f=state.form;
+const d=card(`<h1>${t("formTitle")}</h1><p>${t("formSub")}</p><form novalidate>
+<label class="f" for="nm">${t("name")}</label><input id="nm" type="text" autocomplete="name" required>
+<label class="f" for="ph">${t("phone")}</label><input id="ph" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="01xxxxxxxxx" required>
+<label class="chk"><input type="checkbox" id="tc"><span>${t("terms")}</span></label>
+<label class="chk"><input type="checkbox" id="mk"><span>${t("marketing")}</span></label>
+<p class="err" role="alert"></p><button class="btn" type="submit">${t("next")}</button></form>`);
+const $=s=>d.querySelector(s),nm=$("#nm"),ph=$("#ph"),tc=$("#tc"),mk=$("#mk"),er=$(".err");
+nm.value=f.name;ph.value=f.phone;tc.checked=f.terms;mk.checked=f.marketing;
+const sync=()=>{f.name=nm.value;f.phone=ph.value;f.terms=tc.checked;f.marketing=mk.checked};
+[nm,ph,tc,mk].forEach(i=>i.addEventListener("input",sync));
+$("form").onsubmit=async e=>{
+e.preventDefault();sync();
+const phone=digits(f.phone);
+if(f.name.trim().length<2){er.textContent=t("errName");return nm.focus()}
+if(!/^(\+?20|0)?1[0125]\d{8}$/.test(phone)){er.textContent=t("errPhone");return ph.focus()}
+if(!f.terms){er.textContent=t("errTerms");return tc.focus()}
+const btn=$("button");btn.disabled=true;er.textContent="";
+try{await Engine.lead({name:f.name.trim(),phone,marketing:f.marketing});show("play")}
+catch(_){btn.disabled=false;er.textContent=t("errServer")}};
+return d},
+play(){
+const d=card(`<h1>${t("spinTitle")}</h1><div class="wheel-wrap"><div class="pointer"></div><svg class="wheel" viewBox="-100 -100 200 200" role="img" aria-label="${t("title")}"></svg></div><button class="btn" id="spin" type="button">${t("spin")}</button><p class="err" role="alert"></p>`);
+const svg=d.querySelector("svg"),b=d.querySelector("#spin"),er=d.querySelector(".err");
+Wheel.render(svg,CONFIG.segments,I18N.locale);
+b.onclick=async()=>{
+if(b.disabled)return;
+b.disabled=true;b.textContent=t("spinning");er.textContent="";langBtn().disabled=true;
+try{
+const r=await Engine.spin();
+const idx=CONFIG.segments.findIndex(s=>s.prizeId===(r.prizeId||"none"));
+await Wheel.spinTo(svg,idx,CONFIG.segments.length);
+await Engine.complete(r);
+state.result=r;langBtn().disabled=false;show("reveal")}
+catch(_){b.disabled=false;b.textContent=t("spin");er.textContent=t("errServer");langBtn().disabled=false}};
+return d},
+reveal(){
+const r=state.result;
+if(!r.prizeId){const d=card(`<div class="badge">🙂</div><h1>${t("lost")}</h1><p>${t("lostSub")}</p><button class="btn" type="button">${t("cont")}</button>`);
+d.querySelector("button").onclick=()=>show("thanks");return d}
+const seg=CONFIG.segments.find(s=>s.prizeId===r.prizeId);
+const d=card(`<div class="badge">🎉</div><h1 class="won">${t("won")}</h1><p style="color:var(--text);font-size:20px;font-weight:700"></p><p>${t("code")}</p><div class="code"></div><button class="btn ghost" id="cp" type="button">${t("copy")}</button><button class="btn" id="ct" type="button" style="margin-block-start:12px">${t("cont")}</button>`);
+d.querySelector("p").textContent=seg.label[I18N.locale];d.querySelector(".code").textContent=r.voucherCode;
+const cp=d.querySelector("#cp");
+cp.onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(r.voucherCode):Promise.reject()).then(()=>{cp.textContent=t("copied")}).catch(()=>{getSelection().selectAllChildren(d.querySelector(".code"))})};
+d.querySelector("#ct").onclick=()=>show("thanks");return d},
+thanks(){
+Engine.end();
+return card(`<div class="badge">💜</div><h1>${t("thanks")}</h1><p>${state.result&&state.result.prizeId?t("thanksWon"):t("thanksLost")}</p>`)}};
+const langBtn=()=>document.getElementById("lang");
+return{show,rerender:()=>show(current),t}})();
+/* END MODULE 5 screens/shared.js */
+
+/* MODULE 6 boot.js (locale, right-to-left, QA reset) */
+function setLocale(l){
+I18N.locale=CONFIG.locales.includes(l)?l:"en";
+const h=document.documentElement;h.lang=I18N.locale;h.dir=I18N.locale==="ar"?"rtl":"ltr";
+document.title=TEXT[I18N.locale].title;
+document.getElementById("lang").textContent=TEXT[I18N.locale].lang;
+const u=new URL(location.href);
+if(I18N.locale==="ar")u.searchParams.set("locale","ar");else u.searchParams.delete("locale");
+history.replaceState(null,"",u)}
+document.getElementById("lang").onclick=()=>{if(Engine.busy())return;setLocale(I18N.locale==="ar"?"en":"ar");UI.rerender()};
+document.getElementById("reset").onclick=()=>{localStorage.removeItem("played:"+CONFIG.campaignId);location.reload()};
+setLocale(new URLSearchParams(location.search).get("locale")||"en");
+UI.show("intro");
+/* END MODULE 6 boot.js */
+</script>
+</body>
+</html>

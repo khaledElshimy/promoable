@@ -1,24 +1,58 @@
-name: ci
+name: CI
+
 on:
   push:
-    branches: [develop, main, 'feature/**']
+    branches:
+      - develop
+      - 'feature/**'
   pull_request:
-    branches: [develop, main]
+    branches:
+      - develop
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# One run at a time, so two merges into develop never race.
+concurrency:
+  group: promoable-ci
+  cancel-in-progress: false
+
 jobs:
-  test:
+  check-and-merge:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      AUTO_MERGE: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/') }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # For a push to feature/*, test the result of merging it into develop,
+      # not the branch on its own. A merge conflict fails the run here.
+      - name: Merge into develop locally (feature pushes only)
+        if: env.AUTO_MERGE == 'true'
+        run: |
+          git config user.name "promoable-ci"
+          git config user.email "promoable-ci@users.noreply.github.com"
+          git checkout -B develop origin/develop
+          git merge --no-ff "$GITHUB_SHA" -m "Merge $GITHUB_REF_NAME into develop (CI passed)"
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Install and test
+
+      - name: Install headless browser
         run: |
-          if [ -f package.json ]; then
-            if [ -f package-lock.json ]; then npm ci; else npm install; fi
-            npm test --if-present
-          else
-            echo "No package.json yet, nothing to test"
-          fi
-      - name: Check mock API JSON is valid
-        run: for f in mock-api/*.json; do node -e "JSON.parse(require('fs').readFileSync('$f','utf8'))" || exit 1; done
+          npm install --no-save playwright@1
+          npx playwright install --with-deps chromium
+
+      - name: Run checks
+        run: node scripts/ci-check.mjs
+
+      # Only reached when every check above passed. Never pushes to main.
+      - name: Push merged develop
+        if: env.AUTO_MERGE == 'true'
+        run: git push origin develop

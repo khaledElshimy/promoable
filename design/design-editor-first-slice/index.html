@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Promoable Editor - First Slice (Brand skin and Content)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px Inter,Arial,sans-serif;color:#1c2430;background:#eef0f4}
+.top{height:58px;background:#fff;border-bottom:1px solid #dde1e8;display:flex;align-items:center;padding:0 20px;gap:10px}
+.brand{font-weight:700;color:#1f4fd8;margin-right:10px}.tag{font-size:12px;color:#556;background:#eef0f4;padding:3px 9px;border-radius:10px}
+.ok{background:#e3f5ec;color:#16794a}.warn{background:#fff3d6;color:#8a5a00}.err{background:#fde6e4;color:#b3261e}.busy{background:#e6edff;color:#1f4fd8}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:1px}
+.sp{flex:1}.btn{padding:8px 14px;border-radius:8px;border:1px solid #cfd5df;background:#fff;font-weight:600;font-size:13px;display:inline-block}
+.pri{background:#1f4fd8;color:#fff;border-color:#1f4fd8}.dis{opacity:.45}
+.wrap{display:grid;grid-template-columns:420px 1fr}
+.side{background:#fff;border-right:1px solid #dde1e8;padding:18px 20px}
+.tabs{display:flex;gap:6px}.tab{flex:1;text-align:center;padding:9px;border-radius:8px;background:#eef0f4;font-weight:600;color:#556}.on{background:#1f4fd8;color:#fff}
+h4{margin:22px 0 2px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#778}.hint{font-size:11px;color:#889;margin:2px 0 0}
+label{display:block;font-size:12px;color:#556;margin:12px 0 4px;font-weight:600}
+.in{border:1px solid #cfd5df;border-radius:8px;padding:8px 10px;background:#fff;min-height:36px}
+.ar{font-family:Cairo,Arial,sans-serif;direction:rtl;text-align:right}
+.row{display:flex;gap:10px}.row>div{flex:1}
+.sw{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;margin-right:8px;border:1px solid #0002}
+.drop{border:1.5px dashed #b8c2d6;border-radius:10px;padding:10px;display:flex;align-items:center;gap:10px;background:#f8f9fc}
+.thumb{width:42px;height:42px;border-radius:8px;flex:none}.fn{font-size:12px;line-height:1.4}.fn small{color:#889}
+.lnk{color:#1f4fd8;font-weight:600;font-size:12px;margin-left:auto}
+.pre{display:flex;gap:6px;margin-top:6px}.pre span{width:22px;height:22px;border-radius:6px;border:2px solid #fff;box-shadow:0 0 0 1px #cfd5df}
+.pre .s{box-shadow:0 0 0 2px #1f4fd8}
+.seg{display:flex;border:1px solid #cfd5df;border-radius:8px;overflow:hidden}.seg span{flex:1;text-align:center;padding:8px;font-size:12px;border-right:1px solid #cfd5df}.seg span:last-child{border:0}.seg .s{background:#e6edff;color:#1f4fd8;font-weight:700}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lh{font-size:10px;color:#889;margin-bottom:3px;font-weight:700}
+.miss{border-color:#e0a800;background:#fffaf0;color:#8a5a00;font-size:12px}
+.pv{padding:18px 24px}
+.bar{display:flex;gap:6px;justify-content:center;margin-bottom:16px;flex-wrap:wrap}
+.chip{padding:6px 12px;border-radius:16px;background:#fff;border:1px solid #cfd5df;font-size:12px;font-weight:600}.chip.sel{border-color:#1f4fd8;color:#1f4fd8;background:#eef3ff}
+.phones{display:flex;gap:34px;justify-content:center}.cap{text-align:center;font-size:12px;color:#667;font-weight:600;margin-bottom:8px}
+.ph{width:250px;height:510px;border:9px solid #151a22;border-radius:36px;color:#fff;text-align:center;padding:24px 16px;box-shadow:0 18px 36px #0003;position:relative;overflow:hidden;
+background:radial-gradient(circle at 85% 10%,#f2b84b33 0 40px,transparent 41px),radial-gradient(circle at 10% 90%,#ffffff14 0 70px,transparent 71px),#0f5c4d}
+.ph .ar,.ph.rtl{font-family:Cairo,Arial,sans-serif}
+.lg{width:50px;height:50px;border-radius:50%;background:#f2b84b;color:#0f5c4d;font-weight:700;line-height:50px;margin:0 auto 10px}
+.ph h2{font-size:19px;margin:0 0 6px;line-height:1.25}.ph p{font-size:12px;opacity:.85;margin:0 0 16px}
+.wh{width:168px;height:168px;border-radius:50%;margin:0 auto;border:6px solid #f2b84b;background:conic-gradient(#f2b84b 0 60deg,#fff 0 120deg,#f2b84b 0 180deg,#fff 0 240deg,#f2b84b 0 300deg,#fff 0);position:relative}
+.wh:before{content:'';position:absolute;top:-15px;left:50%;margin-left:-8px;border:8px solid transparent;border-top:15px solid #e2483d}
+.wh:after{content:'';position:absolute;inset:66px;border-radius:50%;background:#0f5c4d}
+.pz{font-size:10px;margin-top:10px;opacity:.85}
+.cta{margin-top:16px;background:#f2b84b;color:#0f5c4d;font-weight:700;padding:12px;border-radius:24px}
+.sm{font-size:10px;opacity:.7;margin-top:10px}
+.note{text-align:center;color:#667;font-size:12px;margin-top:14px}
+.states{padding:22px 24px 30px;border-top:1px solid #dde1e8;background:#f7f8fb}
+.states h3{margin:0 0 4px;font-size:15px}.states>p{margin:0 0 14px;color:#667;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{background:#fff;border:1px solid #dde1e8;border-radius:12px;padding:14px}
+.card b.t{display:block;font-size:13px;margin-bottom:8px}.card p{font-size:12px;color:#556;margin:8px 0 0;line-height:1.45}
+.mini{display:flex;align-items:center;gap:6px;background:#f4f6fa;border-radius:8px;padding:8px}
+.modal{border:1px solid #dde1e8;border-radius:10px;padding:12px;box-shadow:0 6px 18px #0001}
+.modal ul{margin:6px 0 10px;padding-left:18px;font-size:12px;color:#445;line-height:1.6}
+.live{display:flex;gap:12px;align-items:center}.url{font-size:12px;background:#f4f6fa;padding:6px 8px;border-radius:6px;font-family:monospace}
+</style></head><body>
+
+<div class="top">
+<span class="brand">Promoable</span><b>Ramadan Spin and Win</b><span class="tag">Nile Bites</span>
+<span class="tag ok"><span class="dot"></span>All changes saved, 2:14 PM</span>
+<span class="sp"></span><span class="btn">Undo</span><span class="btn">Copy test link</span><span class="btn">Save draft</span><span class="btn pri">Publish</span>
+</div>
+
+<div class="wrap">
+<div class="side">
+<div class="tabs"><div class="tab on">1. Brand skin</div><div class="tab">2. Content</div></div>
+
+<h4>Level 1: Brand skin</h4><p class="hint">Your logo, colors and images. Every change shows in the preview at once.</p>
+<label>Logo</label>
+<div class="drop"><div class="thumb" style="background:#f2b84b;color:#0f5c4d;font-weight:700;text-align:center;line-height:42px;border-radius:50%">NB</div>
+<div class="fn">nile-bites-logo.svg<br><small>SVG or PNG, up to 2 MB</small></div><span class="lnk">Replace</span></div>
+
+<label>Background</label>
+<div class="seg"><span>Solid color</span><span class="s">Color + pattern</span><span>Upload image</span></div>
+<div class="drop" style="margin-top:8px"><div class="thumb" style="background:linear-gradient(135deg,#0f5c4d,#1a7a66)"></div>
+<div class="fn">Ramadan lantern pattern<br><small>Or upload a JPG or PNG, 1080 x 1920 works best</small></div><span class="lnk">Change</span></div>
+
+<div class="row"><div><label>Main color</label><div class="in"><span class="sw" style="background:#0f5c4d"></span>#0F5C4D</div></div>
+<div><label>Accent color</label><div class="in"><span class="sw" style="background:#f2b84b"></span>#F2B84B</div></div></div>
+<div class="row"><div><label>Text color</label><div class="in"><span class="sw" style="background:#fff"></span>#FFFFFF</div></div>
+<div><label>Pointer color</label><div class="in"><span class="sw" style="background:#e2483d"></span>#E2483D</div></div></div>
+<p class="hint" style="margin-top:8px">Quick palettes</p>
+<div class="pre"><span class="s" style="background:linear-gradient(135deg,#0f5c4d 50%,#f2b84b 50%)"></span><span style="background:linear-gradient(135deg,#d71920 50%,#fff 50%)"></span><span style="background:linear-gradient(135deg,#5a2d82 50%,#ffc72c 50%)"></span><span style="background:linear-gradient(135deg,#00a0df 50%,#ff6f00 50%)"></span><span style="background:linear-gradient(135deg,#1c2430 50%,#c9a227 50%)"></span></div>
+
+<div class="row"><div><label>English font</label><div class="in">Inter</div></div><div><label>Arabic font</label><div class="in ar">Cairo</div></div></div>
+<label>Button shape</label><div class="seg"><span>Square</span><span>Rounded</span><span class="s">Pill</span></div>
+
+<h4>Level 2: Content</h4><p class="hint">Fill in both languages. Players see the language of their phone, and can switch.</p>
+<label>Headline</label><div class="pair"><div><div class="lh">ENGLISH</div><div class="in">Spin and win this Ramadan</div></div><div><div class="lh">ARABIC</div><div class="in ar">دوّر واكسب في رمضان</div></div></div>
+<label>Supporting text</label><div class="pair"><div><div class="in">One spin a day. New prizes every evening.</div></div><div><div class="in ar">لفّة واحدة كل يوم. جوائز جديدة كل مساء.</div></div></div>
+<label>Button label</label><div class="pair"><div><div class="in">Spin now</div></div><div><div class="in ar">لفّ دلوقتي</div></div></div>
+<label>Prize names on the wheel</label><div class="pair"><div><div class="in">Free delivery, 20% off, Free dessert</div></div><div><div class="in ar">توصيل مجاني، خصم ٢٠٪، حلو مجاني</div></div></div>
+<label>Thank-you message</label><div class="pair"><div><div class="in">See you tomorrow</div></div><div><div class="in ar">نشوفك بكرة</div></div></div>
+</div>
+
+<div class="pv">
+<div class="bar"><span class="chip sel">Intro</span><span class="chip">Lead form</span><span class="chip">Prize reveal</span><span class="chip">Thank-you</span><span style="width:14px"></span><span class="chip sel">Phone</span><span class="chip">Desktop</span></div>
+<div class="phones">
+<div><div class="cap">English</div>
+<div class="ph"><div class="lg">NB</div><h2>Spin and win this Ramadan</h2><p>One spin a day. New prizes every evening.</p><div class="wh"></div>
+<div class="pz">Free delivery · 20% off · Free dessert</div><div class="cta">Spin now</div><div class="sm">Terms and privacy apply</div></div></div>
+<div><div class="cap">Arabic (right to left)</div>
+<div class="ph rtl" dir="rtl" lang="ar"><div class="lg" style="font-family:Inter">NB</div><h2>دوّر واكسب في رمضان</h2><p>لفّة واحدة كل يوم. جوائز جديدة كل مساء.</p><div class="wh"></div>
+<div class="pz">توصيل مجاني · خصم ٢٠٪ · حلو مجاني</div><div class="cta">لفّ دلوقتي</div><div class="sm">تطبق الشروط وسياسة الخصوصية</div></div></div>
+</div>
+<p class="note">Live preview. Changes appear as you type. Test link shows the draft only, players never see it.</p>
+</div>
+</div>
+
+<div class="states">
+<h3>Save and publish states</h3>
+<p>Drafts save automatically. Publish puts the draft on the live link and QR code. Live campaigns stay unchanged until you publish again.</p>
+<div class="grid">
+<div class="card"><b class="t">1. Unsaved changes</b><div class="mini"><span class="tag warn"><span class="dot"></span>Unsaved changes</span><span class="sp"></span><span class="btn pri" style="padding:5px 10px">Save draft</span></div><p>Shows straight after an edit. Autosave runs within 3 seconds. Leaving the page asks first.</p></div>
+<div class="card"><b class="t">2. Saving</b><div class="mini"><span class="tag busy"><span class="dot"></span>Saving...</span><span class="sp"></span><span class="btn dis" style="padding:5px 10px">Publish</span></div><p>Publish is paused while saving so the live version is never half saved.</p></div>
+<div class="card"><b class="t">3. Saved draft</b><div class="mini"><span class="tag ok"><span class="dot"></span>All changes saved, 2:14 PM</span><span class="sp"></span><span class="btn pri" style="padding:5px 10px">Publish</span></div><p>Draft is safe. Copy the test link to check it on a real phone.</p></div>
+<div class="card"><b class="t">4. Cannot publish yet</b><div class="mini"><span class="tag err"><span class="dot"></span>1 field needs Arabic</span><span class="sp"></span><span class="btn dis" style="padding:5px 10px">Publish</span></div>
+<div class="in miss" style="margin-top:8px">Thank-you message: Arabic text is missing. <b>Go to field</b></div><p>Publish stays off until both languages are complete and the logo is uploaded.</p></div>
+<div class="card"><b class="t">5. Confirm publish</b><div class="modal"><b>Publish Ramadan Spin and Win?</b><ul><li>Brand skin: logo, 4 colors, pattern background</li><li>Content: 5 fields in English and Arabic</li><li>Goes live on the campaign link and QR code</li></ul><span class="btn">Cancel</span> <span class="btn pri">Publish now</span></div></div>
+<div class="card"><b class="t">6. Live</b><div class="mini" style="margin-bottom:8px"><span class="tag ok"><span class="dot"></span>Live since 2:16 PM</span><span class="sp"></span><span class="tag">Version 3</span></div>
+<div class="live"><svg width="58" height="58" viewBox="0 0 7 7" shape-rendering="crispEdges"><rect width="7" height="7" fill="#fff"/><path fill="#1c2430" d="M0 0h3v3H0zM4 0h3v3H4zM0 4h3v3H0z"/><path fill="#fff" d="M.5 .5h2v2h-2zM4.5 .5h2v2h-2zM.5 4.5h2v2h-2z"/><path fill="#1c2430" d="M1 1h1v1H1zM5 1h1v1H5zM1 5h1v1H1zM4 4h1v1H4zM6 4h1v1H6zM5 5h1v1H5zM4 6h1v1H4zM6 6h1v1H6z"/></svg>
+<div><div class="url">play.promoable.app/nile-bites/ramadan</div><p style="margin:6px 0 0"><span class="lnk" style="margin:0">Copy link</span> &nbsp; <span class="lnk" style="margin:0">Download QR</span></p></div></div>
+<p>Later edits save as a new draft. The live game does not change until you publish again.</p></div>
+</div>
+</div>
+<!-- Note from Laila: I could not save this mockup to Drive. The editor's connected apps can only search and read files, not create them. Please upload this file to the Sprint 68 design folder by hand. -->
+</body></html>

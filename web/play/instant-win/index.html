@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Instant Win Pack: Scratch Card, Gift Box, Card Flip</title>
+<!--
+Sprint 73 / Youssef. Three instant-win mechanic modules (scratch, giftbox, cardflip) on one engine contract:
+  module = { id, name{en,ar}, desc{en,ar}, mount(el, ctx) }   ctx = { result, lang, t, done({score}) }
+The prize is drawn BEFORE play. The module only shows the drawn result. It never decides the prize itself.
+MockPrizeEngine stands in for Salma's server API. Odds and daily caps (reset at Cairo midnight) live here only for the demo.
+Open item: Omar's envelope spec could not be found in Notion. Event names follow the team list:
+game_start, score, game_finish, prize_result, lead_submitted. Omar to confirm the envelope fields.
+-->
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#FFF6EF;--card:#fff;--ink:#2B2A33;--muted:#6E6A7C;--pri:#FF7A59;--pri2:#FFC2AE;--acc:#6C63FF;--ok:#21A366;--bad:#D64545;--line:#F0E3D8;--r:22px}
+*{box-sizing:border-box}
+body{margin:0;font-family:Nunito,system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+html[dir=rtl] body{font-family:Cairo,Nunito,system-ui,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:14px 18px;flex-wrap:wrap}
+.logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--pri),var(--acc));color:#fff;display:grid;place-items:center;font-weight:800}
+.brand{font-weight:800}
+.sp{flex:1}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab,.lang{border:2px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font:inherit;font-weight:700;cursor:pointer;color:var(--ink)}
+.tab[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+main{display:flex;gap:18px;padding:8px 18px 30px;flex-wrap:wrap;justify-content:center}
+.stage{width:100%;max-width:420px;background:var(--card);border-radius:var(--r);box-shadow:0 10px 30px rgba(80,40,20,.08);padding:24px;text-align:center;min-height:520px;display:flex;flex-direction:column;justify-content:center}
+h1{font-size:26px;margin:6px 0 8px}
+p{color:var(--muted);line-height:1.5;margin:6px 0 14px}
+.btn{display:block;width:100%;border:0;border-radius:16px;padding:15px;font:inherit;font-weight:800;font-size:17px;cursor:pointer;background:var(--pri);color:#fff;box-shadow:0 6px 0 #E0603F;margin-top:10px}
+.btn:active{transform:translateY(3px);box-shadow:0 3px 0 #E0603F}
+.btn.ghost{background:transparent;color:var(--muted);box-shadow:none;font-weight:700}
+.pill{display:inline-block;background:var(--pri2);color:#7A2E19;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700}
+.hero{width:120px;height:120px;margin:4px auto 10px;border-radius:32px;background:linear-gradient(135deg,var(--pri2),#E9E6FF);display:grid;place-items:center;font-size:44px;font-weight:800;color:var(--pri)}
+.note{font-size:12px;color:var(--muted);margin-top:14px}
+/* scratch */
+.scr{position:relative;width:300px;max-width:100%;aspect-ratio:5/3;margin:10px auto;border-radius:18px;overflow:hidden;background:#FFF0E8;border:3px dashed var(--pri2)}
+.scr .under{position:absolute;inset:0;display:grid;place-items:center;padding:14px;font-weight:800;font-size:20px}
+.scr canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer;transition:opacity .5s}
+/* gift box */
+.boxes{display:flex;gap:12px;justify-content:center;margin:24px 0}
+.gift{width:96px;height:120px;position:relative;cursor:pointer;border:0;background:none;padding:0;font:inherit}
+.gift .b{position:absolute;bottom:0;left:6px;right:6px;height:72px;border-radius:10px;background:var(--pri)}
+.gift .l{position:absolute;bottom:68px;left:0;right:0;height:22px;border-radius:8px;background:#E0603F;transition:transform .5s}
+.gift .rv{position:absolute;bottom:0;left:50%;width:14px;height:90px;margin-left:-7px;background:var(--acc);border-radius:3px}
+.gift:nth-child(2) .b{background:var(--acc)}.gift:nth-child(2) .l{background:#5148D9}.gift:nth-child(2) .rv{background:var(--pri)}
+.gift:nth-child(3) .b{background:#2BB5A0}.gift:nth-child(3) .l{background:#20907F}
+.gift.open .l{transform:translateY(-40px) rotate(-14deg)}
+.gift.dim{opacity:.35;pointer-events:none}
+.reveal{min-height:54px;font-weight:800;font-size:18px}
+/* card flip */
+.cards{display:flex;gap:12px;justify-content:center;margin:24px 0;perspective:800px}
+.fc{width:96px;height:136px;position:relative;border:0;background:none;padding:0;cursor:pointer;transform-style:preserve-3d;transition:transform .6s;font:inherit}
+.fc.flip{transform:rotateY(180deg)}
+.fc.dim{opacity:.35;pointer-events:none}
+.fc .f,.fc .k{position:absolute;inset:0;border-radius:14px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:grid;place-items:center;padding:8px}
+.fc .k{background:repeating-linear-gradient(45deg,var(--acc) 0 10px,#7F77FF 10px 20px);border:4px solid #fff;box-shadow:0 6px 16px rgba(0,0,0,.12);color:#fff;font-size:34px;font-weight:800}
+.fc .f{background:#fff;border:3px solid var(--pri);transform:rotateY(180deg);font-weight:800;font-size:14px;color:var(--ink)}
+/* lead form */
+form{text-align:start}
+label{display:block;font-weight:700;font-size:14px;margin:12px 0 5px}
+input[type=text]{width:100%;padding:13px;border:2px solid var(--line);border-radius:12px;font:inherit;font-size:16px}
+input[type=text]:focus{outline:none;border-color:var(--pri)}
+.chk{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:14px;color:var(--ink)}
+.chk input{width:20px;height:20px;margin-top:2px;accent-color:var(--pri);flex:none}
+.err{color:var(--bad);font-size:13px;min-height:18px;margin-top:6px}
+.code{font-family:ui-monospace,monospace;font-size:22px;letter-spacing:2px;background:#F4F2FF;border:2px dashed var(--acc);border-radius:12px;padding:12px;margin:10px 0;direction:ltr}
+/* dev panel */
+aside{width:100%;max-width:420px;font-size:13px}
+aside details{background:#fff;border-radius:16px;padding:12px 14px;margin-bottom:12px}
+aside summary{font-weight:800;cursor:pointer}
+table{width:100%;border-collapse:collapse;margin-top:8px}
+td,th{padding:5px;border-bottom:1px solid var(--line);text-align:start}
+pre{max-height:260px;overflow:auto;background:#2B2A33;color:#E8E6F0;border-radius:10px;padding:10px;font-size:11px;white-space:pre-wrap;direction:ltr;text-align:left}
+.small{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:5px 10px;cursor:pointer;margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true">SS</div>
+  <div class="brand" id="brand">Soft Studio Demo</div>
+  <div class="sp"></div>
+  <nav class="tabs" id="tabs" aria-label="Game"></nav>
+  <button class="lang" id="lang" type="button">العربية</button>
+</header>
+<main>
+  <section class="stage" id="stage" aria-live="polite"></section>
+  <aside>
+    <details open><summary>Prize fixture and today's caps (Cairo date)</summary>
+      <table><thead><tr><th>Prize ID</th><th>Odds</th><th>Used / cap</th></tr></thead><tbody id="caps"></tbody></table>
+      <button class="small" id="resetCaps" type="button">Reset today's caps</button>
+    </details>
+    <details open><summary>Event log (five events)</summary>
+      <pre id="log"></pre>
+      <button class="small" id="clearLog" type="button">Clear log</button>
+    </details>
+  </aside>
+</main>
+<script>
+"use strict";
+/* ===== CONFIG FORMAT v1 (fixture) ===== */
+const FIX={
+  configVersion:1,campaignId:"demo-instant",consentVersion:"terms_2026_12",
+  brand:{name:"Soft Studio Demo",primary:"#FF7A59"},
+  prizes:[
+    {id:"PRZ-COFFEE-01",odds:0.15,dailyCap:5,name:{en:"Free coffee",ar:"قهوة مجانية"}},
+    {id:"PRZ-DISC-20",odds:0.20,dailyCap:10,name:{en:"20% off your next order",ar:"خصم ٢٠٪ على طلبك القادم"}},
+    {id:"PRZ-DELIVERY-0",odds:0.25,dailyCap:20,name:{en:"Free delivery",ar:"توصيل مجاني"}}
+  ],
+  noWin:{id:"PRZ-NONE",name:{en:"No prize this time",ar:"لا جائزة هذه المرة"}}
+};
+/* ===== END CONFIG ===== */
+
+/* ===== I18N ===== */
+const T={
+en:{start:"Play now",playWin:"Play to win",demo:"Demo: prizes come from a mock engine, not real offers.",
+win:"Congratulations! You won",lose:"Better luck next time",claim:"Claim your prize",cont:"Continue",
+leadTitle:"Your details",leadWin:"Enter your details to receive your voucher code.",leadLose:"Leave your details to hear about future offers.",
+name:"Name",contact:"Phone number or email",consent:"I agree to the Terms and the Privacy Policy.",mkt:"Send me offers and news (optional).",
+submit:"Submit",skip:"Skip",eName:"Please enter your name.",eContact:"Please enter a valid phone number or email.",eConsent:"Please accept the Terms and Privacy Policy to continue.",
+thanks:"Thank you for playing",thanksWin:"Your voucher code:",thanksLose:"Thanks for taking part.",again:"Play again",
+scratchHint:"Scratch the card with your finger",scratchHere:"Scratch here",boxHint:"Pick one gift box",cardHint:"Pick one card to flip"},
+ar:{start:"ابدأ اللعب",playWin:"العب واربح",demo:"نسخة تجريبية: الجوائز من محرك تجريبي وليست عروضًا حقيقية.",
+win:"مبروك! لقد ربحت",lose:"حظًا أوفر في المرة القادمة",claim:"استلم جائزتك",cont:"متابعة",
+leadTitle:"بياناتك",leadWin:"أدخل بياناتك لتحصل على رمز القسيمة.",leadLose:"اترك بياناتك لتصلك العروض القادمة.",
+name:"الاسم",contact:"رقم الهاتف أو البريد الإلكتروني",consent:"أوافق على الشروط وسياسة الخصوصية.",mkt:"أرسلوا لي العروض والأخبار (اختياري).",
+submit:"إرسال",skip:"تخطي",eName:"يرجى إدخال اسمك.",eContact:"يرجى إدخال رقم هاتف أو بريد إلكتروني صحيح.",eConsent:"يجب الموافقة على الشروط وسياسة الخصوصية للمتابعة.",
+thanks:"شكرًا لمشاركتك",thanksWin:"رمز القسيمة الخاص بك:",thanksLose:"شكرًا لمشاركتك معنا.",again:"العب مرة أخرى",
+scratchHint:"امسح البطاقة بإصبعك",scratchHere:"امسح هنا",boxHint:"اختر صندوق هدية واحدًا",cardHint:"اختر بطاقة واحدة لقلبها"}
+};
+let lang="en";
+const t=k=>T[lang][k]||T.en[k]||k;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pname=p=>p.name[lang]||p.name.en;
+/* ===== END I18N ===== */
+
+/* ===== STORAGE (falls back to memory if blocked) ===== */
+const mem={};
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return mem[k]??null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){mem[k]=v}}};
+
+/* ===== MOCK PRIZE ENGINE (stand-in for server API) ===== */
+const PrizeEngine={
+  cairoDay(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo"}).format(new Date())},
+  key(){return "pe:"+FIX.campaignId+":"+this.cairoDay()},
+  used(){try{return JSON.parse(store.get(this.key()))||{}}catch(e){return{}}},
+  save(u){store.set(this.key(),JSON.stringify(u))},
+  reset(){this.save({})},
+  issued:new Set(),
+  voucher(){const a="ABCDEFGHJKMNPQRSTUVWXYZ23456789";let c;do{c="DEMO-";for(let i=0;i<8;i++)c+=a[Math.floor(Math.random()*a.length)]}while(this.issued.has(c));this.issued.add(c);return c},
+  draw(){
+    const u=this.used(),r=Math.random();let acc=0;
+    for(const p of FIX.prizes){acc+=p.odds;
+      if(r<acc){
+        if((u[p.id]||0)>=p.dailyCap)return{prize:FIX.noWin,win:false,cappedFrom:p.id};
+        u[p.id]=(u[p.id]||0)+1;this.save(u);
+        return{prize:p,win:true,voucher:this.voucher()};
+      }}
+    return{prize:FIX.noWin,win:false};
+  }
+};
+/* ===== END PRIZE ENGINE ===== */
+
+/* ===== EVENTS ===== */
+const logEl=document.getElementById("log");
+function emit(name,payload){
+  const ev={event:name,campaignId:FIX.campaignId,gameId:S.game,sessionId:S.session,ts:new Date().toISOString(),payload:payload||{}};
+  logEl.textContent=JSON.stringify(ev)+"\n"+logEl.textContent;
+  window.dispatchEvent(new CustomEvent("game:event",{detail:ev}));
+}
+/* ===== END EVENTS ===== */
+
+const MODULES={};
+
+/* ===== MODULE: scratch ===== */
+MODULES.scratch={id:"scratch",name:{en:"Scratch Card",ar:"بطاقة الكشط"},
+desc:{en:"Scratch the silver area to reveal your prize.",ar:"امسح المنطقة الفضية لتكشف جائزتك."},
+mount(el,ctx){
+  el.innerHTML=`<p>${esc(ctx.t("scratchHint"))}</p><div class="scr"><div class="under">${esc(ctx.label)}</div><canvas aria-label="${esc(ctx.t("scratchHere"))}"></canvas></div>`;
+  const cv=el.querySelector("canvas"),box=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;
+  cv.width=Math.round(box.width*d);cv.height=Math.round(box.height*d);
+  const g=cv.getContext("2d");g.scale(d,d);
+  const gr=g.createLinearGradient(0,0,box.width,box.height);gr.addColorStop(0,"#C9C9D3");gr.addColorStop(.5,"#EDEDF3");gr.addColorStop(1,"#B4B4C2");
+  g.fillStyle=gr;g.fillRect(0,0,box.width,box.height);
+  g.fillStyle="#7A7A8C";g.font="800 20px "+(lang==="ar"?"Cairo":"Nunito")+",sans-serif";g.textAlign="center";g.textBaseline="middle";
+  g.fillText(ctx.t("scratchHere"),box.width/2,box.height/2);
+  g.globalCompositeOperation="destination-out";
+  let down=false,last=null,moves=0,finished=false;
+  const pt=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+  const scratch=p=>{g.lineWidth=40;g.lineCap="round";g.beginPath();g.moveTo((last||p).x,(last||p).y);g.lineTo(p.x,p.y);g.stroke();last=p;if(++moves%8===0)check()};
+  function check(){
+    if(finished)return;
+    const data=g.getImageData(0,0,cv.width,cv.height).data;let clear=0,n=0;
+    for(let i=3;i<data.length;i+=64){n++;if(data[i]===0)clear++}
+    const pct=clear/n;
+    if(pct>0.55){finished=true;cv.style.opacity=0;cv.style.pointerEvents="none";setTimeout(()=>ctx.done({score:Math.round(pct*100)}),600)}
+  }
+  cv.addEventListener("pointerdown",e=>{down=true;last=null;cv.setPointerCapture(e.pointerId);scratch(pt(e))});
+  cv.addEventListener("pointermove",e=>{if(down)scratch(pt(e))});
+  const up=()=>{down=false;last=null;check()};
+  cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
+}};
+/* ===== END MODULE: scratch ===== */
+
+/* ===== MODULE: giftbox ===== */
+MODULES.giftbox={id:"giftbox",name:{en:"Pick a Gift Box",ar:"اختر صندوق هدية"},
+desc:{en:"Choose one of three gift boxes and see what is inside.",ar:"اختر صندوقًا من ثلاثة صناديق واكتشف ما بداخله."},
+mount(el,ctx){
+  el.innerHTML=`<p>${esc(ctx.t("boxHint"))}</p><div class="boxes">${[1,2,3].map(i=>`<button class="gift" type="button" aria-label="Box ${i}" data-i="${i}"><span class="b"></span><span class="rv"></span><span class="l"></span></button>`).join("")}</div><div class="reveal"></div>`;
+  const gifts=[...el.querySelectorAll(".gift")],rv=el.querySelector(".reveal");let picked=false;
+  gifts.forEach(b=>b.addEventListener("click",()=>{
+    if(picked)return;picked=true;
+    b.classList.add("open");gifts.forEach(o=>{if(o!==b)o.classList.add("dim")});
+    setTimeout(()=>{rv.textContent=ctx.label},500);
+    setTimeout(()=>ctx.done({score:+b.dataset.i}),1500);
+  }));
+}};
+/* ===== END MODULE: giftbox ===== */
+
+/* ===== MODULE: cardflip ===== */
+MODULES.cardflip={id:"cardflip",name:{en:"Card Flip",ar:"اقلب البطاقة"},
+desc:{en:"Flip one of three cards to reveal your prize.",ar:"اقلب بطاقة من ثلاث بطاقات لتكشف جائزتك."},
+mount(el,ctx){
+  el.innerHTML=`<p>${esc(ctx.t("cardHint"))}</p><div class="cards">${[1,2,3].map(i=>`<button class="fc" type="button" aria-label="Card ${i}" data-i="${i}"><span class="k">?</span><span class="f">${esc(ctx.label)}</span></button>`).join("")}</div>`;
+  const cards=[...el.querySelectorAll(".fc")];let picked=false;
+  cards.forEach(c=>c.addEventListener("click",()=>{
+    if(picked)return;picked=true;
+    c.classList.add("flip");cards.forEach(o=>{if(o!==c)o.classList.add("dim")});
+    setTimeout(()=>ctx.done({score:+c.dataset.i}),1600);
+  }));
+}};
+/* ===== END MODULE: cardflip ===== */
+
+/* ===== SHARED SCREENS + FLOW ===== */
+const S={game:"scratch",screen:"intro",session:null,draw:null,lead:null};
+const stage=document.getElementById("stage");
+const newSession=()=>"s-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7);
+
+function go(screen){S.screen=screen;render()}
+function render(){
+  const m=MODULES[S.game];
+  document.querySelectorAll(".tab").forEach(b=>{b.textContent=pname(MODULES[b.dataset.g]);b.setAttribute("aria-pressed",b.dataset.g===S.game)});
+  if(S.screen==="intro"){
+    stage.innerHTML=`<span class="pill">${esc(t("playWin"))}</span><div class="hero" aria-hidden="true">?</div><h1>${esc(pname(m))}</h1><p>${esc(m.desc[lang])}</p><button class="btn" id="go">${esc(t("start"))}</button><div class="note">${esc(t("demo"))}</div>`;
+    stage.querySelector("#go").onclick=()=>{
+      S.session=newSession();S.draw=PrizeEngine.draw();S.lead=null;
+      emit("game_start",{lang});go("play");
+    };
+  }else if(S.screen==="play"){
+    stage.innerHTML=`<h1>${esc(pname(m))}</h1><div id="mod"></div>`;
+    let doneOnce=false;
+    m.mount(stage.querySelector("#mod"),{result:S.draw,lang,t,label:pname(S.draw.prize),
+      done(r){if(doneOnce)return;doneOnce=true;
+        emit("score",{score:r.score});
+        emit("game_finish",{});
+        emit("prize_result",{prizeId:S.draw.prize.id,win:S.draw.win,voucher:S.draw.voucher||null});
+        go("reveal");}});
+    refreshCaps();
+  }else if(S.screen==="reveal"){
+    const w=S.draw.win;
+    stage.innerHTML=`<div class="hero" aria-hidden="true">${w?"★":"…"}</div><h1>${esc(w?t("win"):t("lose"))}</h1><p style="font-size:20px;font-weight:800;color:var(--ink)">${esc(pname(S.draw.prize))}</p><button class="btn" id="n">${esc(w?t("claim"):t("cont"))}</button>`;
+    stage.querySelector("#n").onclick=()=>go("lead");
+  }else if(S.screen==="lead"){
+    const w=S.draw.win;
+    stage.innerHTML=`<h1>${esc(t("leadTitle"))}</h1><p>${esc(w?t("leadWin"):t("leadLose"))}</p>
+<form id="f" novalidate>
+<label for="nm">${esc(t("name"))}</label><input type="text" id="nm" autocomplete="name">
+<label for="ct">${esc(t("contact"))}</label><input type="text" id="ct" autocomplete="email" inputmode="email" dir="ltr">
+<label class="chk"><input type="checkbox" id="cs"><span>${esc(t("consent"))}</span></label>
+<label class="chk"><input type="checkbox" id="mk"><span>${esc(t("mkt"))}</span></label>
+<div class="err" id="er" role="alert"></div>
+<button class="btn" type="submit">${esc(t("submit"))}</button>
+${w?"":`<button class="btn ghost" type="button" id="sk">${esc(t("skip"))}</button>`}
+</form>`;
+    const f=stage.querySelector("#f"),er=stage.querySelector("#er");
+    f.onsubmit=e=>{e.preventDefault();
+      const nm=f.querySelector("#nm").value.trim(),ct=f.querySelector("#ct").value.trim();
+      const okC=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ct)||/^\+?[0-9\s-]{8,15}$/.test(ct);
+      if(!nm){er.textContent=t("eName");return}
+      if(!okC){er.textContent=t("eContact");return}
+      if(!f.querySelector("#cs").checked){er.textContent=t("eConsent");return}
+      S.lead={name:nm,contact:ct};
+      /* Personal data never goes into the event log. */
+      emit("lead_submitted",{consentVersion:FIX.consentVersion,termsAccepted:true,marketingOptIn:f.querySelector("#mk").checked,contactType:ct.includes("@")?"email":"phone",prizeId:S.draw.prize.id});
+      go("thanks");
+    };
+    const sk=stage.querySelector("#sk");if(sk)sk.onclick=()=>go("thanks");
+  }else if(S.screen==="thanks"){
+    const w=S.draw.win;
+    stage.innerHTML=`<div class="hero" aria-hidden="true">✓</div><h1>${esc(t("thanks"))}</h1>${w?`<p>${esc(t("thanksWin"))}</p><div class="code">${esc(S.draw.voucher)}</div><p>${esc(pname(S.draw.prize))}</p>`:`<p>${esc(t("thanksLose"))}</p>`}<button class="btn" id="ag">${esc(t("again"))}</button>`;
+    stage.querySelector("#ag").onclick=()=>go("intro");
+  }
+}
+/* ===== END SHARED SCREENS ===== */
+
+/* ===== DEV PANEL ===== */
+function refreshCaps(){
+  const u=PrizeEngine.used();
+  document.getElementById("caps").innerHTML=FIX.prizes.map(p=>`<tr><td>${p.id}</td><td>${Math.round(p.odds*100)}%</td><td>${u[p.id]||0} / ${p.dailyCap}</td></tr>`).join("")+`<tr><td>${FIX.noWin.id}</td><td>${Math.round((1-FIX.prizes.reduce((a,p)=>a+p.odds,0))*100)}%</td><td>no cap</td></tr>`;
+}
+document.getElementById("tabs").innerHTML=Object.keys(MODULES).map(g=>`<button class="tab" type="button" data-g="${g}"></button>`).join("");
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{S.game=b.dataset.g;go("intro")});
+document.getElementById("lang").onclick=()=>{
+  lang=lang==="en"?"ar":"en";
+  document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";
+  document.getElementById("lang").textContent=lang==="en"?"العربية":"English";
+  if(S.screen==="lead"){render()}else render();
+};
+document.getElementById("resetCaps").onclick=()=>{PrizeEngine.reset();refreshCaps()};
+document.getElementById("clearLog").onclick=()=>{logEl.textContent=""};
+refreshCaps();render();
+</script>
+</body>
+</html>

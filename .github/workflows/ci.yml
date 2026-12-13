@@ -1,58 +1,59 @@
 name: CI
 
+# Every push to a feature/ branch or to develop:
+# 1. build a candidate = main + develop + this push
+# 2. run the checks on the candidate
+# 3. if green, fast-forward develop AND main to the candidate
+# A merge conflict or a failed check stops the run and changes nothing.
+
 on:
   push:
     branches:
-      - develop
       - 'feature/**'
-  pull_request:
-    branches:
-      - develop
-      - main
-  workflow_dispatch:
+      - 'develop'
 
 permissions:
   contents: write
 
-# One run at a time, so two merges into develop never race.
 concurrency:
-  group: promoable-ci
+  group: promote
   cancel-in-progress: false
 
 jobs:
-  check-and-merge:
+  check-and-promote:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      AUTO_MERGE: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/') }}
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out full history
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      # For a push to feature/*, test the result of merging it into develop,
-      # not the branch on its own. A merge conflict fails the run here.
-      - name: Merge into develop locally (feature pushes only)
-        if: env.AUTO_MERGE == 'true'
-        run: |
-          git config user.name "promoable-ci"
-          git config user.email "promoable-ci@users.noreply.github.com"
-          git checkout -B develop origin/develop
-          git merge --no-ff "$GITHUB_SHA" -m "Merge $GITHUB_REF_NAME into develop (CI passed)"
-
-      - uses: actions/setup-node@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      - name: Install headless browser
+      - name: Build candidate (main + develop + this push)
         run: |
-          npm install --no-save playwright@1
+          git config user.name "promoable-ci"
+          git config user.email "promoable-ci@users.noreply.github.com"
+          git fetch origin main develop
+          git checkout -B candidate origin/main
+          git merge --no-ff origin/develop -m "Merge develop into main (CI candidate)"
+          git merge --no-ff "$GITHUB_SHA" -m "Merge $GITHUB_REF_NAME into develop and main (CI passed)"
+
+      - name: Install check tools outside the repo
+        run: |
+          mkdir -p "$RUNNER_TEMP/ci"
+          cp scripts/ci-check.mjs "$RUNNER_TEMP/ci/ci-check.mjs"
+          cd "$RUNNER_TEMP/ci"
+          npm init -y > /dev/null
+          npm install playwright@1.49.1
           npx playwright install --with-deps chromium
 
-      - name: Run checks
-        run: node scripts/ci-check.mjs
+      - name: Run checks on the candidate
+        run: node "$RUNNER_TEMP/ci/ci-check.mjs" "$GITHUB_WORKSPACE"
 
-      # Only reached when every check above passed. Never pushes to main.
-      - name: Push merged develop
-        if: env.AUTO_MERGE == 'true'
-        run: git push origin develop
+      - name: Promote to develop and main
+        run: git push --atomic origin HEAD:refs/heads/develop HEAD:refs/heads/main

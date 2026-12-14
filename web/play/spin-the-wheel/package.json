@@ -1,0 +1,9 @@
+{
+  "name": "@promoable/spin-the-wheel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Spin the Wheel (config format v1). Browser tests drive index.html in headless Chromium.",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Soft Studio skin pack v1: four games and shared screens</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--p:#6C5CE7;--op:#fff;--s:#FF8FAB;--bg:#FFF8F3;--sf:#fff;--t:#2D2A32;--m:#6B6675;--b:#ECE4F2;--ok:#2EB67D;--er:#E5484D;--pz:#F5B841;--w3:#7FD1C7;--w5:#A5B4FC;--rs:8px;--rm:14px;--rl:20px;--sc:0 4px 16px rgba(45,42,50,.08);--sb:0 2px 6px rgba(108,92,231,.25);--sm:0 12px 32px rgba(45,42,50,.16)}
+*{box-sizing:border-box;margin:0}
+body{font:400 14px/1.4 Inter,system-ui,sans-serif;color:var(--t);background:#F4EFF8;padding:32px 24px}
+[lang=ar]{font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;line-height:1.6}
+.wrap{max-width:1180px;margin-inline:auto}
+h1{font-size:28px;font-weight:700}h2{font-size:20px;margin-block:40px 6px}
+.sub{color:var(--m);max-width:760px;margin-top:6px}
+.tok{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.sw{display:flex;align-items:center;gap:8px;background:var(--sf);border:1px solid var(--b);border-radius:999px;padding:4px 12px 4px 4px;font-size:12px}
+.sw i{width:22px;height:22px;border-radius:50%;display:block}
+.row{display:flex;flex-wrap:wrap;gap:24px;margin-top:16px}
+.col{display:flex;flex-direction:column;gap:8px;align-items:center}
+.cap{font-size:12px;color:var(--m);text-align:center;max-width:230px}
+.ph{width:230px;height:420px;border-radius:30px;background:var(--bg);border:6px solid #2D2A32;box-shadow:var(--sm);overflow:hidden;display:flex;flex-direction:column;position:relative}
+.top{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 4px}
+.logo{display:flex;align-items:center;gap:6px;font-weight:700;font-size:12px}
+.logo i{width:18px;height:18px;border-radius:6px;background:var(--p);display:block}
+.pill{font-size:12px;background:var(--sf);border:1px solid var(--b);border-radius:999px;padding:2px 8px;color:var(--m)}
+.bd{flex:1;padding:8px 16px 16px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.tt{font-size:20px;font-weight:700;line-height:1.2}
+.ms{font-size:12px;color:var(--m)}
+.btn{display:block;width:100%;background:var(--p);color:var(--op);border-radius:999px;padding:12px;font-weight:700;font-size:14px;box-shadow:var(--sb);text-align:center;margin-top:auto}
+.ghost{background:var(--sf);color:var(--p);border:1px solid var(--b);box-shadow:none;margin-top:0}
+.wh{position:relative;width:170px;height:170px;margin-top:8px}
+.disc{width:170px;height:170px;border-radius:50%;background:conic-gradient(#6C5CE7 0 72deg,#FF8FAB 0 144deg,#7FD1C7 0 216deg,#F5B841 0 288deg,#A5B4FC 0 360deg);border:6px solid var(--sf);box-shadow:var(--sc)}
+.hub{position:absolute;inset:60px;border-radius:50%;background:var(--sf);display:grid;place-items:center;font-weight:700;font-size:12px;color:var(--p);box-shadow:var(--sc)}
+.ptr{position:absolute;top:-8px;left:73px;width:0;height:0;border-inline:12px solid transparent;border-top:20px solid var(--t)}
+.sc{width:180px;height:120px;border-radius:var(--rm);background:var(--sf);box-shadow:var(--sc);position:relative;display:grid;place-items:center;overflow:hidden}
+.sc b{font-size:20px;color:var(--p)}
+.foil{position:absolute;inset:0;background:repeating-linear-gradient(135deg,#CFC8DA 0 6px,#DDD7E6 6px 12px);-webkit-mask:radial-gradient(circle at 30% 50%,transparent 34px,#000 35px);mask:radial-gradient(circle at 30% 50%,transparent 34px,#000 35px)}
+.boxes{display:flex;gap:10px;margin-top:20px}
+.box{width:56px;height:52px;border-radius:var(--rs);position:relative;margin-top:14px}
+.box:before{content:"";position:absolute;inset-inline:-4px;top:-14px;height:14px;border-radius:6px;background:inherit;filter:brightness(1.08)}
+.box:after{content:"";position:absolute;inset-block:-14px 0;left:24px;width:8px;background:var(--pz)}
+.box.on{transform:translateY(-6px);outline:3px solid var(--p);outline-offset:4px}
+.grid{display:grid;grid-template-columns:repeat(3,52px);gap:8px;margin-top:8px}
+.cd{height:70px;border-radius:var(--rs);background:var(--p);box-shadow:var(--sc);display:grid;place-items:center}
+.cd:after{content:"";width:22px;height:22px;border-radius:50%;border:3px solid rgba(255,255,255,.5)}
+.cd.f{background:var(--sf);border:2px solid var(--pz)}
+.cd.f:after{border:0;width:auto;height:auto;content:"10%";font-weight:700;color:var(--p)}
+.fm{width:100%;display:flex;flex-direction:column;gap:8px;text-align:start}
+.in{background:var(--sf);border:1px solid var(--b);border-radius:var(--rs);padding:8px 10px;font-size:12px;color:var(--m)}
+.lb{font-size:12px;font-weight:500}
+.ck{display:flex;gap:8px;font-size:12px;align-items:flex-start;line-height:1.35}
+.ck i{flex:none;width:16px;height:16px;border-radius:4px;border:2px solid var(--b);background:var(--sf);margin-top:1px}
+.ck i.y{background:var(--p);border-color:var(--p)}
+.req{color:var(--er)}
+.prz{width:100%;background:var(--sf);border-radius:var(--rl);box-shadow:var(--sm);padding:16px;display:flex;flex-direction:column;gap:8px;align-items:center}
+.star{width:56px;height:56px;border-radius:50%;background:var(--pz);display:grid;place-items:center}
+.code{font:700 16px/1 ui-monospace,monospace;letter-spacing:2px;border:2px dashed var(--p);border-radius:var(--rs);padding:10px 12px;color:var(--p);direction:ltr}
+.prog{width:100%;height:6px;border-radius:999px;background:var(--b);overflow:hidden}
+.prog i{display:block;height:100%;width:66%;background:var(--s)}
+.okc{width:64px;height:64px;border-radius:50%;background:var(--ok);display:grid;place-items:center;margin-top:24px}
+.note{background:var(--sf);border:1px solid var(--b);border-radius:var(--rm);padding:16px 20px;box-shadow:var(--sc);margin-top:16px}
+.note ul{padding-inline-start:18px;margin-top:8px;color:var(--m)}.note li{margin-bottom:4px}
+table{border-collapse:collapse;width:100%;margin-top:8px;font-size:13px}
+td,th{text-align:start;padding:6px 8px;border-bottom:1px solid var(--b)}
+th{color:var(--m);font-weight:500}
+.ar .ph{direction:rtl}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Soft Studio skin pack v1</h1>
+<p class="sub">Sprint 73 · Laila (Designer). One skin for the four Wave 1 instant-win games: Spin the Wheel, Scratch Card, Pick a Gift Box and Card Flip, plus the shared screens. Built only from soft-studio.tokens.json v1.0.0. Players see it in English and Arabic (right-to-left). Example brand: a Cairo café campaign using the demo-spin prizes.</p>
+
+<div class="tok">
+<span class="sw"><i style="background:#6C5CE7"></i>primary #6C5CE7</span>
+<span class="sw"><i style="background:#FF8FAB"></i>secondary #FF8FAB</span>
+<span class="sw"><i style="background:#FFF8F3;border:1px solid #ECE4F2"></i>bg #FFF8F3</span>
+<span class="sw"><i style="background:#2D2A32"></i>text #2D2A32</span>
+<span class="sw"><i style="background:#F5B841"></i>prize #F5B841</span>
+<span class="sw"><i style="background:#7FD1C7"></i>wheel 3 #7FD1C7</span>
+<span class="sw"><i style="background:#A5B4FC"></i>wheel 5 #A5B4FC</span>
+<span class="sw"><i style="background:#2EB67D"></i>success</span>
+<span class="sw"><i style="background:#E5484D"></i>error</span>
+<span class="sw">Radius 8 / 14 / 20 / pill</span>
+<span class="sw">Inter · IBM Plex Sans Arabic</span>
+</div>
+
+<h2>1. Game screens, English</h2>
+<p class="sub">Same frame, buttons and prize colors for all four games. Only the mechanic area in the middle changes.</p>
+<div class="row">
+<div class="col"><div class="ph"><div class="top"><span class="logo"><i></i>Bean &amp; Co.</span><span class="pill">1 spin left</span></div><div class="bd"><div class="tt">Spin the Wheel</div><div class="wh"><div class="disc"></div><div class="ptr"></div><div class="hub">SPIN</div></div><div class="ms">5 prizes: free coffee, 10% off, free delivery, EGP 100 voucher</div><span class="btn">Spin now</span></div></div><div class="cap">Wheel uses the 5 wheel colors. The spin takes 4500 ms. With reduced motion on, the wheel does not spin and the result fades in.</div></div>
+
+<div class="col"><div class="ph"><div class="top"><span class="logo"><i></i>Bean &amp; Co.</span><span class="pill">1 card</span></div><div class="bd"><div class="tt">Scratch Card</div><div class="ms">Scratch the silver area to reveal your prize</div><div class="sc"><b>Free coffee</b><div class="foil"></div></div><div class="prog"><i></i></div><div class="ms">66% revealed. The prize shows at 60%.</div><span class="btn">Reveal all</span></div></div><div class="cap">The foil is a CSS pattern, not an image. The progress bar fills toward the reading direction.</div></div>
+
+<div class="col"><div class="ph"><div class="top"><span class="logo"><i></i>Bean &amp; Co.</span><span class="pill">Pick 1</span></div><div class="bd"><div class="tt">Pick a Gift Box</div><div class="ms">Three boxes. One is yours.</div><div class="boxes"><span class="box" style="background:#FF8FAB"></span><span class="box on" style="background:#6C5CE7"></span><span class="box" style="background:#7FD1C7"></span></div><span class="btn">Open this box</span></div></div><div class="cap">The selected box lifts with a primary outline. The lid and ribbon are made with CSS.</div></div>
+
+<div class="col"><div class="ph"><div class="top"><span class="logo"><i></i>Bean &amp; Co.</span><span class="pill">Flip 1</span></div><div class="bd"><div class="tt">Card Flip</div><div class="ms">Flip a card to see what you won</div><div class="grid"><span class="cd"></span><span class="cd"></span><span class="cd f"></span><span class="cd"></span><span class="cd"></span><span class="cd"></span></div><span class="btn">See my prize</span></div></div><div class="cap">The back of each card is primary. The flipped card shows the prize on a gold border. The flip takes 400 ms.</div></div>
+</div>
+
+<h2>2. Shared screens, English</h2>
+<p class="sub">Intro, lead form with consent, prize reveal, thank-you. All four games use the same screens.</p>
+<div class="row">
+<div class="col"><div class="ph"><div class="top"><span class="logo"><i></i>Bean &amp; Co.</span><span class="pill">EN | ع</span></div><div class="bd"><div class="star" style="margin-top:24px"><svg width="28" height="28" viewBox="0 0 24 24"><path fill="#fff" d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7.1L12 17.3 5.8 21l1.6-7.1L2 9.2l7.1-.6z"/></svg></div><div class="tt">Play and win today</div><div class="ms">One play per person per day. Campaign runs 16 to 31 December.</div><span class="btn">Start playing</span><span class="ms">Terms and privacy</span></div></div><div class="cap">Intro. Sends the start event.</div></div>
+
+<div class="col"><div class="ph"><div class="top"><span class="logo"><i></i>Bean &amp; Co.</span></div><div class="bd"><div class="tt">Almost there</div><div class="fm"><span class="lb">Full name</span><span class="in">Your name</span><span class="lb">Mobile number</span><span class="in">01X XXXX XXXX</span><span class="ck"><i class="y"></i><span>I agree to the terms and privacy policy <span class="req">*</span></span></span><span class="ck"><i></i><span>Send me offers from Bean &amp; Co. (optional)</span></span></div><span class="btn">Continue</span></div></div><div class="cap">Terms checkbox is required (consent version terms_2026_12). The marketing checkbox is unticked by default and stored separately.</div></div>
+
+<div class="col"><div class="ph"><div class="top"><span class="logo"><i></i>Bean &amp; Co.</span></div><div class="bd"><div class="prz"><div class="star"><svg width="28" height="28" viewBox="0 0 24 24"><path fill="#fff" d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7.1L12 17.3 5.8 21l1.6-7.1L2 9.2l7.1-.6z"/></svg></div><div class="tt">You won!</div><b>10% off voucher</b><span class="ms">Your code</span><span class="code">BC7K-Q92X</span><span class="ms">Valid until 31 Dec 2026</span></div><span class="btn">Copy code</span></div></div><div class="cap">Prize reveal. The code shown is a placeholder. The real code comes from the API, never from the browser.</div></div>
+
+<div class="col"><div class="ph"><div class="top"><span class="logo"><i></i>Bean &amp; Co.</span></div><div class="bd"><div class="okc"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg></div><div class="tt">Thanks for playing</div><div class="ms">Show your code at any Bean &amp; Co. branch. Come back tomorrow for another play.</div><span class="btn ghost">Share with a friend</span><span class="btn" style="margin-top:0">Visit Bean &amp; Co.</span></div></div><div class="cap">Thank-you. The finish event is sent before this screen.</div></div>
+</div>
+
+<h2>3. Arabic, right-to-left</h2>
+<p class="sub">The html tag gets lang="ar" and dir="rtl". The font switches to IBM Plex Sans Arabic with line height 1.6. Arrows, checkboxes and progress bars mirror. The wheel, logo, QR code, numbers and voucher code do not mirror.</p>
+<div class="row ar">
+<div class="col"><div class="ph" lang="ar" dir="rtl"><div class="top"><span class="logo"><i></i>Bean &amp; Co.</span><span class="pill">لفة واحدة</span></div><div class="bd"><div class="tt">عجلة الحظ</div><div class="wh" dir="ltr"><div class="disc"></div><div class="ptr"></div><div class="hub">لف</div></div><div class="ms">٥ جوائز: قهوة مجانية، خصم 10%، توصيل مجاني، قسيمة 100 جنيه</div><span class="btn">لف العجلة</span></div></div><div class="cap">The wheel keeps its left-to-right layout. Only the text around it changes direction.</div></div>
+
+<div class="col"><div class="ph" lang="ar" dir="rtl"><div class="top"><span class="logo"><i></i>Bean &amp; Co.</span></div><div class="bd"><div class="tt">خطوة أخيرة</div><div class="fm"><span class="lb">الاسم بالكامل</span><span class="in">اسمك</span><span class="lb">رقم الموبايل</span><span class="in" dir="ltr" style="text-align:end">01X XXXX XXXX</span><span class="ck"><i class="y"></i><span>أوافق على الشروط وسياسة الخصوصية <span class="req">*</span></span></span><span class="ck"><i></i><span>أرغب في تلقي عروض من Bean &amp; Co. (اختياري)</span></span></div><span class="btn">متابعة</span></div></div><div class="cap">Checkboxes sit on the right. The phone number stays left-to-right.</div></div>
+
+<div class="col"><div class="ph" lang="ar" dir="rtl"><div class="top"><span class="logo"><i></i>Bean &amp; Co.</span></div><div class="bd"><div class="prz"><div class="star"><svg width="28" height="28" viewBox="0 0 24 24"><path fill="#fff" d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7.1L12 17.3 5.8 21l1.6-7.1L2 9.2l7.1-.6z"/></svg></div><div class="tt">مبروك! ربحت</div><b>قسيمة خصم 10%</b><span class="ms">كود القسيمة</span><span class="code">BC7K-Q92X</span><span class="ms">صالحة حتى 31 ديسمبر 2026</span></div><span class="btn">انسخ الكود</span></div></div><div class="cap">The voucher code is always shown left-to-right.</div></div>
+
+<div class="col"><div class="ph" lang="ar" dir="rtl"><div class="top"><span class="logo"><i></i>Bean &amp; Co.</span><span class="pill">بطاقة واحدة</span></div><div class="bd"><div class="tt">امسح واربح</div><div class="ms">امسح المنطقة الفضية لتكشف جائزتك</div><div class="sc"><b>قهوة مجانية</b><div class="foil" style="-webkit-mask:radial-gradient(circle at 70% 50%,transparent 34px,#000 35px);mask:radial-gradient(circle at 70% 50%,transparent 34px,#000 35px)"></div></div><div class="prog" style="direction:rtl"><i style="margin-inline-start:0"></i></div><span class="btn">اكشف الكل</span></div></div><div class="cap">Scratch Card in Arabic. Scratching starts on the right and the progress bar fills from right to left.</div></div>
+</div>
+
+<h2>4. Asset budget against the 2 MB limit</h2>
+<div class="note">
+<table>
+<tr><th>Item</th><th>Approach</th><th>Target size</th></tr>
+<tr><td>Skin styles (all four games and the shared screens)</td><td>One CSS file built from tokens. Shapes, foil, boxes and cards are made with CSS.</td><td>under 25 KB</td></tr>
+<tr><td>Icons (star, check, arrow)</td><td>Inline SVG paths, one line each</td><td>under 3 KB</td></tr>
+<tr><td>Inter (400, 500, 700)</td><td>Latin subset, woff2, display swap</td><td>about 70 KB</td></tr>
+<tr><td>IBM Plex Sans Arabic (400, 500, 700)</td><td>Loaded only when the locale is ar, Arabic subset</td><td>about 90 KB</td></tr>
+<tr><td>Brand logo</td><td>The client uploads an SVG or a PNG no wider than 512 px</td><td>under 60 KB</td></tr>
+<tr><td>Bitmap images</td><td>None in the skin</td><td>0 KB</td></tr>
+</table>
+<ul>
+<li>The skin's share is about 250 KB, so most of the 2 MB stays free for game code and the client's logo.</li>
+<li>Possible next step: Hana measures the font load on the 3-second check. If it is slow, we switch to system fonts and keep the same tokens.</li>
+<li>The skin has no odds, weights, caps or game field. Prize labels and voucher codes come from the config and the API.</li>
+</ul>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "schema_version": "1",
+  "campaignId": "demo-instant",
+  "game": "scratch-card",
+  "skin": "soft-studio",
+  "locales": ["en", "ar"],
+  "brand": { "name": "Soft Studio Demo", "logoUrl": "", "primary": "#6C5CE7" },
+  "consentTerms": "terms_2026_12",
+  "startsAt": "2026-12-20T00:00:00+02:00",
+  "endsAt": "2027-01-31T23:59:59+02:00",
+  "timezone": "Africa/Cairo",
+  "prizes": [
+    { "prizeId": "p1", "label": { "en": "Free coffee", "ar": "قهوة مجانية" }, "weight": 15, "dailyCap": 5, "voucherPrefix": "INS" },
+    { "prizeId": "p2", "label": { "en": "20% off your next order", "ar": "خصم 20% على طلبك القادم" }, "weight": 20, "dailyCap": 10, "voucherPrefix": "INS" },
+    { "prizeId": "p3", "label": { "en": "Free delivery", "ar": "توصيل مجاني" }, "weight": 25, "dailyCap": 20, "voucherPrefix": "INS" },
+    { "prizeId": "none", "label": { "en": "No prize this time", "ar": "لا جائزة هذه المرة" }, "weight": 40, "dailyCap": null, "voucherPrefix": null }
+  ]
+}

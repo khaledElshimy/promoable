@@ -7,6 +7,23 @@ name: CI
 # A merge conflict or a failed check stops the run and changes nothing.
 
 on:
+  pull_request:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # Same checks as before: static checks plus every page under web/ in headless Chromium.
+      - name: Install headless browser
+=======
   push:
     branches:
       - 'feature/**'
@@ -51,6 +68,9 @@ jobs:
           npm init -y > /dev/null
           npm install playwright@1.49.1
           npx playwright install --with-deps chromium
+      - name: Run checks
+        run: node scripts/ci-check.mjs
+# No auto-merge. Merges happen only by a reviewer after QA.
 
       - name: Run checks on the candidate
         run: node "$RUNNER_TEMP/ci/ci-check.mjs" "$GITHUB_WORKSPACE"

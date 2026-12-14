@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Promoable: Shared Engine Modules on Config v1</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--p:#6C3BFF;--ink:#1d1b2e;--mut:#6b6880;--bg:#f6f5fb;--card:#fff;--ok:#178a4c;--bad:#c62f3b;--line:#e4e2ee}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:18px 24px;background:var(--ink);color:#fff}
+header h1{margin:0;font-size:20px}header p{margin:4px 0 0;color:#c9c5e0;font-size:13px}
+main{display:grid;grid-template-columns:1fr 380px;gap:18px;padding:18px 24px;max-width:1300px;margin:auto}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:18px}
+h2{font-size:15px;margin:0 0 10px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mut);font-weight:600}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600}
+.ok{background:#e3f5ea;color:var(--ok)}.bad{background:#fbe5e7;color:var(--bad)}
+textarea{width:100%;height:260px;font:12px/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;padding:8px}
+button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;background:var(--p);color:#fff}
+button.sec{background:#ece9fa;color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+#log{font:12px/1.5 ui-monospace,monospace;background:#14121f;color:#d8d4f0;border-radius:8px;padding:10px;height:220px;overflow:auto;white-space:pre-wrap}
+#out{font-size:13px;margin-top:8px}
+.phone{border:10px solid var(--ink);border-radius:28px;height:560px;overflow:hidden;background:#fff;position:relative}
+.scr{position:absolute;inset:0;padding:22px;display:flex;flex-direction:column;gap:12px;justify-content:center;text-align:center}
+.scr[dir=rtl]{font-family:Cairo,sans-serif}
+.logo{font-weight:700;font-size:18px;color:var(--brand,#6C3BFF)}
+.scr input{padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit}
+.scr label{font-size:12px;color:var(--mut);display:flex;gap:6px;text-align:start;align-items:flex-start}
+.scr button{background:var(--brand,#6C3BFF)}
+.box{font-size:56px;cursor:pointer;user-select:none}
+.code{font:700 20px ui-monospace,monospace;border:2px dashed var(--brand,#6C3BFF);padding:10px;border-radius:8px}
+.err{color:var(--bad);font-size:12px;min-height:16px}
+small{color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+<h1>Shared engine modules on config format v1</h1>
+<p>Sprint 76 · Owner: Youssef (Game developer) · Target: develop in khaledElshimy/promoable, one module of at most 150 lines per pull request, each ending with an end marker</p>
+</header>
+<main>
+<div>
+<section class="card">
+<h2>Pull request plan (one module per pull request into develop)</h2>
+<table id="plan"><thead><tr><th>#</th><th>Module</th><th>What it covers</th><th>Lines</th><th>End marker</th></tr></thead><tbody></tbody></table>
+<p><small>Line counts are measured from the module sources on this page. Every pull request waits for Hana to confirm the module is complete before Omar reviews and merges it. Nothing goes into main.</small></p>
+</section>
+<section class="card">
+<h2>Config v1 rules that each module follows</h2>
+<table><tbody>
+<tr><td>Odds</td><td>Whole-number <code>weight</code> on each prize plus <code>noPrizeWeight</code>. Decimal odds and percentages are rejected.</td></tr>
+<tr><td>Daily cap</td><td><code>dailyCap</code> is a whole number on every prize and is counted per calendar day.</td></tr>
+<tr><td>Terms</td><td><code>termsVersion</code> must be <code>terms_2026_12</code>. It is stored with each consent.</td></tr>
+<tr><td>Events</td><td>Only <code>start</code>, <code>score</code>, <code>finish</code> and <code>prize</code>. Every event includes <code>gameId</code> and <code>ts</code> (epoch milliseconds).</td></tr>
+<tr><td>No redraw</td><td>If the drawn prize has hit its daily cap, the play ends with no prize (<code>capped: true</code>). The engine never draws a second time.</td></tr>
+</tbody></table>
+</section>
+<section class="card">
+<h2>Campaign config (edit it and validate)</h2>
+<textarea id="cfg" spellcheck="false"></textarea>
+<div class="row">
+<button id="bVal">Validate config</button>
+<button class="sec" id="bLoad">Load config into the player</button>
+<button class="sec" id="bSim">Run 1,000 test draws</button>
+<button class="sec" id="bBad">Try an invalid config</button>
+</div>
+<div id="out"></div>
+</section>
+<section class="card">
+<h2>Event log (same events for every game)</h2>
+<div id="log"></div>
+<div class="row"><button class="sec" id="bClr">Clear log</button></div>
+</section>
+</div>
+<div>
+<section class="card">
+<h2>Player preview (shared screens)</h2>
+<div class="row" style="margin:0 0 10px"><button class="sec" id="bEn">English</button><button class="sec" id="bAr">العربية (right-to-left)</button><button class="sec" id="bReset">Reset today's caps</button></div>
+<div class="phone"><div id="stage"></div></div>
+<p><small>The demo game is a simple "pick a gift box" placeholder. Spin the Wheel plugs into the same engine on its own branch.</small></p>
+</section>
+</div>
+</main>
+
+<script>
+/* ===== Module 1: engine/config.js ===== */
+const SRC_CONFIG=`
+const TERMS_VERSION='terms_2026_12';
+function isWhole(n){return Number.isInteger(n)&&n>=0}
+function validateConfig(c){
+  const e=[];
+  if(!c||typeof c!=='object')return['Config must be an object'];
+  if(c.version!==1)e.push('version must be 1');
+  if(typeof c.gameId!=='string'||!c.gameId)e.push('gameId is required');
+  if(typeof c.campaignId!=='string'||!c.campaignId)e.push('campaignId is required');
+  if(c.termsVersion!==TERMS_VERSION)e.push('termsVersion must be '+TERMS_VERSION);
+  if(!isWhole(c.noPrizeWeight))e.push('noPrizeWeight must be a whole number');
+  if(!Array.isArray(c.prizes)||!c.prizes.length)e.push('prizes must be a non-empty list');
+  const ids=new Set();
+  (c.prizes||[]).forEach((p,i)=>{
+    const at='prizes['+i+'] ';
+    if(!p.id)e.push(at+'id is required');
+    if(ids.has(p.id))e.push(at+'id is repeated');ids.add(p.id);
+    if('odds' in p||'probability' in p)e.push(at+'use weight, not odds or probability');
+    if(!isWhole(p.weight))e.push(at+'weight must be a whole number');
+    if(!isWhole(p.dailyCap))e.push(at+'dailyCap must be a whole number');
+    if(!p.label||!p.label.en||!p.label.ar)e.push(at+'label needs en and ar');
+  });
+  if(c.dates&&c.dates.start>c.dates.end)e.push('dates.start is after dates.end');
+  return e;
+}
+// END engine/config.js`;
+
+/* ===== Module 2: engine/events.js ===== */
+const SRC_EVENTS=`
+const EVENT_NAMES=['start','score','finish','prize'];
+function createEvents(cfg,sink){
+  const sid=Math.random().toString(36).slice(2,10);
+  return function emit(name,data){
+    if(!EVENT_NAMES.includes(name))throw new Error('Unknown event: '+name);
+    const ev={name,gameId:cfg.gameId,campaignId:cfg.campaignId,
+      sessionId:sid,ts:Date.now(),data:data||{}};
+    sink(ev);return ev;
+  };
+}
+// END engine/events.js`;
+
+/* ===== Module 3: engine/prize.js ===== */
+const SRC_PRIZE=`
+function dayKey(d){return (d||new Date()).toISOString().slice(0,10)}
+function createPrizeEngine(cfg,store,rand){
+  rand=rand||Math.random;
+  function wonToday(id){return (store[dayKey()]||{})[id]||0}
+  function draw(){
+    const total=cfg.prizes.reduce((s,p)=>s+p.weight,0)+cfg.noPrizeWeight;
+    if(total<=0)return{prize:null,capped:false};
+    let r=Math.floor(rand()*total);
+    for(const p of cfg.prizes){
+      if(r<p.weight){
+        // No redraw: a capped prize ends this play with no prize.
+        if(wonToday(p.id)>=p.dailyCap)return{prize:null,capped:true,drawnId:p.id};
+        const k=dayKey();store[k]=store[k]||{};
+        store[k][p.id]=(store[k][p.id]||0)+1;
+        return{prize:p,capped:false};
+      }
+      r-=p.weight;
+    }
+    return{prize:null,capped:false};
+  }
+  return{draw,wonToday};
+}
+// END engine/prize.js`;
+
+/* ===== Module 4: engine/i18n.js ===== */
+const SRC_I18N=`
+const STRINGS={
+ en:{play:'Play now',intro:'Play and win a prize',name:'Your name',phone:'Mobile number',
+  consent:'I agree to the terms and privacy notice and allow the brand to contact me.',
+  cont:'Continue',pick:'Pick a gift box',win:'You won!',lose:'Not this time',
+  loseSub:'Thanks for playing. Try again tomorrow.',code:'Your voucher code',
+  thanks:'Thank you',thanksSub:'Your entry is saved.',again:'Back to start',
+  needName:'Please enter your name.',needPhone:'Please enter a valid mobile number.',
+  needConsent:'Please accept the terms to continue.'},
+ ar:{play:'العب الآن',intro:'العب واكسب جائزة',name:'اسمك',phone:'رقم الموبايل',
+  consent:'أوافق على الشروط وإشعار الخصوصية وأسمح للعلامة التجارية بالتواصل معي.',
+  cont:'متابعة',pick:'اختر صندوق هدية',win:'مبروك! كسبت',lose:'حظ أوفر المرة الجاية',
+  loseSub:'شكراً على اللعب. جرّب تاني بكرة.',code:'كود القسيمة',
+  thanks:'شكراً',thanksSub:'تم حفظ مشاركتك.',again:'ارجع للبداية',
+  needName:'من فضلك اكتب اسمك.',needPhone:'من فضلك اكتب رقم موبايل صحيح.',
+  needConsent:'من فضلك وافق على الشروط للمتابعة.'}};
+function t(lang,key){return (STRINGS[lang]||STRINGS.en)[key]||key}
+function dirOf(lang){return lang==='ar'?'rtl':'ltr'}
+// END engine/i18n.js`;
+
+/* ===== Module 5: engine/screens.js ===== */
+const SRC_SCREENS=`
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function createScreens(root,cfg,lang,hooks){
+  const T=k=>t(lang,k);
+  function show(html){
+    root.innerHTML='<div class="scr" dir="'+dirOf(lang)+'" lang="'+lang+'" style="--brand:'+esc(cfg.brand.primary)+'">'+html+'</div>';
+    return root.firstChild;
+  }
+  function intro(){
+    const s=show('<div class="logo">'+esc(cfg.brand.logoText)+'</div><h2>'+T('intro')+'</h2><button>'+T('play')+'</button>');
+    s.querySelector('button').onclick=hooks.onIntro;
+  }
+  function leadForm(){
+    const s=show('<div class="logo">'+esc(cfg.brand.logoText)+'</div>'+
+      '<input id="fn" autocomplete="name" placeholder="'+T('name')+'">'+
+      '<input id="fp" inputmode="tel" autocomplete="tel" placeholder="'+T('phone')+'">'+
+      '<label><input type="checkbox" id="fc"><span>'+T('consent')+' <small>('+esc(cfg.termsVersion)+')</small></span></label>'+
+      '<div class="err" id="fe"></div><button>'+T('cont')+'</button>');
+    s.querySelector('button').onclick=()=>{
+      const n=s.querySelector('#fn').value.trim(),p=s.querySelector('#fp').value.replace(/\\s/g,''),
+        c=s.querySelector('#fc').checked,er=s.querySelector('#fe');
+      if(!n)return er.textContent=T('needName');
+      if(!/^(\\+?20)?0?1[0125]\\d{8}$/.test(p))return er.textContent=T('needPhone');
+      if(!c)return er.textContent=T('needConsent');
+      hooks.onLead({name:n,phone:p,consent:true,termsVersion:cfg.termsVersion,consentTs:Date.now()});
+    };
+  }
+  function game(){
+    const s=show('<h2>'+T('pick')+'</h2><div class="row" style="justify-content:center">'+
+      '<span class="box" data-i="0">🎁</span><span class="box" data-i="1">🎁</span><span class="box" data-i="2">🎁</span></div>');
+    s.querySelectorAll('.box').forEach(b=>b.onclick=()=>hooks.onPick(+b.dataset.i));
+  }
+  function reveal(res,code){
+    const won=!!res.prize;
+    const s=show(won?'<h2>'+T('win')+'</h2><p>'+esc(res.prize.label[lang]||res.prize.label.en)+'</p>'+
+      '<small>'+T('code')+'</small><div class="code">'+esc(code)+'</div><button>'+T('cont')+'</button>'
+      :'<h2>'+T('lose')+'</h2><p>'+T('loseSub')+'</p><button>'+T('cont')+'</button>');
+    s.querySelector('button').onclick=hooks.onReveal;
+  }
+  function thanks(){
+    const s=show('<div class="logo">'+esc(cfg.brand.logoText)+'</div><h2>'+T('thanks')+'</h2><p>'+T('thanksSub')+'</p><button>'+T('again')+'</button>');
+    s.querySelector('button').onclick=hooks.onAgain;
+  }
+  return{intro,leadForm,game,reveal,thanks};
+}
+// END engine/screens.js`;
+
+const MODULES=[
+ ['engine/config.js','Config v1 validator: whole-number weights, dailyCap, terms_2026_12, gameId',SRC_CONFIG],
+ ['engine/events.js','Event emitter: start, score, finish, prize, with gameId and ts',SRC_EVENTS],
+ ['engine/prize.js','Prize draw by weight, daily caps, no redraw on a capped prize',SRC_PRIZE],
+ ['engine/i18n.js','English and Arabic player text, right-to-left direction',SRC_I18N],
+ ['engine/screens.js','Shared screens: intro, lead form with consent, prize reveal, thank-you',SRC_SCREENS]];
+MODULES.forEach(m=>(0,eval)(m[2]));
+
+const tb=document.querySelector('#plan tbody');
+MODULES.forEach((m,i)=>{
+  const lines=m[2].trim().split('\n').length,ok=lines<=150,end=m[2].trim().endsWith('// END '+m[0]);
+  tb.insertAdjacentHTML('beforeend','<tr><td>'+(i+1)+'</td><td><code>'+m[0]+'</code><br><small>feature/engine-'+m[0].split('/')[1].replace('.js','')+'-v1</small></td><td>'+m[1]+'</td><td><span class="pill '+(ok?'ok':'bad')+'">'+lines+' / 150</span></td><td><span class="pill '+(end?'ok':'bad')+'">'+(end?'present':'missing')+'</span></td></tr>');
+});
+
+/* ===== Demo wiring (page only, not a module) ===== */
+const SAMPLE={version:1,gameId:'pick-a-box',campaignId:'demo-cairo-01',termsVersion:'terms_2026_12',
+ brand:{primary:'#6C3BFF',logoText:'Demo Brand'},dates:{start:'2026-12-30',end:'2027-01-31'},
+ noPrizeWeight:60,
+ prizes:[{id:'voucher20',label:{en:'20% off voucher',ar:'قسيمة خصم ٢٠٪'},weight:25,dailyCap:50},
+  {id:'freeDelivery',label:{en:'Free delivery',ar:'توصيل مجاني'},weight:12,dailyCap:20},
+  {id:'grand',label:{en:'Grand prize: headphones',ar:'الجائزة الكبرى: سماعات'},weight:3,dailyCap:1}]};
+const $=s=>document.querySelector(s);
+$('#cfg').value=JSON.stringify(SAMPLE,null,2);
+const logEl=$('#log');
+function sink(ev){logEl.textContent+=JSON.stringify(ev)+'\n';logEl.scrollTop=1e9}
+let cfg=SAMPLE,lang='en',store={},issued=new Set(),lead=null;
+
+function parse(){try{return JSON.parse($('#cfg').value)}catch(e){return null}}
+function report(c){
+  if(!c){$('#out').innerHTML='<span class="pill bad">Invalid JSON</span>';return false}
+  const e=validateConfig(c);
+  $('#out').innerHTML=e.length?'<span class="pill bad">'+e.length+' problem(s)</span><ul>'+e.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<span class="pill ok">Valid config v1</span>';
+  return !e.length;
+}
+function voucher(){let c;do{c='DEMO-'+Math.random().toString(36).slice(2,8).toUpperCase()}while(issued.has(c));issued.add(c);return c}
+
+function start(){
+  const emit=createEvents(cfg,sink),pe=createPrizeEngine(cfg,store);
+  const sc=createScreens($('#stage'),cfg,lang,{
+    onIntro:()=>sc.leadForm(),
+    onLead:l=>{lead=l;emit('start',{lang,consent:true,termsVersion:l.termsVersion});sc.game()},
+    onPick:i=>{
+      emit('score',{value:1,choice:i});
+      const r=pe.draw(),code=r.prize?voucher():null;
+      emit('prize',{prizeId:r.prize?r.prize.id:null,capped:r.capped,drawnId:r.drawnId||null,voucher:code});
+      emit('finish',{won:!!r.prize});
+      sc.reveal(r,code);
+    },
+    onReveal:()=>sc.thanks(),
+    onAgain:()=>sc.intro()});
+  sc.intro();
+}
+$('#bVal').onclick=()=>report(parse());
+$('#bLoad').onclick=()=>{const c=parse();if(report(c)){cfg=c;start()}};
+$('#bBad').onclick=()=>{const b=JSON.parse(JSON.stringify(SAMPLE));b.termsVersion='terms_2026_11';b.prizes[0].weight=0.25;delete b.prizes[1].dailyCap;b.prizes[2].odds='3%';delete b.gameId;$('#cfg').value=JSON.stringify(b,null,2);report(b)};
+$('#bSim').onclick=()=>{
+  const c=parse();if(!report(c))return;
+  const st={},pe=createPrizeEngine(c,st),won={},capped={};let none=0;
+  for(let i=0;i<1000;i++){const r=pe.draw();if(r.prize)won[r.prize.id]=(won[r.prize.id]||0)+1;else if(r.capped)capped[r.drawnId]=(capped[r.drawnId]||0)+1;else none++}
+  $('#out').innerHTML+='<table><tr><th>Prize</th><th>Weight</th><th>Daily cap</th><th>Won</th><th>Capped (no redraw)</th><th>Cap held</th></tr>'+
+    c.prizes.map(p=>{const w=won[p.id]||0;return'<tr><td>'+esc(p.id)+'</td><td>'+p.weight+'</td><td>'+p.dailyCap+'</td><td>'+w+'</td><td>'+(capped[p.id]||0)+'</td><td><span class="pill '+(w<=p.dailyCap?'ok':'bad')+'">'+(w<=p.dailyCap?'yes':'no')+'</span></td></tr>'}).join('')+
+    '<tr><td>No prize</td><td>'+c.noPrizeWeight+'</td><td>-</td><td>'+none+'</td><td>-</td><td></td></tr></table><small>Test draws use a separate counter and do not change today\'s caps in the player.</small>';
+};
+$('#bClr').onclick=()=>logEl.textContent='';
+$('#bEn').onclick=()=>{lang='en';start()};
+$('#bAr').onclick=()=>{lang='ar';start()};
+$('#bReset').onclick=()=>{store={};start()};
+report(SAMPLE);start();
+</script>
+</body>
+</html>

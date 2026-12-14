@@ -1,265 +1,258 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Spin the Wheel</title>
+<title>Spin the Wheel · Promoable</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-/* MODULE skin-pack/soft-studio.css v1.0.0 (Laila tokens) */
-:root{--primary:#6C5CE7;--on-primary:#fff;--secondary:#FF8FAB;--bg:#FFF8F3;--surface:#fff;--text:#2D2A32;--muted:#6B6675;--border:#ECE4F2;--success:#2EB67D;--error:#E5484D;--prize:#F5B841;--r-sm:8px;--r-md:14px;--r-lg:20px;--sh-card:0 4px 16px rgba(45,42,50,.08);--sh-btn:0 2px 6px rgba(108,92,231,.25);--sh-modal:0 12px 32px rgba(45,42,50,.16);--fast:150ms;--base:250ms;--ease:cubic-bezier(.22,1,.36,1);--spin:4500ms;--spin-ease:cubic-bezier(.12,.8,.2,1)}
+:root{--p:#5b2be0;--a:#ffb703;--bg:#f6f4fd;--ink:#1d1640;--mut:#6b6490}
 *{box-sizing:border-box}
-html,body{margin:0}
-body{font-family:Inter,system-ui,sans-serif;line-height:1.4;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center}
-html[lang=ar] body{font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;line-height:1.6}
-header{width:100%;max-width:480px;display:flex;justify-content:space-between;align-items:center;padding:16px}
-.logo{font-weight:700;color:var(--primary);font-size:20px}
-.lang{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:6px 14px;font:inherit;font-size:14px;cursor:pointer;color:var(--text)}
-.lang:disabled{opacity:.5}
-main{width:100%;max-width:480px;padding:0 16px 24px}
-.card{background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--sh-card);padding:24px;text-align:center;animation:in var(--base) var(--ease)}
-@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-h1{font-size:28px;margin:0 0 8px;outline:none}
-p{color:var(--muted);font-size:16px;margin:0 0 16px}
-.small{font-size:14px;margin:12px 0 0}
-.badge{font-size:48px;margin-block-end:8px}
-.btn{display:block;width:100%;border:0;border-radius:999px;background:var(--primary);color:var(--on-primary);font:inherit;font-weight:700;font-size:16px;padding:14px;cursor:pointer;box-shadow:var(--sh-btn);transition:opacity var(--fast)}
-.btn.ghost{background:var(--surface);color:var(--primary);border:1px solid var(--border);box-shadow:none;margin-block-start:12px}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-.btn:focus-visible,.lang:focus-visible,input:focus-visible{outline:3px solid var(--secondary);outline-offset:2px}
-form{text-align:start}
-label.f{display:block;font-size:14px;font-weight:500;margin-block:12px 4px}
-input[type=text],input[type=tel]{width:100%;padding:12px;border:1px solid var(--border);border-radius:var(--r-sm);font:inherit;color:var(--text)}
-.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin-block:12px}
-.chk input{margin-block-start:3px;width:18px;height:18px;flex:none;accent-color:var(--primary)}
-.err{color:var(--error);font-size:14px;min-height:20px;margin:8px 0}
-.wheel-wrap{position:relative;width:min(78vw,320px);aspect-ratio:1;margin:8px auto 24px;direction:ltr}
-.wheel{width:100%;height:100%;display:block;transition:transform var(--spin) var(--spin-ease)}
-.pointer{position:absolute;inset-block-start:-8px;inset-inline-start:50%;transform:translateX(-50%);border-inline:14px solid transparent;border-block-start:24px solid var(--text);z-index:2}
-.code{font-family:Inter,monospace;font-size:24px;font-weight:700;letter-spacing:2px;border:2px dashed var(--prize);border-radius:var(--r-md);padding:12px;margin:8px 0 16px;direction:ltr;color:var(--text)}
-.won{color:var(--success)}
-.qa{width:100%;max-width:480px;padding:0 16px 24px;font-size:12px;color:var(--muted)}
-.qa pre{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);padding:8px;max-height:200px;overflow:auto;white-space:pre-wrap;direction:ltr;text-align:start}
-.qa button{font:inherit;font-size:12px;border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:4px 10px;cursor:pointer}
-@media (prefers-reduced-motion:reduce){.wheel{transition:none}.card{animation:fade 300ms linear}}
-@keyframes fade{from{opacity:0}to{opacity:1}}
-/* END MODULE skin-pack/soft-studio.css */
+body{margin:0;font-family:Inter,Cairo,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+[dir=rtl] body,[dir=rtl] button,[dir=rtl] input{font-family:Cairo,Inter,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;background:var(--p);color:#fff}
+.logo{font-weight:800;letter-spacing:.5px}
+.lang{background:#fff2;border:1px solid #fff6;color:#fff;border-radius:20px;padding:6px 14px;cursor:pointer;font:inherit}
+main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;max-width:1080px;margin:20px auto;padding:0 16px}
+@media(max-width:820px){main{grid-template-columns:1fr}}
+.card{background:#fff;border-radius:18px;box-shadow:0 6px 24px #1d164014;padding:24px}
+.screen{display:none;text-align:center}.screen.on{display:block}
+h1{margin:.2em 0 .4em;font-size:28px}h2{margin:0 0 12px;font-size:16px}
+p{color:var(--mut);line-height:1.5}
+.btn{background:var(--p);color:#fff;border:0;border-radius:12px;padding:14px 28px;font:inherit;font-weight:700;font-size:16px;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}.btn.ghost{background:#eee9fc;color:var(--p)}
+form{max-width:420px;margin:0 auto;text-align:start}
+label{display:block;margin:12px 0 4px;font-weight:600;font-size:14px}
+input[type=text]{width:100%;padding:12px;border:1px solid #d9d3f2;border-radius:10px;font:inherit}
+.chk{display:flex;gap:10px;align-items:flex-start;font-weight:400;color:var(--mut)}
+.chk input{margin-top:4px}
+.err{color:#c0262d;min-height:20px;font-size:14px}
+.wheelwrap{position:relative;width:min(360px,86vw);margin:10px auto 20px}
+.wheelwrap canvas{width:100%;display:block;transition:transform 4.6s cubic-bezier(.17,.67,.12,1)}
+.ptr{position:absolute;top:-6px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-top:28px solid var(--a);filter:drop-shadow(0 2px 2px #0004);z-index:2}
+.code{display:inline-block;font-family:monospace;font-size:24px;letter-spacing:2px;background:#fff8e1;border:2px dashed var(--a);padding:10px 18px;border-radius:10px;margin:8px 0 18px;direction:ltr}
+.side h2{margin-top:18px}.side h2:first-child{margin-top:0}
+.row{display:flex;justify-content:space-between;font-size:14px;padding:5px 0;border-bottom:1px solid #f0edf9}
+.ok{color:#18794e;font-weight:600;font-size:14px}.bad{color:#c0262d;font-size:13px}
+#log{font-family:monospace;font-size:11px;background:#1d1640;color:#cfc6ff;border-radius:10px;padding:10px;max-height:240px;overflow:auto;direction:ltr;text-align:left;white-space:pre-wrap}
+.small{font-size:12px;color:var(--mut)}
 </style>
 </head>
 <body>
-<header><span class="logo">Soft Studio</span><button class="lang" id="lang" type="button"></button></header>
-<main id="app" aria-live="polite"></main>
-<details class="qa"><summary>QA event log</summary><pre id="log"></pre><button type="button" id="reset">Reset demo</button></details>
+<header><span class="logo" id="brand">Promoable</span><button class="lang" id="langBtn">عربي</button></header>
+<main>
+<section class="card">
+ <div class="screen on" id="s-intro"><h1 data-t="title"></h1><p id="introTxt"></p><p class="err" id="activeMsg"></p><button class="btn" id="startBtn" data-t="start"></button></div>
+ <div class="screen" id="s-form"><h1 data-t="formTitle"></h1>
+  <form id="leadForm" novalidate>
+   <label for="fName" data-t="name"></label><input type="text" id="fName" autocomplete="name">
+   <label for="fContact" data-t="contact"></label><input type="text" id="fContact">
+   <label class="chk"><input type="checkbox" id="fConsent"><span data-t="consent"></span></label>
+   <label class="chk"><input type="checkbox" id="fMkt"><span data-t="mkt"></span></label>
+   <p class="err" id="formErr"></p>
+   <div style="text-align:center"><button class="btn" type="submit" data-t="next"></button></div>
+  </form></div>
+ <div class="screen" id="s-wheel"><h1 data-t="title"></h1>
+  <div class="wheelwrap"><div class="ptr"></div><canvas id="wheel" width="720" height="720"></canvas></div>
+  <button class="btn" id="spinBtn" data-t="spin"></button></div>
+ <div class="screen" id="s-reveal"><h1 id="revTitle"></h1><p id="revMsg"></p><div id="revCode"></div><br><button class="btn" id="finishBtn" data-t="done"></button></div>
+ <div class="screen" id="s-thanks"><h1 data-t="thanks"></h1><p id="thanksMsg"></p><button class="btn ghost" id="againBtn" data-t="again"></button></div>
+</section>
+<aside class="card side">
+ <h2 data-t="cfg"></h2><div id="valid"></div>
+ <h2 data-t="caps"></h2><div id="caps"></div>
+ <button class="btn ghost" style="padding:8px 14px;font-size:13px;margin-top:10px" id="resetBtn" data-t="reset"></button>
+ <h2 data-t="events"></h2><div id="log"></div>
+ <p class="small" data-t="note"></p>
+</aside>
+</main>
 <script>
-/* MODULE 1 config/campaign-demo-spin.public.js (config format v1, public view: no odds, no caps) */
-const CONFIG={schema_version:"1",campaignId:"demo-spin",game:"spin-the-wheel",skin:"soft-studio",locales:["en","ar"],consentTerms:"terms_2026_12",api:"",
-segments:[
-{prizeId:"p1",label:{en:"Free coffee",ar:"قهوة مجانية"}},
-{prizeId:"p2",label:{en:"10% off voucher",ar:"قسيمة خصم 10%"}},
-{prizeId:"p3",label:{en:"Free delivery",ar:"توصيل مجاني"}},
-{prizeId:"p4",label:{en:"EGP 100 voucher",ar:"قسيمة 100 جنيه"}},
-{prizeId:"none",label:{en:"Try again",ar:"حاول مرة أخرى"}}]};
-const TEXT={
-en:{lang:"العربية",title:"Spin the Wheel",intro:"Spin once for a chance to win coffee, discounts and more.",start:"Start",oneplay:"One spin per person.",formTitle:"Your details",formSub:"We need these to send you your prize.",name:"Full name",phone:"Mobile number",terms:"I agree to the terms and the privacy policy.",marketing:"Send me offers and news (optional).",next:"Continue",errName:"Please enter your name.",errPhone:"Please enter a valid Egyptian mobile number.",errTerms:"Please accept the terms to play.",spinTitle:"Tap to spin",spin:"Spin",spinning:"Spinning…",won:"You won!",lost:"Not this time",code:"Your voucher code",copy:"Copy code",copied:"Copied",lostSub:"Thanks for playing. Better luck next time.",cont:"Continue",thanks:"Thank you!",thanksWon:"Your prize is saved. Show your voucher code at checkout.",thanksLost:"Thanks for taking part.",played:"You have already played this campaign on this device.",errServer:"Something went wrong. Please try again."},
-ar:{lang:"English",title:"أدر العجلة",intro:"لديك محاولة واحدة لتربح قهوة أو خصومات وأكثر.",start:"ابدأ",oneplay:"محاولة واحدة لكل شخص.",formTitle:"بياناتك",formSub:"نحتاجها لنرسل لك جائزتك.",name:"الاسم الكامل",phone:"رقم الموبايل",terms:"أوافق على الشروط وسياسة الخصوصية.",marketing:"أرسلوا لي العروض والأخبار (اختياري).",next:"متابعة",errName:"من فضلك اكتب اسمك.",errPhone:"من فضلك اكتب رقم موبايل مصري صحيح.",errTerms:"من فضلك وافق على الشروط لتلعب.",spinTitle:"اضغط لتدوير العجلة",spin:"أدر",spinning:"جارٍ التدوير…",won:"مبروك! لقد ربحت",lost:"ليس هذه المرة",code:"رمز القسيمة",copy:"انسخ الرمز",copied:"تم النسخ",lostSub:"شكرًا للعب. حظًا أوفر المرة القادمة.",cont:"متابعة",thanks:"شكرًا لك!",thanksWon:"تم حفظ جائزتك. اعرض رمز القسيمة عند الدفع.",thanksLost:"شكرًا لمشاركتك.",played:"لقد لعبت هذه الحملة من قبل على هذا الجهاز.",errServer:"حدث خطأ. حاول مرة أخرى."}};
-/* END MODULE 1 config/campaign-demo-spin.public.js */
+/* MODULE 1: config v1 */
+const CONFIG={
+ version:1,gameId:"spin-the-wheel",campaignId:"demo-cairo-001",termsVersion:"terms_2026_12",
+ brand:{name:"Promoable",primary:"#5b2be0",accent:"#ffb703"},
+ startDate:"2026-12-30",endDate:"2027-01-31",
+ prizes:[
+  {id:"off10",label:{en:"10% off",ar:"خصم ١٠٪"},weight:30,dailyCap:50,voucherPrefix:"TEN",color:"#5b2be0"},
+  {id:"none",label:{en:"Try again",ar:"حظ أوفر"},weight:40,dailyCap:null,isLose:true,color:"#9a8fd0"},
+  {id:"ship",label:{en:"Free delivery",ar:"توصيل مجاني"},weight:20,dailyCap:30,voucherPrefix:"SHIP",color:"#ffb703"},
+  {id:"egp50",label:{en:"EGP 50 voucher",ar:"قسيمة ٥٠ جنيه"},weight:8,dailyCap:10,voucherPrefix:"EGP50",color:"#e0457b"},
+  {id:"gift",label:{en:"Mystery gift",ar:"هدية مفاجأة"},weight:2,dailyCap:2,voucherPrefix:"GIFT",color:"#18a999"}
+ ]
+};
+function validateConfig(c){
+ const e=[];
+ if(c.version!==1)e.push("version must be 1");
+ if(!c.gameId)e.push("gameId missing");
+ if(c.termsVersion!=="terms_2026_12")e.push("termsVersion must be terms_2026_12");
+ let total=0,lose=0;
+ c.prizes.forEach(p=>{
+  if(!Number.isInteger(p.weight)||p.weight<0)e.push(p.id+": weight must be a whole number");
+  else total+=p.weight;
+  if(p.dailyCap!==null&&(!Number.isInteger(p.dailyCap)||p.dailyCap<0))e.push(p.id+": dailyCap must be a whole number or null");
+  if(p.isLose)lose++;
+ });
+ if(total<=0)e.push("total weight must be above 0");
+ if(lose!==1)e.push("exactly one no-prize slice required");
+ return e;
+}
+/* END MODULE 1: config v1 */
 
-/* MODULE 2 mock-api/events.js (server side only; excluded from the production browser bundle) */
-const MockAPI=(()=>{
-const FIX={campaignId:"demo-spin",timezone:"Africa/Cairo",prizes:[
-{prizeId:"p1",weight:300,dailyCap:50},{prizeId:"p2",weight:250,dailyCap:40},
-{prizeId:"p3",weight:200,dailyCap:30},{prizeId:"p4",weight:50,dailyCap:5},
-{prizeId:"none",weight:200,dailyCap:null}]};
-const used={},issued=new Set(),sessions={},store=[];
-const EVENTS=["start","score","finish","prize","lead"];
-const cairoDay=()=>new Intl.DateTimeFormat("en-CA",{timeZone:FIX.timezone}).format(new Date());
-function draw(){
-const d=cairoDay();used[d]=used[d]||{};
-const pool=FIX.prizes.filter(p=>p.dailyCap===null||(used[d][p.prizeId]||0)<p.dailyCap);
-const total=pool.reduce((s,p)=>s+p.weight,0);
-let r=Math.floor(Math.random()*total);
-for(const p of pool){if(r<p.weight){if(p.prizeId!=="none")used[d][p.prizeId]=(used[d][p.prizeId]||0)+1;return p.prizeId}r-=p.weight}
-return "none"}
-function voucher(){
-const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let c;
-do{c="SPN-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>A[b%32]).join("")}while(issued.has(c));
-issued.add(c);return c}
-function handle(b){
-const bad=m=>({status:400,body:{error:m}});
-if(!b||b.campaignId!==FIX.campaignId)return bad("unknown campaign");
-if("game" in b)return bad("game field not allowed");
-if(!EVENTS.includes(b.event))return bad("unknown event");
-if(!b.sessionId||typeof b.data!=="object")return bad("invalid envelope");
-const s=sessions[b.sessionId]=sessions[b.sessionId]||{};
-if(b.event==="lead"&&b.data.consentTerms!=="terms_2026_12")return bad("consent version");
-if(b.event==="score"){
-if(!s.result){const id=draw();s.result=id==="none"?{prizeId:null,voucherCode:null}:{prizeId:id,voucherCode:voucher()}}
-store.push(b);return{status:200,body:Object.assign({ok:true},s.result)}}
-if(b.event==="prize"){
-if(!s.result||s.result.prizeId!==b.data.prizeId||s.result.voucherCode!==b.data.voucherCode)return bad("prize mismatch")}
-store.push(b);return{status:200,body:{ok:true}}}
-const realFetch=window.fetch.bind(window);
-window.fetch=async(url,opt)=>{
-if(String(url).endsWith("/events")){
-await new Promise(r=>setTimeout(r,200));
-const res=handle(JSON.parse(opt.body));
-return new Response(JSON.stringify(res.body),{status:res.status,headers:{"Content-Type":"application/json"}})}
-return realFetch(url,opt)};
-return{store}})();
-/* END MODULE 2 mock-api/events.js */
+/* MODULE 2: i18n (English, Arabic RTL) */
+const T={
+ en:{title:"Spin the Wheel",intro:"Spin once for a chance to win a prize from {brand}.",start:"Play now",formTitle:"Your details",name:"Full name",contact:"Mobile number or email",consent:"I agree to the contest rules and privacy notice (version terms_2026_12) and to my data being used to run this contest.",mkt:"Send me offers by WhatsApp or email (optional).",next:"Continue to the wheel",spin:"Spin",spinning:"Spinning…",won:"You won!",lost:"Not this time",wonMsg:"You won: {prize}. Your voucher code:",lostMsg:"Thanks for playing. Better luck next time.",done:"Finish",thanks:"Thank you!",thanksMsg:"Your entry is recorded. Use your code before {end}.",thanksLost:"Your entry is recorded. Thank you for playing.",again:"Back to start",err:"Please enter your name and contact, and accept the contest rules.",inactive:"This campaign runs from {start} to {end}. Staging preview is enabled.",cfg:"Config v1",caps:"Prizes left today",events:"Events (staging)",reset:"Reset today's demo data",valid:"Config v1 is valid",unl:"No limit",note:"Every event includes gameId and ts. If a prize has reached its daily cap, the spin lands on Try again and is not redrawn.",lang:"English"},
+ ar:{title:"لف العجلة",intro:"لف العجلة مرة واحدة واكسب جائزة من {brand}.",start:"العب الآن",formTitle:"بياناتك",name:"الاسم بالكامل",contact:"رقم الموبايل أو البريد الإلكتروني",consent:"أوافق على شروط المسابقة وإشعار الخصوصية (الإصدار terms_2026_12) وعلى استخدام بياناتي لإدارة هذه المسابقة.",mkt:"أرسلوا لي العروض عبر واتساب أو البريد الإلكتروني (اختياري).",next:"انتقل إلى العجلة",spin:"لف",spinning:"جارٍ اللف…",won:"مبروك!",lost:"المرة الجاية",wonMsg:"كسبت: {prize}. كود القسيمة:",lostMsg:"شكرًا على اللعب. حظ أوفر المرة القادمة.",done:"إنهاء",thanks:"شكرًا لك!",thanksMsg:"تم تسجيل مشاركتك. استخدم الكود قبل {end}.",thanksLost:"تم تسجيل مشاركتك. شكرًا على اللعب.",again:"العودة للبداية",err:"من فضلك أدخل اسمك ووسيلة التواصل ووافق على شروط المسابقة.",inactive:"الحملة من {start} إلى {end}. معاينة التجربة مفعّلة.",cfg:"إعدادات v1",caps:"الجوائز المتبقية اليوم",events:"الأحداث (تجريبي)",reset:"إعادة ضبط بيانات اليوم",valid:"إعدادات v1 صحيحة",unl:"بلا حد",note:"كل حدث يحتوي على gameId و ts. إذا وصلت الجائزة لحدها اليومي تقف العجلة على حظ أوفر دون إعادة السحب.",lang:"عربي"}
+};
+let LANG="en";
+function t(k,v){let s=T[LANG][k]||k;if(v)for(const x in v)s=s.replace("{"+x+"}",v[x]);return s}
+function setLang(l){
+ LANG=l;const h=document.documentElement;h.lang=l;h.dir=l==="ar"?"rtl":"ltr";
+ document.querySelectorAll("[data-t]").forEach(n=>n.textContent=t(n.dataset.t));
+ document.getElementById("langBtn").textContent=l==="ar"?T.en.lang:T.ar.lang;
+ if(window.App)App.refresh();
+}
+/* END MODULE 2: i18n */
 
-/* MODULE 3 engine/core.js (session, event envelope, one /events endpoint, one play) */
-const I18N={locale:"en"};
-const QA={log(b){const c=JSON.parse(JSON.stringify(b));if(c.data.phone)c.data.phone="•••"+c.data.phone.slice(-2);
-const el=document.getElementById("log");el.textContent+=`${c.ts} ${c.event} ${c.sessionId.slice(0,8)} ${JSON.stringify(c.data)}\n`;el.scrollTop=el.scrollHeight}};
-const Engine=(()=>{
-const KEY="played:"+CONFIG.campaignId;
-let session=null;
-const newId=()=>crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
-async function send(event,data){
-if(!session)throw new Error("no active session");
-const body={event,campaignId:CONFIG.campaignId,sessionId:session.id,locale:I18N.locale,ts:new Date().toISOString(),data:data||{}};
-QA.log(body);
-const r=await fetch(CONFIG.api+"/events",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-if(!r.ok)throw new Error("HTTP "+r.status);
-return r.json()}
-return{
-hasPlayed:()=>localStorage.getItem(KEY)==="1",
-busy:()=>!!(session&&session.spinning),
-async begin(){
-if(session)return;
-session={id:newId(),t0:Date.now(),spin:null,spinning:false};
-try{await send("start")}catch(e){session=null;throw e}},
-lead(f){return send("lead",{name:f.name,phone:f.phone,consentTerms:CONFIG.consentTerms,marketing:f.marketing?"yes":"no"})},
-spin(){
-if(session.spin)return session.spin;
-session.spinning=true;localStorage.setItem(KEY,"1");
-session.spin=send("score",{value:1}).then(r=>({prizeId:r.prizeId,voucherCode:r.voucherCode}))
-.catch(e=>{session.spin=null;throw e}).finally(()=>{session.spinning=false});
-return session.spin},
-async complete(res){
-if(session.completed)return;
-await send("prize",{prizeId:res.prizeId,voucherCode:res.voucherCode});
-await send("finish",{durationMs:Date.now()-session.t0});
-session.completed=true},
-end(){session=null}}})();
-/* END MODULE 3 engine/core.js */
+/* MODULE 3: events (start, score, finish, prize) */
+const Events={
+ log:[],
+ emit(type,data){
+  const ev=Object.assign({gameId:CONFIG.gameId,campaignId:CONFIG.campaignId,type:type,ts:Date.now()},data||{});
+  this.log.unshift(ev);
+  const el=document.getElementById("log");
+  if(el)el.textContent=this.log.map(e=>JSON.stringify(e)).join("\n");
+  return ev;
+ }
+};
+/* END MODULE 3: events */
 
-/* MODULE 4 games/spin-the-wheel (rules file + mechanic module; skin colours from Soft Studio) */
-const WheelRules={playsPerSession:1,spinMs:4500,turns:6,jitter:.5};
-const WheelSkin={colors:["#6C5CE7","#FF8FAB","#7FD1C7","#F5B841","#A5B4FC"],ink:["#FFFFFF","#2D2A32","#2D2A32","#2D2A32","#2D2A32"]};
-const Wheel=(()=>{
-const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const pt=(deg,R)=>[R*Math.sin(deg*Math.PI/180),-R*Math.cos(deg*Math.PI/180)].map(v=>v.toFixed(2));
-const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
-function render(svg,segs,loc){
-const n=segs.length,a=360/n,R=96;
-let h=`<circle r="99" fill="#fff" stroke="#ECE4F2" stroke-width="2"/>`;
-segs.forEach((s,i)=>{
-const[x1,y1]=pt(i*a,R),[x2,y2]=pt((i+1)*a,R);
-h+=`<path d="M0 0L${x1} ${y1}A${R} ${R} 0 0 1 ${x2} ${y2}Z" fill="${WheelSkin.colors[i%5]}" stroke="#fff" stroke-width="2"/>`;
-const w=s.label[loc].split(" "),k=Math.ceil(w.length/2);
-const lines=w.length>2?[w.slice(0,k).join(" "),w.slice(k).join(" ")]:[s.label[loc]];
-h+=`<g transform="rotate(${(i+.5)*a})"><text text-anchor="middle" font-size="9" font-weight="700" fill="${WheelSkin.ink[i%5]}">`+
-lines.map((l,j)=>`<tspan x="0" y="${-66+j*11}">${esc(l)}</tspan>`).join("")+`</text></g>`});
-h+=`<circle r="14" fill="#fff" stroke="#6C5CE7" stroke-width="4"/>`;
-svg.innerHTML=h}
-function spinTo(svg,index,n){
-const a=360/n;
-if(!svg.dataset.target)svg.dataset.target=360*WheelRules.turns-(index+.5)*a+(Math.random()-.5)*a*WheelRules.jitter;
-const tf=`rotate(${svg.dataset.target}deg)`;
-if(reduced()||svg.style.transform===tf){svg.style.transition="none";svg.style.transform=tf;return new Promise(r=>setTimeout(r,50))}
-svg.getBoundingClientRect();svg.style.transform=tf;
-return new Promise(r=>setTimeout(r,WheelRules.spinMs+150))}
-return{render,spinTo}})();
-/* END MODULE 4 games/spin-the-wheel */
+/* MODULE 4: prize engine (whole-number weights, dailyCap, no redraw) */
+const Store={
+ get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+ set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+const PrizeEngine={
+ dayKey(){const d=new Date();return "pm_caps_"+CONFIG.campaignId+"_"+d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()},
+ used(){return Store.get(this.dayKey(),{})},
+ left(p){if(p.isLose||p.dailyCap===null)return null;return Math.max(0,p.dailyCap-(this.used()[p.id]||0))},
+ randInt(n){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n},
+ draw(){
+  const ps=CONFIG.prizes,total=ps.reduce((s,p)=>s+p.weight,0);
+  let r=this.randInt(total),pick=ps[0];
+  for(const p of ps){if(r<p.weight){pick=p;break}r-=p.weight}
+  const lose=ps.find(p=>p.isLose);
+  if(!pick.isLose&&this.left(pick)===0)return{prize:lose,cappedFrom:pick.id};
+  return{prize:pick,cappedFrom:null};
+ },
+ claim(p){
+  const u=this.used();u[p.id]=(u[p.id]||0)+1;Store.set(this.dayKey(),u);
+  const issued=Store.get("pm_codes_"+CONFIG.campaignId,[]);
+  const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let code;
+  do{code=p.voucherPrefix+"-";for(let i=0;i<6;i++)code+=chars[this.randInt(chars.length)]}while(issued.includes(code));
+  issued.push(code);Store.set("pm_codes_"+CONFIG.campaignId,issued);
+  return code;
+ },
+ reset(){Store.set(this.dayKey(),{})}
+};
+/* END MODULE 4: prize engine */
 
-/* MODULE 5 screens/shared.js (intro, lead form with consent, game, prize reveal, thank-you) */
-const UI=(()=>{
-const t=k=>TEXT[I18N.locale][k];
-let current="intro",state={form:{name:"",phone:"",terms:false,marketing:false}};
-const card=html=>{const d=document.createElement("div");d.className="card";d.innerHTML=html;return d};
-function show(name){
-current=name;const app=document.getElementById("app");app.innerHTML="";app.appendChild(S[name]());
-const h=app.querySelector("h1");if(h){h.tabIndex=-1;h.focus({preventScroll:true})}}
-const digits=s=>s.replace(/[٠-٩]/g,c=>"٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/[\s-]/g,"");
-const S={
-intro(){
-if(Engine.hasPlayed())return card(`<div class="badge">🎁</div><h1>${t("title")}</h1><p>${t("played")}</p>`);
-const d=card(`<div class="badge">🎁</div><h1>${t("title")}</h1><p>${t("intro")}</p><button class="btn" id="go" type="button">${t("start")}</button><p class="err" role="alert"></p><p class="small">${t("oneplay")}</p>`);
-const b=d.querySelector("#go");
-b.onclick=async()=>{b.disabled=true;try{await Engine.begin();show("lead")}catch(_){b.disabled=false;d.querySelector(".err").textContent=t("errServer")}};
-return d},
-lead(){
-const f=state.form;
-const d=card(`<h1>${t("formTitle")}</h1><p>${t("formSub")}</p><form novalidate>
-<label class="f" for="nm">${t("name")}</label><input id="nm" type="text" autocomplete="name" required>
-<label class="f" for="ph">${t("phone")}</label><input id="ph" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="01xxxxxxxxx" required>
-<label class="chk"><input type="checkbox" id="tc"><span>${t("terms")}</span></label>
-<label class="chk"><input type="checkbox" id="mk"><span>${t("marketing")}</span></label>
-<p class="err" role="alert"></p><button class="btn" type="submit">${t("next")}</button></form>`);
-const $=s=>d.querySelector(s),nm=$("#nm"),ph=$("#ph"),tc=$("#tc"),mk=$("#mk"),er=$(".err");
-nm.value=f.name;ph.value=f.phone;tc.checked=f.terms;mk.checked=f.marketing;
-const sync=()=>{f.name=nm.value;f.phone=ph.value;f.terms=tc.checked;f.marketing=mk.checked};
-[nm,ph,tc,mk].forEach(i=>i.addEventListener("input",sync));
-$("form").onsubmit=async e=>{
-e.preventDefault();sync();
-const phone=digits(f.phone);
-if(f.name.trim().length<2){er.textContent=t("errName");return nm.focus()}
-if(!/^(\+?20|0)?1[0125]\d{8}$/.test(phone)){er.textContent=t("errPhone");return ph.focus()}
-if(!f.terms){er.textContent=t("errTerms");return tc.focus()}
-const btn=$("button");btn.disabled=true;er.textContent="";
-try{await Engine.lead({name:f.name.trim(),phone,marketing:f.marketing});show("play")}
-catch(_){btn.disabled=false;er.textContent=t("errServer")}};
-return d},
-play(){
-const d=card(`<h1>${t("spinTitle")}</h1><div class="wheel-wrap"><div class="pointer"></div><svg class="wheel" viewBox="-100 -100 200 200" role="img" aria-label="${t("title")}"></svg></div><button class="btn" id="spin" type="button">${t("spin")}</button><p class="err" role="alert"></p>`);
-const svg=d.querySelector("svg"),b=d.querySelector("#spin"),er=d.querySelector(".err");
-Wheel.render(svg,CONFIG.segments,I18N.locale);
-b.onclick=async()=>{
-if(b.disabled)return;
-b.disabled=true;b.textContent=t("spinning");er.textContent="";langBtn().disabled=true;
-try{
-const r=await Engine.spin();
-const idx=CONFIG.segments.findIndex(s=>s.prizeId===(r.prizeId||"none"));
-await Wheel.spinTo(svg,idx,CONFIG.segments.length);
-await Engine.complete(r);
-state.result=r;langBtn().disabled=false;show("reveal")}
-catch(_){b.disabled=false;b.textContent=t("spin");er.textContent=t("errServer");langBtn().disabled=false}};
-return d},
-reveal(){
-const r=state.result;
-if(!r.prizeId){const d=card(`<div class="badge">🙂</div><h1>${t("lost")}</h1><p>${t("lostSub")}</p><button class="btn" type="button">${t("cont")}</button>`);
-d.querySelector("button").onclick=()=>show("thanks");return d}
-const seg=CONFIG.segments.find(s=>s.prizeId===r.prizeId);
-const d=card(`<div class="badge">🎉</div><h1 class="won">${t("won")}</h1><p style="color:var(--text);font-size:20px;font-weight:700"></p><p>${t("code")}</p><div class="code"></div><button class="btn ghost" id="cp" type="button">${t("copy")}</button><button class="btn" id="ct" type="button" style="margin-block-start:12px">${t("cont")}</button>`);
-d.querySelector("p").textContent=seg.label[I18N.locale];d.querySelector(".code").textContent=r.voucherCode;
-const cp=d.querySelector("#cp");
-cp.onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(r.voucherCode):Promise.reject()).then(()=>{cp.textContent=t("copied")}).catch(()=>{getSelection().selectAllChildren(d.querySelector(".code"))})};
-d.querySelector("#ct").onclick=()=>show("thanks");return d},
-thanks(){
-Engine.end();
-return card(`<div class="badge">💜</div><h1>${t("thanks")}</h1><p>${state.result&&state.result.prizeId?t("thanksWon"):t("thanksLost")}</p>`)}};
-const langBtn=()=>document.getElementById("lang");
-return{show,rerender:()=>show(current),t}})();
-/* END MODULE 5 screens/shared.js */
+/* MODULE 5: wheel renderer */
+const Wheel={
+ rot:0,
+ draw(){
+  const c=document.getElementById("wheel"),x=c.getContext("2d"),ps=CONFIG.prizes,n=ps.length,R=350,seg=2*Math.PI/n;
+  x.clearRect(0,0,720,720);x.save();x.translate(360,360);
+  ps.forEach((p,i)=>{
+   const a0=-Math.PI/2+i*seg;
+   x.beginPath();x.moveTo(0,0);x.arc(0,0,R,a0,a0+seg);x.closePath();
+   x.fillStyle=p.color;x.fill();x.strokeStyle="#fff";x.lineWidth=6;x.stroke();
+   x.save();x.rotate(a0+seg/2);x.fillStyle="#fff";
+   x.font=(LANG==="ar"?"700 34px Cairo":"800 30px Inter")+",sans-serif";
+   x.textAlign="right";x.textBaseline="middle";x.direction=LANG==="ar"?"rtl":"ltr";
+   if(LANG==="ar")x.textAlign="left";
+   x.fillText(p.label[LANG],R-28,0);x.restore();
+  });
+  x.beginPath();x.arc(0,0,48,0,2*Math.PI);x.fillStyle="#fff";x.fill();
+  x.beginPath();x.arc(0,0,30,0,2*Math.PI);x.fillStyle=CONFIG.brand.accent;x.fill();
+  x.restore();
+ },
+ spinTo(prize,done){
+  const ps=CONFIG.prizes,i=ps.indexOf(prize),seg=360/ps.length;
+  const jitter=(PrizeEngine.randInt(60)-30)/100*seg;
+  const base=Math.ceil(this.rot/360)*360+360*6;
+  this.rot=base-(i+0.5)*seg+jitter;
+  const c=document.getElementById("wheel");
+  c.style.transform="rotate("+this.rot+"deg)";
+  setTimeout(done,4800);
+ }
+};
+/* END MODULE 5: wheel renderer */
 
-/* MODULE 6 boot.js (locale, right-to-left, QA reset) */
-function setLocale(l){
-I18N.locale=CONFIG.locales.includes(l)?l:"en";
-const h=document.documentElement;h.lang=I18N.locale;h.dir=I18N.locale==="ar"?"rtl":"ltr";
-document.title=TEXT[I18N.locale].title;
-document.getElementById("lang").textContent=TEXT[I18N.locale].lang;
-const u=new URL(location.href);
-if(I18N.locale==="ar")u.searchParams.set("locale","ar");else u.searchParams.delete("locale");
-history.replaceState(null,"",u)}
-document.getElementById("lang").onclick=()=>{if(Engine.busy())return;setLocale(I18N.locale==="ar"?"en":"ar");UI.rerender()};
-document.getElementById("reset").onclick=()=>{localStorage.removeItem("played:"+CONFIG.campaignId);location.reload()};
-setLocale(new URLSearchParams(location.search).get("locale")||"en");
-UI.show("intro");
-/* END MODULE 6 boot.js */
+/* MODULE 6: shared screens and game flow */
+const App={
+ result:null,code:null,
+ show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id==="s-"+id))},
+ active(){const d=new Date().toISOString().slice(0,10);return d>=CONFIG.startDate&&d<=CONFIG.endDate},
+ refresh(){
+  document.getElementById("brand").textContent=CONFIG.brand.name;
+  document.getElementById("introTxt").textContent=t("intro",{brand:CONFIG.brand.name});
+  document.getElementById("activeMsg").textContent=this.active()?"":t("inactive",{start:CONFIG.startDate,end:CONFIG.endDate});
+  const errs=validateConfig(CONFIG),v=document.getElementById("valid");
+  v.innerHTML="";
+  if(!errs.length){v.innerHTML='<div class="ok">✓ '+t("valid")+"</div>"}
+  else errs.forEach(e=>{const d=document.createElement("div");d.className="bad";d.textContent="✗ "+e;v.appendChild(d)});
+  document.getElementById("startBtn").disabled=errs.length>0;
+  const cp=document.getElementById("caps");cp.innerHTML="";
+  CONFIG.prizes.filter(p=>!p.isLose).forEach(p=>{
+   const r=document.createElement("div");r.className="row";const l=PrizeEngine.left(p);
+   r.innerHTML="<span></span><b></b>";r.children[0].textContent=p.label[LANG]+" ("+p.weight+")";
+   r.children[1].textContent=l===null?t("unl"):l+" / "+p.dailyCap;cp.appendChild(r);
+  });
+  Wheel.draw();
+  if(this.result)this.renderReveal();
+ },
+ renderReveal(){
+  const won=!this.result.prize.isLose;
+  document.getElementById("revTitle").textContent=won?t("won"):t("lost");
+  document.getElementById("revMsg").textContent=won?t("wonMsg",{prize:this.result.prize.label[LANG]}):t("lostMsg");
+  const rc=document.getElementById("revCode");rc.innerHTML="";
+  if(won){const s=document.createElement("span");s.className="code";s.textContent=this.code;rc.appendChild(s)}
+  document.getElementById("thanksMsg").textContent=won?t("thanksMsg",{end:CONFIG.endDate}):t("thanksLost");
+ },
+ init(){
+  const $=id=>document.getElementById(id);
+  $("langBtn").onclick=()=>setLang(LANG==="en"?"ar":"en");
+  $("startBtn").onclick=()=>{Events.emit("start",{lang:LANG});this.show("form")};
+  $("leadForm").onsubmit=e=>{
+   e.preventDefault();
+   if(!$("fName").value.trim()||!$("fContact").value.trim()||!$("fConsent").checked){$("formErr").textContent=t("err");return}
+   $("formErr").textContent="";this.show("wheel");
+  };
+  $("spinBtn").onclick=()=>{
+   const b=$("spinBtn");b.disabled=true;b.textContent=t("spinning");
+   this.result=PrizeEngine.draw();
+   Wheel.spinTo(this.result.prize,()=>{
+    const p=this.result.prize,won=!p.isLose;
+    this.code=won?PrizeEngine.claim(p):null;
+    Events.emit("score",{score:won?1:0});
+    Events.emit("prize",{prizeId:won?p.id:null,cappedFrom:this.result.cappedFrom});
+    this.refresh();this.show("reveal");
+   });
+  };
+  $("finishBtn").onclick=()=>{Events.emit("finish",{won:!this.result.prize.isLose,consent:true,termsVersion:CONFIG.termsVersion,marketingOptIn:$("fMkt").checked});this.show("thanks")};
+  $("againBtn").onclick=()=>{
+   this.result=null;this.code=null;$("leadForm").reset();
+   const b=$("spinBtn");b.disabled=false;b.textContent=t("spin");this.show("intro");
+  };
+  $("resetBtn").onclick=()=>{PrizeEngine.reset();this.refresh()};
+  document.documentElement.style.setProperty("--p",CONFIG.brand.primary);
+  document.documentElement.style.setProperty("--a",CONFIG.brand.accent);
+ }
+};
+window.App=App;App.init();setLang("en");
+if(document.fonts)document.fonts.ready.then(()=>Wheel.draw());
+/* END MODULE 6: shared screens and game flow */
 </script>
 </body>
 </html>

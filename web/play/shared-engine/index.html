@@ -42,7 +42,7 @@ small{color:var(--mut)}
 <body>
 <header>
 <h1>Shared engine modules on config format v1</h1>
-<p>Sprint 76 · Owner: Youssef (Game developer) · Target: develop in khaledElshimy/promoable, one module of at most 150 lines per pull request, each ending with an end marker</p>
+<p>Sprint 78 (wheel defect fixes) · Sprint 76 modules · Owner: Youssef (Game developer) · Target: develop in khaledElshimy/promoable, one module of at most 150 lines per pull request, each ending with an end marker</p>
 </header>
 <main>
 <div>
@@ -55,7 +55,8 @@ small{color:var(--mut)}
 <h2>Config v1 rules that each module follows</h2>
 <table><tbody>
 <tr><td>Odds</td><td>Whole-number <code>weight</code> on each prize plus <code>noPrizeWeight</code>. Decimal odds and percentages are rejected.</td></tr>
-<tr><td>Daily cap</td><td><code>dailyCap</code> is a whole number on every prize and is counted per calendar day.</td></tr>
+<tr><td>Daily cap</td><td><code>dailyCap</code> is a whole number on every prize (0 means unlimited). It resets at 00:00 Cairo time (Africa/Cairo), not UTC.</td></tr>
+<tr><td>Brand and prizes</td><td><code>brand.name</code> and a hex <code>brand.primaryColor</code> are required. An empty (null) prize entry is rejected.</td></tr>
 <tr><td>Terms</td><td><code>termsVersion</code> must be <code>terms_2026_12</code>. It is stored with each consent.</td></tr>
 <tr><td>Events</td><td>Only <code>start</code>, <code>score</code>, <code>finish</code> and <code>prize</code>. Every event includes <code>gameId</code> and <code>ts</code> (epoch milliseconds).</td></tr>
 <tr><td>No redraw</td><td>If the drawn prize has hit its daily cap, the play ends with no prize (<code>capped: true</code>). The engine never draws a second time.</td></tr>
@@ -89,32 +90,144 @@ small{color:var(--mut)}
 </main>
 
 <script>
+/* BEGIN shared-engine/prize-engine.js (config format v1) */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.PrizeEngine = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var TERMS_VERSION = 'terms_2026_12';
+  var TIMEZONE = 'Africa/Cairo';
+  var NONE = 'none';
+  var HEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+  var DAY_FMT = new Intl.DateTimeFormat('en-CA', { timeZone: TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
+
+  function isWhole(n) { return Number.isInteger(n) && n >= 0; }
+  function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+  function isText(s) { return typeof s === 'string' && s.trim() !== ''; }
+
+  /* Calendar day in Cairo, "YYYY-MM-DD". Daily caps reset when this changes (00:00 Africa/Cairo). */
+  function cairoDayKey(ms) { return DAY_FMT.format(new Date(ms == null ? Date.now() : ms)); }
+
+  function validateBrand(b, e) {
+    if (!isObj(b)) { e.push('brand is required'); return; }
+    if (!isText(b.name)) e.push('brand.name is required');
+    if (typeof b.primaryColor !== 'string' || !HEX.test(b.primaryColor)) e.push('brand.primaryColor must be a hex colour like #6C5CE7');
+    if (b.secondaryColor != null && (typeof b.secondaryColor !== 'string' || !HEX.test(b.secondaryColor))) e.push('brand.secondaryColor must be a hex colour or null');
+    if (b.logoUrl != null && b.logoUrl !== '' && (typeof b.logoUrl !== 'string' || !/^(https:\/\/|\.{0,2}\/|assets\/)/.test(b.logoUrl))) e.push('brand.logoUrl must be an https or relative URL');
+  }
+
+  /* Returns a list of problems in plain English. Empty list = valid config v1. */
+  function validateConfig(c) {
+    var e = [];
+    if (!isObj(c)) return ['config must be an object'];
+    if (c.configVersion !== '1') e.push('configVersion must be "1"');
+    if (!isText(c.campaignId)) e.push('campaignId is required');
+    if (!isText(c.gameId)) e.push('gameId is required');
+    if (c.locale != null && c.locale !== 'en' && c.locale !== 'ar') e.push('locale must be "en" or "ar"');
+    if (c.termsVersion !== TERMS_VERSION) e.push('termsVersion must be ' + TERMS_VERSION);
+    validateBrand(c.brand, e);
+    if (c.startDate && c.endDate && Date.parse(c.startDate) > Date.parse(c.endDate)) e.push('startDate is after endDate');
+    var npw = c.noPrizeWeight == null ? 0 : c.noPrizeWeight;
+    if (!isWhole(npw)) e.push('noPrizeWeight must be a whole number, 0 or more');
+    if (!Array.isArray(c.prizes) || !c.prizes.length) { e.push('prizes must be a non-empty list'); return e; }
+    var ids = {}, total = isWhole(npw) ? npw : 0, hasNone = false;
+    c.prizes.forEach(function (p, i) {
+      var at = 'prizes[' + i + '] ';
+      if (!isObj(p)) { e.push(at + 'is empty (null or not an object)'); return; }
+      if (!isText(p.id)) e.push(at + 'id is required');
+      else if (ids[p.id]) e.push(at + 'id "' + p.id + '" is repeated');
+      else ids[p.id] = true;
+      if ('odds' in p || 'probability' in p || 'chance' in p) e.push(at + 'use weight, not odds or percentages');
+      if (!isWhole(p.weight)) e.push(at + 'weight must be a whole number, 0 or more');
+      else total += p.weight;
+      if (!isWhole(p.dailyCap)) e.push(at + 'dailyCap must be a whole number (0 means unlimited)');
+      if (!isObj(p.label) || !isText(p.label.en) || !isText(p.label.ar)) e.push(at + 'label needs en and ar text');
+      if (p.voucherPool !== undefined && p.voucherPool !== null && !isText(p.voucherPool)) e.push(at + 'voucherPool must be a pool id or null');
+      if (p.id === NONE) {
+        hasNone = true;
+        if (p.voucherPool) e.push(at + 'the "none" entry cannot have a voucherPool');
+        if (p.dailyCap) e.push(at + 'the "none" entry cannot have a dailyCap');
+      }
+    });
+    if (hasNone && npw > 0) e.push('use noPrizeWeight or a prize with id "none", not both');
+    if (total <= 0) e.push('the sum of all weights must be more than 0');
+    return e;
+  }
+
+  /*
+   * Draw rule (config v1): pick one entry by weight. If that prize reached its
+   * dailyCap or its voucher pool is empty, the result is "no prize". No redraw.
+   * opts.rand: () => [0,1)   opts.now: () => epoch ms
+   * opts.store: object kept between plays, { day: "YYYY-MM-DD", counts: { prizeId: n } }
+   * opts.takeVoucher: (poolId, prize) => code or null when the pool is empty
+   */
+  function createPrizeEngine(cfg, opts) {
+    var problems = validateConfig(cfg);
+    if (problems.length) throw new Error('Invalid config v1: ' + problems.join('; '));
+    opts = opts || {};
+    var rand = opts.rand || Math.random;
+    var now = opts.now || Date.now;
+    var store = opts.store || {};
+    var npw = cfg.noPrizeWeight || 0;
+
+    function today() {
+      var k = cairoDayKey(now());
+      if (store.day !== k) { store.day = k; store.counts = {}; }
+      return store.counts;
+    }
+    function wonToday(id) { return today()[id] || 0; }
+    function noPrize(extra) {
+      var r = { prize: null, prizeId: NONE, capped: false, voucherCode: null };
+      for (var k in extra) r[k] = extra[k];
+      return r;
+    }
+    function draw() {
+      var counts = today();
+      var total = npw;
+      cfg.prizes.forEach(function (p) { total += p.weight; });
+      var x = rand();
+      if (!(x >= 0 && x < 1)) x = 0;
+      var r = Math.floor(x * total);
+      if (r < npw) return noPrize();
+      r -= npw;
+      for (var i = 0; i < cfg.prizes.length; i++) {
+        var p = cfg.prizes[i];
+        if (r < p.weight) {
+          if (p.id === NONE) return noPrize();
+          if (p.dailyCap > 0 && (counts[p.id] || 0) >= p.dailyCap) return noPrize({ capped: true, drawnId: p.id, reason: 'dailyCap' });
+          var code = null;
+          if (p.voucherPool && opts.takeVoucher) {
+            code = opts.takeVoucher(p.voucherPool, p);
+            if (code == null) return noPrize({ capped: true, drawnId: p.id, reason: 'poolEmpty' });
+          }
+          counts[p.id] = (counts[p.id] || 0) + 1;
+          return { prize: p, prizeId: p.id, capped: false, voucherCode: code };
+        }
+        r -= p.weight;
+      }
+      return noPrize();
+    }
+    return { draw: draw, wonToday: wonToday, dayKey: function () { return cairoDayKey(now()); } };
+  }
+
+  /* The "prize" event payload from config v1. */
+  function prizeEvent(base, result) {
+    return { type: 'prize', gameId: base.gameId, campaignId: base.campaignId, sessionId: base.sessionId,
+      ts: Math.trunc(base.ts != null ? base.ts : Date.now()), prizeId: result.prizeId || NONE, capped: !!result.capped };
+  }
+
+  return { TERMS_VERSION: TERMS_VERSION, TIMEZONE: TIMEZONE, NONE: NONE, cairoDayKey: cairoDayKey,
+    validateConfig: validateConfig, createPrizeEngine: createPrizeEngine, prizeEvent: prizeEvent };
+});
+/* END shared-engine/prize-engine.js */
+</script>
+<script>
 /* ===== Module 1: engine/config.js ===== */
 const SRC_CONFIG=`
-const TERMS_VERSION='terms_2026_12';
-function isWhole(n){return Number.isInteger(n)&&n>=0}
-function validateConfig(c){
-  const e=[];
-  if(!c||typeof c!=='object')return['Config must be an object'];
-  if(c.version!==1)e.push('version must be 1');
-  if(typeof c.gameId!=='string'||!c.gameId)e.push('gameId is required');
-  if(typeof c.campaignId!=='string'||!c.campaignId)e.push('campaignId is required');
-  if(c.termsVersion!==TERMS_VERSION)e.push('termsVersion must be '+TERMS_VERSION);
-  if(!isWhole(c.noPrizeWeight))e.push('noPrizeWeight must be a whole number');
-  if(!Array.isArray(c.prizes)||!c.prizes.length)e.push('prizes must be a non-empty list');
-  const ids=new Set();
-  (c.prizes||[]).forEach((p,i)=>{
-    const at='prizes['+i+'] ';
-    if(!p.id)e.push(at+'id is required');
-    if(ids.has(p.id))e.push(at+'id is repeated');ids.add(p.id);
-    if('odds' in p||'probability' in p)e.push(at+'use weight, not odds or probability');
-    if(!isWhole(p.weight))e.push(at+'weight must be a whole number');
-    if(!isWhole(p.dailyCap))e.push(at+'dailyCap must be a whole number');
-    if(!p.label||!p.label.en||!p.label.ar)e.push(at+'label needs en and ar');
-  });
-  if(c.dates&&c.dates.start>c.dates.end)e.push('dates.start is after dates.end');
-  return e;
-}
+// Config v1 rules live in shared-engine/prize-engine.js (one copy, unit tested).
+const TERMS_VERSION=PrizeEngine.TERMS_VERSION;
+function validateConfig(c){return PrizeEngine.validateConfig(c)}
 // END engine/config.js`;
 
 /* ===== Module 2: engine/events.js ===== */
@@ -124,8 +237,8 @@ function createEvents(cfg,sink){
   const sid=Math.random().toString(36).slice(2,10);
   return function emit(name,data){
     if(!EVENT_NAMES.includes(name))throw new Error('Unknown event: '+name);
-    const ev={name,gameId:cfg.gameId,campaignId:cfg.campaignId,
-      sessionId:sid,ts:Date.now(),data:data||{}};
+    const ev=Object.assign({type:name,gameId:cfg.gameId,campaignId:cfg.campaignId,
+      sessionId:sid,ts:Date.now()},data||{});
     sink(ev);return ev;
   };
 }
@@ -133,28 +246,9 @@ function createEvents(cfg,sink){
 
 /* ===== Module 3: engine/prize.js ===== */
 const SRC_PRIZE=`
-function dayKey(d){return (d||new Date()).toISOString().slice(0,10)}
-function createPrizeEngine(cfg,store,rand){
-  rand=rand||Math.random;
-  function wonToday(id){return (store[dayKey()]||{})[id]||0}
-  function draw(){
-    const total=cfg.prizes.reduce((s,p)=>s+p.weight,0)+cfg.noPrizeWeight;
-    if(total<=0)return{prize:null,capped:false};
-    let r=Math.floor(rand()*total);
-    for(const p of cfg.prizes){
-      if(r<p.weight){
-        // No redraw: a capped prize ends this play with no prize.
-        if(wonToday(p.id)>=p.dailyCap)return{prize:null,capped:true,drawnId:p.id};
-        const k=dayKey();store[k]=store[k]||{};
-        store[k][p.id]=(store[k][p.id]||0)+1;
-        return{prize:p,capped:false};
-      }
-      r-=p.weight;
-    }
-    return{prize:null,capped:false};
-  }
-  return{draw,wonToday};
-}
+// Draw by weight plus noPrizeWeight; caps reset 00:00 Africa/Cairo; dailyCap 0 = unlimited; no redraw.
+function dayKey(ms){return PrizeEngine.cairoDayKey(ms)}
+function createPrizeEngine(cfg,store,rand){return PrizeEngine.createPrizeEngine(cfg,{store:store,rand:rand})}
 // END engine/prize.js`;
 
 /* ===== Module 4: engine/i18n.js ===== */
@@ -184,15 +278,15 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 function createScreens(root,cfg,lang,hooks){
   const T=k=>t(lang,k);
   function show(html){
-    root.innerHTML='<div class="scr" dir="'+dirOf(lang)+'" lang="'+lang+'" style="--brand:'+esc(cfg.brand.primary)+'">'+html+'</div>';
+    root.innerHTML='<div class="scr" dir="'+dirOf(lang)+'" lang="'+lang+'" style="--brand:'+esc(cfg.brand.primaryColor)+'">'+html+'</div>';
     return root.firstChild;
   }
   function intro(){
-    const s=show('<div class="logo">'+esc(cfg.brand.logoText)+'</div><h2>'+T('intro')+'</h2><button>'+T('play')+'</button>');
+    const s=show('<div class="logo">'+esc(cfg.brand.name)+'</div><h2>'+T('intro')+'</h2><button>'+T('play')+'</button>');
     s.querySelector('button').onclick=hooks.onIntro;
   }
   function leadForm(){
-    const s=show('<div class="logo">'+esc(cfg.brand.logoText)+'</div>'+
+    const s=show('<div class="logo">'+esc(cfg.brand.name)+'</div>'+
       '<input id="fn" autocomplete="name" placeholder="'+T('name')+'">'+
       '<input id="fp" inputmode="tel" autocomplete="tel" placeholder="'+T('phone')+'">'+
       '<label><input type="checkbox" id="fc"><span>'+T('consent')+' <small>('+esc(cfg.termsVersion)+')</small></span></label>'+
@@ -219,7 +313,7 @@ function createScreens(root,cfg,lang,hooks){
     s.querySelector('button').onclick=hooks.onReveal;
   }
   function thanks(){
-    const s=show('<div class="logo">'+esc(cfg.brand.logoText)+'</div><h2>'+T('thanks')+'</h2><p>'+T('thanksSub')+'</p><button>'+T('again')+'</button>');
+    const s=show('<div class="logo">'+esc(cfg.brand.name)+'</div><h2>'+T('thanks')+'</h2><p>'+T('thanksSub')+'</p><button>'+T('again')+'</button>');
     s.querySelector('button').onclick=hooks.onAgain;
   }
   return{intro,leadForm,game,reveal,thanks};
@@ -241,12 +335,13 @@ MODULES.forEach((m,i)=>{
 });
 
 /* ===== Demo wiring (page only, not a module) ===== */
-const SAMPLE={version:1,gameId:'pick-a-box',campaignId:'demo-cairo-01',termsVersion:'terms_2026_12',
- brand:{primary:'#6C3BFF',logoText:'Demo Brand'},dates:{start:'2026-12-30',end:'2027-01-31'},
+const SAMPLE={configVersion:'1',gameId:'pick-a-box',campaignId:'demo-cairo-01',termsVersion:'terms_2026_12',
+ brand:{name:'Demo Brand',logoUrl:'',primaryColor:'#6C3BFF',secondaryColor:null},
+ startDate:'2026-12-30T00:00:00+02:00',endDate:'2027-01-31T23:59:59+02:00',
  noPrizeWeight:60,
- prizes:[{id:'voucher20',label:{en:'20% off voucher',ar:'قسيمة خصم ٢٠٪'},weight:25,dailyCap:50},
-  {id:'freeDelivery',label:{en:'Free delivery',ar:'توصيل مجاني'},weight:12,dailyCap:20},
-  {id:'grand',label:{en:'Grand prize: headphones',ar:'الجائزة الكبرى: سماعات'},weight:3,dailyCap:1}]};
+ prizes:[{id:'voucher20',label:{en:'20% off voucher',ar:'قسيمة خصم ٢٠٪'},weight:25,dailyCap:50,voucherPool:null},
+  {id:'freeDelivery',label:{en:'Free delivery',ar:'توصيل مجاني'},weight:12,dailyCap:20,voucherPool:null},
+  {id:'grand',label:{en:'Grand prize: headphones',ar:'الجائزة الكبرى: سماعات'},weight:3,dailyCap:1,voucherPool:null}]};
 const $=s=>document.querySelector(s);
 $('#cfg').value=JSON.stringify(SAMPLE,null,2);
 const logEl=$('#log');
@@ -270,7 +365,7 @@ function start(){
     onPick:i=>{
       emit('score',{value:1,choice:i});
       const r=pe.draw(),code=r.prize?voucher():null;
-      emit('prize',{prizeId:r.prize?r.prize.id:null,capped:r.capped,drawnId:r.drawnId||null,voucher:code});
+      emit('prize',{prizeId:r.prize?r.prize.id:'none',capped:r.capped});
       emit('finish',{won:!!r.prize});
       sc.reveal(r,code);
     },
@@ -280,13 +375,13 @@ function start(){
 }
 $('#bVal').onclick=()=>report(parse());
 $('#bLoad').onclick=()=>{const c=parse();if(report(c)){cfg=c;start()}};
-$('#bBad').onclick=()=>{const b=JSON.parse(JSON.stringify(SAMPLE));b.termsVersion='terms_2026_11';b.prizes[0].weight=0.25;delete b.prizes[1].dailyCap;b.prizes[2].odds='3%';delete b.gameId;$('#cfg').value=JSON.stringify(b,null,2);report(b)};
+$('#bBad').onclick=()=>{const b=JSON.parse(JSON.stringify(SAMPLE));b.termsVersion='terms_2026_11';b.prizes[0].weight=0.25;delete b.prizes[1].dailyCap;b.prizes[2].odds='3%';b.prizes.push(null);delete b.gameId;b.brand={name:'',primaryColor:'purple'};$('#cfg').value=JSON.stringify(b,null,2);report(b)};
 $('#bSim').onclick=()=>{
   const c=parse();if(!report(c))return;
   const st={},pe=createPrizeEngine(c,st),won={},capped={};let none=0;
   for(let i=0;i<1000;i++){const r=pe.draw();if(r.prize)won[r.prize.id]=(won[r.prize.id]||0)+1;else if(r.capped)capped[r.drawnId]=(capped[r.drawnId]||0)+1;else none++}
   $('#out').innerHTML+='<table><tr><th>Prize</th><th>Weight</th><th>Daily cap</th><th>Won</th><th>Capped (no redraw)</th><th>Cap held</th></tr>'+
-    c.prizes.map(p=>{const w=won[p.id]||0;return'<tr><td>'+esc(p.id)+'</td><td>'+p.weight+'</td><td>'+p.dailyCap+'</td><td>'+w+'</td><td>'+(capped[p.id]||0)+'</td><td><span class="pill '+(w<=p.dailyCap?'ok':'bad')+'">'+(w<=p.dailyCap?'yes':'no')+'</span></td></tr>'}).join('')+
+    c.prizes.map(p=>{const w=won[p.id]||0;return'<tr><td>'+esc(p.id)+'</td><td>'+p.weight+'</td><td>'+p.dailyCap+'</td><td>'+w+'</td><td>'+(capped[p.id]||0)+'</td><td><span class="pill '+(!p.dailyCap||w<=p.dailyCap?'ok':'bad')+'">'+(!p.dailyCap?'unlimited':w<=p.dailyCap?'yes':'no')+'</span></td></tr>'}).join('')+
     '<tr><td>No prize</td><td>'+c.noPrizeWeight+'</td><td>-</td><td>'+none+'</td><td>-</td><td></td></tr></table><small>Test draws use a separate counter and do not change today\'s caps in the player.</small>';
 };
 $('#bClr').onclick=()=>logEl.textContent='';

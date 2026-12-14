@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Promoable Editor - First Slice (Brand skin and Content)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Cairo:wght@400;700&family=Poppins:wght@400;700&family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px Inter,Arial,sans-serif;color:#1c2430;background:#eef0f4}
+.top{height:58px;background:#fff;border-bottom:1px solid #dde1e8;display:flex;align-items:center;padding:0 20px;gap:10px}
+.brand{font-weight:700;color:#1f4fd8;margin-right:10px}.tag{font-size:12px;color:#556;background:#eef0f4;padding:3px 9px;border-radius:10px;white-space:nowrap}
+.ok{background:#e3f5ec;color:#16794a}.warn{background:#fff3d6;color:#8a5a00}.err{background:#fde6e4;color:#b3261e}.busy{background:#e6edff;color:#1f4fd8}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:1px}
+.sp{flex:1}.btn{padding:8px 14px;border-radius:8px;border:1px solid #cfd5df;background:#fff;font:600 13px Inter,Arial;cursor:pointer;color:#1c2430}
+.pri{background:#1f4fd8;color:#fff;border-color:#1f4fd8}.btn:disabled{opacity:.45;cursor:not-allowed}
+.wrap{display:grid;grid-template-columns:420px 1fr}
+.side{background:#fff;border-right:1px solid #dde1e8;padding:18px 20px;min-height:calc(100vh - 58px)}
+.tabs{display:flex;gap:6px}.tab{flex:1;text-align:center;padding:9px;border-radius:8px;background:#eef0f4;font-weight:600;color:#556;cursor:pointer;border:0;font-family:inherit}.on{background:#1f4fd8;color:#fff}
+h4{margin:22px 0 2px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#778}.hint{font-size:11px;color:#889;margin:2px 0 0}
+label,.lb{display:block;font-size:12px;color:#556;margin:12px 0 4px;font-weight:600}
+.in{width:100%;border:1px solid #cfd5df;border-radius:8px;padding:8px 10px;background:#fff;min-height:36px;font:14px Inter,Arial,sans-serif;color:#1c2430}
+.in:focus{outline:2px solid #1f4fd8;outline-offset:-1px}
+.ar{font-family:Cairo,Arial,sans-serif;direction:rtl;text-align:right}
+.row{display:flex;gap:10px}.row>div{flex:1}
+.clr{display:flex;align-items:center;gap:8px;margin:0;font-weight:400;cursor:pointer}.clr input{width:20px;height:20px;border:0;padding:0;background:none;cursor:pointer}
+.drop{border:1.5px dashed #b8c2d6;border-radius:10px;padding:10px;display:flex;align-items:center;gap:10px;background:#f8f9fc}
+.thumb{width:42px;height:42px;border-radius:8px;flex:none;background-size:cover;background-position:center}.fn{font-size:12px;line-height:1.4}.fn small{color:#889}
+.lnk{color:#1f4fd8;font-weight:600;font-size:12px;margin-left:auto;cursor:pointer;background:none;border:0}
+.pre{display:flex;gap:6px;margin-top:6px}.pre button{width:22px;height:22px;border-radius:6px;border:2px solid #fff;box-shadow:0 0 0 1px #cfd5df;cursor:pointer;padding:0}
+.pre .s{box-shadow:0 0 0 2px #1f4fd8}
+.seg{display:flex;border:1px solid #cfd5df;border-radius:8px;overflow:hidden}.seg button{flex:1;padding:8px;font:12px Inter,Arial;border:0;border-right:1px solid #cfd5df;background:#fff;cursor:pointer}.seg button:last-child{border:0}.seg .s{background:#e6edff;color:#1f4fd8;font-weight:700}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lh{font-size:10px;color:#889;margin-bottom:3px;font-weight:700}
+.miss{border:1px solid #e0a800;background:#fffaf0;color:#8a5a00;font-size:12px;border-radius:8px;padding:8px 10px;margin-top:6px}
+.miss a{font-weight:700;color:#8a5a00;cursor:pointer;text-decoration:underline}
+.lock{background:#f4f6fa;color:#667;font-size:12px}
+.pv{padding:18px 24px}
+.bar{display:flex;gap:6px;justify-content:center;margin-bottom:16px;flex-wrap:wrap}
+.chip{padding:6px 12px;border-radius:16px;background:#fff;border:1px solid #cfd5df;font:600 12px Inter,Arial;cursor:pointer}.chip.sel{border-color:#1f4fd8;color:#1f4fd8;background:#eef3ff}
+.phones{display:flex;gap:34px;justify-content:center;flex-wrap:wrap}.cap{text-align:center;font-size:12px;color:#667;font-weight:600;margin-bottom:8px}
+.ph{width:250px;height:510px;border:9px solid #151a22;border-radius:36px;text-align:center;padding:24px 16px;box-shadow:0 18px 36px #0003;position:relative;overflow:hidden;background-size:cover;background-position:center}
+.ph.desk{width:400px;height:330px;border-radius:12px;border-width:7px}
+.lg{width:50px;height:50px;border-radius:50%;font-weight:700;line-height:50px;margin:0 auto 10px;overflow:hidden}.lg img{width:100%;height:100%;object-fit:contain}
+.ph h2{font-size:19px;margin:0 0 6px;line-height:1.25}.ph p{font-size:12px;opacity:.85;margin:0 0 16px}
+.wh{width:168px;height:168px;border-radius:50%;margin:0 auto;border:6px solid;position:relative}
+.desk .wh{width:110px;height:110px}.desk .wh:after{inset:40px}
+.wh:before{content:'';position:absolute;top:-15px;left:50%;margin-left:-8px;border:8px solid transparent;border-top:15px solid var(--pt)}
+.wh:after{content:'';position:absolute;inset:66px;border-radius:50%;background:var(--mn)}
+.pz{font-size:10px;margin-top:10px;opacity:.85}
+.cta{margin-top:16px;font-weight:700;padding:12px}
+.sm{font-size:10px;opacity:.7;margin-top:10px}
+.ff{background:#ffffff1f;border-radius:8px;padding:10px;margin:8px 0;font-size:12px;text-align:start;opacity:.9}
+.big{font-size:26px;font-weight:700;margin:18px 0 8px}.code{display:inline-block;border:2px dashed;padding:6px 12px;border-radius:8px;font-family:monospace;font-size:14px}
+.note{text-align:center;color:#667;font-size:12px;margin-top:14px}
+.ban{background:#fff3d6;color:#8a5a00;font-size:12px;padding:8px 10px;border-radius:8px;margin-bottom:12px}
+.login{max-width:380px;margin:9vh auto;background:#fff;border:1px solid #dde1e8;border-radius:14px;padding:28px}
+.login h1{font-size:20px;margin:0 0 4px}.demo{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1c2430;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;display:none}
+fieldset{border:0;padding:0;margin:0}
+</style></head><body>
+
+<div id="login" class="login" hidden>
+<div class="brand" style="margin-bottom:14px">Promoable</div>
+<h1>Sign in to your campaigns</h1><p class="hint">Beta client access. Edit brand skin and content, then our team publishes.</p>
+<form id="lf"><label for="em">Email</label><input id="em" class="in" type="email" required autocomplete="username">
+<label for="pw">Password</label><input id="pw" class="in" type="password" required autocomplete="current-password">
+<p id="le" class="hint" style="color:#b3261e"></p>
+<button class="btn pri" style="width:100%;margin-top:6px">Sign in</button></form>
+<p class="hint" style="margin-top:16px">Demo accounts (password: demo)</p>
+<div class="demo" id="demo"></div>
+</div>
+
+<div id="app" hidden>
+<div class="top">
+<span class="brand">Promoable</span><b>Ramadan Spin and Win</b><span class="tag">Nile Bites</span>
+<span id="st" class="tag ok"><span class="dot"></span>All changes saved</span>
+<span class="sp"></span><span class="tag" id="who"></span>
+<button class="btn" id="undo">Undo</button><button class="btn" id="copy">Copy test link</button><button class="btn" id="save">Save draft</button><button class="btn pri" id="pub">Publish</button><button class="btn" id="out">Sign out</button>
+</div>
+<div class="wrap">
+<div class="side">
+<div id="ban"></div>
+<div class="tabs"><button class="tab on" data-tab="1">1. Brand skin</button><button class="tab" data-tab="2">2. Content</button></div>
+<div id="issues"></div>
+<fieldset id="fs">
+<div id="t1">
+<h4>Level 1: Brand skin</h4><p class="hint">Your logo, colors and images. Every change shows in the preview at once.</p>
+<span class="lb">Logo</span>
+<div class="drop" id="f-logo"><div class="thumb" id="lthumb"></div><div class="fn"><span id="lname"></span><br><small>SVG or PNG, up to 500 KB</small></div><button class="lnk" data-pick="lf1">Replace</button><input type="file" id="lf1" accept="image/png,image/svg+xml" hidden></div>
+<span class="lb">Background</span>
+<div class="seg" data-seg="skin.bg"><button data-v="solid">Solid color</button><button data-v="pattern">Color + pattern</button><button data-v="image">Upload image</button></div>
+<div class="drop" id="bgbox" style="margin-top:8px"><div class="thumb" id="bthumb"></div><div class="fn"><span id="bname"></span><br><small>JPG or PNG, 1080 x 1920 works best, up to 2 MB</small></div><button class="lnk" data-pick="bf1">Upload</button><input type="file" id="bf1" accept="image/png,image/jpeg" hidden></div>
+<div class="row"><div><label for="c1">Main color</label><label class="in clr"><input type="color" id="c1" data-k="skin.main"><span></span></label></div>
+<div><label for="c2">Accent color</label><label class="in clr"><input type="color" id="c2" data-k="skin.accent"><span></span></label></div></div>
+<div class="row"><div><label for="c3">Text color</label><label class="in clr"><input type="color" id="c3" data-k="skin.text"><span></span></label></div>
+<div><label for="c4">Pointer color</label><label class="in clr"><input type="color" id="c4" data-k="skin.pointer"><span></span></label></div></div>
+<p class="hint" id="contrast"></p>
+<p class="hint" style="margin-top:8px">Quick palettes</p><div class="pre" id="pal"></div>
+<label for="fp">Font pair (English + Arabic)</label><select id="fp" class="in" data-k="skin.font"></select>
+<span class="lb">Button shape</span>
+<div class="seg" data-seg="skin.shape"><button data-v="square">Square</button><button data-v="rounded">Rounded</button><button data-v="pill">Pill</button></div>
+</div>
+<div id="t2" hidden>
+<h4>Level 2: Content</h4><p class="hint">Fill in both languages. Players see the language of their phone, and can switch.</p>
+<div id="cf"></div>
+<span class="lb">Prize names on the wheel</span>
+<div class="in lock" id="prz"></div><p class="hint">Prizes, odds, daily caps, vouchers, consent terms and dates are set by our team.</p>
+</div>
+</fieldset>
+</div>
+<div class="pv">
+<div class="bar" id="scr"><button class="chip sel" data-s="intro">Intro</button><button class="chip" data-s="form">Lead form</button><button class="chip" data-s="prize">Prize reveal</button><button class="chip" data-s="thanks">Thank-you</button><span style="width:14px"></span><button class="chip sel" data-d="0">Phone</button><button class="chip" data-d="1">Desktop</button></div>
+<div class="phones"><div><div class="cap">English</div><div class="ph" id="pen" lang="en"></div></div>
+<div><div class="cap">Arabic (right to left)</div><div class="ph" id="par" dir="rtl" lang="ar"></div></div></div>
+<p class="note">Live preview. Changes appear as you type. Test link shows the draft only, players never see it.</p>
+</div></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const CID='c_ramadan_nb',K='pm_'+CID;
+const USERS={'owner@nilebites.test':['Owner','owner'],'editor@nilebites.test':['Editor','editor'],'viewer@nilebites.test':['Viewer','viewer'],'staff@promoable.test':['Staff','staff']};
+const FONTS=[['Inter','Cairo'],['Poppins','Tajawal'],['Arial','Tahoma']];
+const PAL=[['#0f5c4d','#f2b84b','#ffffff'],['#d71920','#ffffff','#ffffff'],['#5a2d82','#ffc72c','#ffffff'],['#00a0df','#ff6f00','#ffffff'],['#1c2430','#c9a227','#ffffff']];
+const FIELDS=[['title','Headline'],['intro','Supporting text'],['cta','Button label'],['form','Lead form button'],['thanks','Thank-you message']];
+const LOCKED={prizes:[{en:'Free delivery',ar:'توصيل مجاني'},{en:'20% off',ar:'خصم ٢٠٪'},{en:'Free dessert',ar:'حلو مجاني'}],consent_version:'terms_2026_12'};
+const FIX={en:{name:'Your name',phone:'Mobile number',agree:'I agree to the terms and privacy policy',won:'You won!',code:'Your voucher code',terms:'Terms and privacy apply',sent:'We sent your code by SMS.'},
+ar:{name:'اسمك',phone:'رقم الموبايل',agree:'أوافق على الشروط وسياسة الخصوصية',won:'مبروك! كسبت',code:'كود القسيمة',terms:'تطبق الشروط وسياسة الخصوصية',sent:'بعتنالك الكود في رسالة.'}};
+const D={skin:{logo:'',logoName:'Initials (no file yet)',bg:'pattern',bgImg:'',main:'#0f5c4d',accent:'#f2b84b',text:'#ffffff',pointer:'#e2483d',font:'0',shape:'pill'},
+content:{title:{en:'Spin and win this Ramadan',ar:'دوّر واكسب في رمضان'},intro:{en:'One spin a day. New prizes every evening.',ar:'لفّة واحدة كل يوم. جوائز جديدة كل مساء.'},cta:{en:'Spin now',ar:'لفّ دلوقتي'},form:{en:'Get my spin',ar:'ابدأ اللفّة'},thanks:{en:'See you tomorrow',ar:'نشوفك بكرة'}}};
+const clone=o=>JSON.parse(JSON.stringify(o)),$=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// Mock server implementing PATCH /api/campaigns/{id}/draft and POST /publish
+function db(){try{return JSON.parse(localStorage.getItem(K))||{rev:1,cfg:clone(D),pubs:[]}}catch(e){return{rev:1,cfg:clone(D),pubs:[]}}}
+function put(s){try{localStorage.setItem(K,JSON.stringify(s));return true}catch(e){return false}}
+const API={
+ patch(role,b){return new Promise(r=>setTimeout(()=>{const s=db();
+  if(!['owner','editor','staff'].includes(role))return r({status:403,error:'Your role cannot edit'});
+  if(b.schema_version!=='1')return r({status:422,error:'Unknown schema version'});
+  for(const k in b.changes)if(!/^(skin|content)\./.test(k)&&role!=='staff')return r({status:422,error:'Locked field: '+k});
+  if(b.base_revision!==s.rev)return r({status:409,error:'Out of date'});
+  for(const k in b.changes)setP(s.cfg,k,b.changes[k]);s.rev++;
+  if(!put(s))return r({status:422,error:'Draft too large. Use smaller images.'});
+  r({status:200,revision:s.rev})},500))},
+ publish(role){return new Promise(r=>setTimeout(()=>{if(role!=='staff')return r({status:403});const s=db();s.pubs.push({rev:s.rev,cfg:clone(s.cfg),at:Date.now()});put(s);r({status:200,revision:s.rev})},500))}};
+function getP(o,p){return p.split('.').reduce((a,k)=>a==null?a:a[k],o)}
+function setP(o,p,v){const ks=p.split('.'),l=ks.pop();ks.reduce((a,k)=>a[k]=a[k]||{},o)[l]=v}
+function flat(o,p='',m={}){for(const k in o){const q=p?p+'.'+k:k;typeof o[k]==='object'&&o[k]?flat(o[k],q,m):m[q]=o[k]}return m}
+
+let user=null,cfg,saved,rev,undo=[],state='saved',timer=null,scr='intro',desk=false,lastSave='';
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e.t);e.t=setTimeout(()=>e.style.display='none',2600)}
+
+// Login
+$('demo').innerHTML=Object.keys(USERS).map(e=>`<button class="btn" data-e="${e}">${USERS[e][0]}</button>`).join('');
+$('demo').onclick=e=>{const b=e.target.closest('[data-e]');if(b){$('em').value=b.dataset.e;$('pw').value='demo'}};
+$('lf').onsubmit=e=>{e.preventDefault();const u=USERS[$('em').value.trim().toLowerCase()];
+ if(!u||$('pw').value!=='demo'){$('le').textContent='Email or password is not right.';return}
+ sessionStorage.setItem('pm_user',$('em').value.trim().toLowerCase());boot()};
+$('out').onclick=()=>{if(state==='dirty'&&!confirm('You have unsaved changes. Sign out anyway?'))return;sessionStorage.removeItem('pm_user');state='saved';boot()};
+
+function boot(){const e=sessionStorage.getItem('pm_user');user=e&&USERS[e]?{e,name:USERS[e][0],role:USERS[e][1]}:null;
+ $('login').hidden=!!user;$('app').hidden=!user;if(!user)return;
+ const s=db();cfg=clone(s.cfg);saved=clone(s.cfg);rev=s.rev;undo=[];
+ $('who').textContent=user.name;
+ const ro=user.role==='viewer';$('fs').disabled=ro;
+ $('ban').innerHTML=ro?'<div class="ban">Viewer access: you can see the campaign, the dashboard and CSV export, but not edit.</div>':user.role!=='staff'?'<div class="ban">During the beta our team publishes your changes. Save your draft and tell us when it is ready.</div>':'';
+ build();fill();setState('saved')}
+
+function build(){
+ $('pal').innerHTML=PAL.map((p,i)=>`<button data-p="${i}" title="Palette ${i+1}" style="background:linear-gradient(135deg,${p[0]} 50%,${p[1]} 50%)"></button>`).join('');
+ $('fp').innerHTML=FONTS.map((f,i)=>`<option value="${i}">${f[0]} + ${f[1]}</option>`).join('');
+ $('cf').innerHTML=FIELDS.map(([k,l])=>`<label for="f-${k}-en">${l}</label><div class="pair"><div><div class="lh">ENGLISH</div><input class="in" id="f-${k}-en" data-k="content.${k}.en" maxlength="80"></div><div><div class="lh">ARABIC</div><input class="in ar" id="f-${k}-ar" data-k="content.${k}.ar" dir="rtl" lang="ar" maxlength="80"></div></div>`).join('');
+ $('prz').textContent=LOCKED.prizes.map(p=>p.en).join(', ')}
+
+function fill(){document.querySelectorAll('[data-k]').forEach(i=>{const v=getP(cfg,i.dataset.k);if(i.value!==v)i.value=v;if(i.type==='color')i.nextElementSibling.textContent=v.toUpperCase()});
+ document.querySelectorAll('[data-seg]').forEach(s=>s.querySelectorAll('button').forEach(b=>b.classList.toggle('s',b.dataset.v===getP(cfg,s.dataset.seg))));
+ document.querySelectorAll('#pal button').forEach((b,i)=>b.classList.toggle('s',PAL[i][0]===cfg.skin.main&&PAL[i][1]===cfg.skin.accent));
+ const sk=cfg.skin;$('lthumb').style.cssText=sk.logo?`background:url("${sk.logo}") center/contain no-repeat`:`background:${sk.accent};color:${sk.main};font-weight:700;text-align:center;line-height:42px;border-radius:50%`;
+ $('lthumb').textContent=sk.logo?'':'NB';$('lname').textContent=sk.logoName;
+ $('bgbox').style.display=sk.bg==='image'?'flex':'none';$('bthumb').style.backgroundImage=sk.bgImg?`url("${sk.bgImg}")`:'';$('bname').textContent=sk.bgImg?'Custom image':'No image yet';
+ contrast();render();issuesUI()}
+
+function lum(h){const c=[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255).map(v=>v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4));return .2126*c[0]+.7152*c[1]+.0722*c[2]}
+function ratio(a,b){const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
+function cfails(){const s=cfg.skin,f=[];const a=ratio(s.text,s.main),b=ratio(s.main,s.accent);
+ if(a<4.5)f.push(`Text on main color is ${a.toFixed(1)}:1`);if(b<4.5)f.push(`Button text on accent is ${b.toFixed(1)}:1`);return f}
+function contrast(){const f=cfails();$('contrast').innerHTML=f.length?`<span style="color:#b3261e">${f.join('. ')}. Needs at least 4.5:1 (AA).</span>`:'<span style="color:#16794a">Contrast passes AA.</span>'}
+
+function issues(){const r=[];for(const[k,l]of FIELDS){const v=cfg.content[k];if(!v.en.trim())r.push([`${l}: English text is missing`,`f-${k}-en`,2]);if(!v.ar.trim())r.push([`${l}: Arabic text is missing`,`f-${k}-ar`,2])}
+ if(cfg.skin.bg==='image'&&!cfg.skin.bgImg)r.push(['Background: upload an image or pick another option','bgbox',1]);
+ cfails().forEach(c=>r.push([c+', below AA','c3',1]));return r}
+function issuesUI(){const r=issues();$('issues').innerHTML=r.map((x,i)=>`<div class="miss">${esc(x[0])}. <a data-go="${i}">Go to field</a></div>`).join('');
+ $('issues').onclick=e=>{const g=e.target.dataset.go;if(g==null)return;const x=r[g];tab(x[2]);const el=$(x[1]);el.scrollIntoView({block:'center'});el.focus&&el.focus()};updBtns()}
+
+function setState(s,msg){state=s;const t=$('st');
+ const m={dirty:['warn','Unsaved changes'],saving:['busy','Saving...'],saved:['ok','All changes saved'+(lastSave?', '+lastSave:'')],error:['err',msg||'Could not save']};
+ t.className='tag '+m[s][0];t.innerHTML='<span class="dot"></span>'+esc(m[s][1]);updBtns()}
+function updBtns(){const ed=user&&user.role!=='viewer',n=issues().length;
+ $('save').disabled=!ed||state!=='dirty';$('undo').disabled=!ed||!undo.length;
+ const p=$('pub');p.disabled=user.role!=='staff'||state==='saving'||state==='error'||n>0;
+ p.title=user.role!=='staff'?'During the beta our team publishes campaigns':n?n+' field(s) need attention':'Put this draft on the live link and QR code';
+ if(n&&state!=='saving'&&state!=='error'){$('st').className='tag err';$('st').innerHTML=`<span class="dot"></span>${n} field${n>1?'s':''} need${n>1?'':'s'} attention`}}
+
+function change(k,v){if(getP(cfg,k)===v)return;undo.push(clone(cfg));if(undo.length>50)undo.shift();setP(cfg,k,v);dirty()}
+function dirty(){setState('dirty');fill();clearTimeout(timer);timer=setTimeout(save,3000)}
+async function save(){clearTimeout(timer);if(state!=='dirty')return;
+ const a=flat(cfg),b=flat(saved),ch={};for(const k in a)if(a[k]!==b[k])ch[k]=a[k];
+ if(!Object.keys(ch).length){setState('saved');return}
+ setState('saving');const snap=clone(cfg);
+ const r=await API.patch(user.role,{schema_version:'1',base_revision:rev,changes:ch});
+ if(r.status===200){rev=r.revision;saved=snap;lastSave=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  if(JSON.stringify(cfg)!==JSON.stringify(snap)){setState('dirty');timer=setTimeout(save,3000)}else setState('saved')}
+ else if(r.status===409){setState('error','A newer version exists');if(confirm('Someone saved a newer version of this campaign. Load it now? Your unsaved edits will be lost.'))boot()}
+ else setState('error',r.error||'Could not save')}
+
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.k;if(k)change(k,e.target.value)});
+document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.k;if(k)change(k,e.target.value)});
+document.querySelectorAll('[data-seg]').forEach(s=>s.onclick=e=>{const b=e.target.closest('button');if(b)change(s.dataset.seg,b.dataset.v)});
+$('pal').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=PAL[b.dataset.p];undo.push(clone(cfg));Object.assign(cfg.skin,{main:p[0],accent:p[1],text:p[2]});dirty()};
+document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>$(b.dataset.pick).click());
+function readFile(inp,types,max,cb){const f=inp.files[0];inp.value='';if(!f)return;
+ if(!types.includes(f.type))return toast('This file type is not supported.');if(f.size>max)return toast(`File is too large. Up to ${max>=1048576?max/1048576+' MB':max/1024+' KB'}.`);
+ const r=new FileReader();r.onload=()=>cb(r.result,f.name);r.readAsDataURL(f)}
+$('lf1').onchange=e=>readFile(e.target,['image/png','image/svg+xml'],512000,(d,n)=>{undo.push(clone(cfg));cfg.skin.logo=d;cfg.skin.logoName=n;dirty()});
+$('bf1').onchange=e=>readFile(e.target,['image/png','image/jpeg'],2097152,d=>{undo.push(clone(cfg));cfg.skin.bgImg=d;dirty()});
+$('undo').onclick=()=>{if(!undo.length)return;cfg=undo.pop();dirty()};
+$('save').onclick=save;
+$('pub').onclick=async()=>{await save();if(state!=='saved'||issues().length)return;$('pub').disabled=true;
+ const r=await API.publish(user.role);r.status===200?toast(`Published revision ${r.revision}. The live link and QR code now show it.`):toast('Only our team can publish during the beta.');updBtns()};
+$('copy').onclick=()=>{const u=location.href.split('#')[0]+'#test='+CID+'&rev='+rev;
+ (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('Test link copied. It shows the saved draft only.'),()=>prompt('Copy this test link:',u))};
+function tab(n){document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.tab==n));$('t1').hidden=n!=1;$('t2').hidden=n!=2}
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>tab(t.dataset.tab));
+$('scr').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;if(b.dataset.s)scr=b.dataset.s;if(b.dataset.d)desk=b.dataset.d==='1';
+ document.querySelectorAll('[data-s]').forEach(c=>c.classList.toggle('sel',c.dataset.s===scr));document.querySelectorAll('[data-d]').forEach(c=>c.classList.toggle('sel',(c.dataset.d==='1')===desk));render()};
+window.addEventListener('beforeunload',e=>{if(state==='dirty'||state==='saving'){e.preventDefault();e.returnValue=''}});
+
+function render(){['en','ar'].forEach(l=>{const s=cfg.skin,c=cfg.content,f=FONTS[+s.font]||FONTS[0],x=FIX[l],el=$(l==='en'?'pen':'par');
+ const t=k=>esc(c[k][l]||(l==='ar'?'…':'')),rad={square:'4px',rounded:'10px',pill:'24px'}[s.shape];
+ el.className='ph'+(desk?' desk':'');el.style.setProperty('--pt',s.pointer);el.style.setProperty('--mn',s.main);
+ el.style.color=s.text;el.style.fontFamily=`${l==='ar'?f[1]:f[0]},Arial,sans-serif`;
+ el.style.background=s.bg==='image'&&s.bgImg?`url("${s.bgImg}") center/cover,${s.main}`:s.bg==='pattern'?`radial-gradient(circle at 85% 10%,${s.accent}33 0 40px,transparent 41px),radial-gradient(circle at 10% 90%,#ffffff14 0 70px,transparent 71px),${s.main}`:s.main;
+ const logo=`<div class="lg" style="background:${s.logo?'transparent':s.accent};color:${s.main};font-family:Inter">${s.logo?`<img src="${s.logo}" alt="Logo">`:'NB'}</div>`;
+ const btn=k=>`<div class="cta" style="background:${s.accent};color:${s.main};border-radius:${rad}">${k}</div>`;
+ const pz=LOCKED.prizes.map(p=>esc(p[l])).join(' · '),sm=`<div class="sm">${x.terms}</div>`;let h='';
+ if(scr==='intro')h=`${logo}<h2>${t('title')}</h2><p>${t('intro')}</p><div class="wh" style="border-color:${s.accent};background:conic-gradient(${s.accent} 0 60deg,#fff 0 120deg,${s.accent} 0 180deg,#fff 0 240deg,${s.accent} 0 300deg,#fff 0)"></div><div class="pz">${pz}</div>${btn(t('cta'))}${sm}`;
+ else if(scr==='form')h=`${logo}<h2>${t('title')}</h2><div class="ff">${x.name}</div><div class="ff">${x.phone}</div><div class="ff" style="background:none;padding:4px 0">☐ ${x.agree}</div>${btn(t('form'))}${sm}`;
+ else if(scr==='prize')h=`${logo}<h2>${x.won}</h2><div class="big" style="color:${s.accent}">${esc(LOCKED.prizes[0][l])}</div><p>${x.code}</p><div class="code" dir="ltr">NB-7K2Q-RM</div>${sm}`;
+ else h=`${logo}<div style="height:${desk?20:90}px"></div><h2>${t('thanks')}</h2><p>${x.sent}</p>${sm}`;
+ el.innerHTML=h})}
+boot();
+</script>
+</body></html>

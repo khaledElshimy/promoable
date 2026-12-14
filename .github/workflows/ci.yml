@@ -1,5 +1,11 @@
 name: CI
 
+# Every push to a feature/ branch or to develop:
+# 1. build a candidate = main + develop + this push
+# 2. run the checks on the candidate
+# 3. if green, fast-forward develop AND main to the candidate
+# A merge conflict or a failed check stops the run and changes nothing.
+
 on:
   pull_request:
     branches: [develop, main]
@@ -17,9 +23,57 @@ jobs:
           node-version: 20
       # Same checks as before: static checks plus every page under web/ in headless Chromium.
       - name: Install headless browser
+=======
+  push:
+    branches:
+      - 'feature/**'
+      - 'develop'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+jobs:
+  check-and-promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build candidate (main + develop + this push)
         run: |
-          npm install --no-save playwright@1
+          git config user.name "promoable-ci"
+          git config user.email "promoable-ci@users.noreply.github.com"
+          git fetch origin main develop
+          git checkout -B candidate origin/main
+          git merge --no-ff origin/develop -m "Merge develop into main (CI candidate)"
+          git merge --no-ff "$GITHUB_SHA" -m "Merge $GITHUB_REF_NAME into develop and main (CI passed)"
+
+      - name: Install check tools outside the repo
+        run: |
+          mkdir -p "$RUNNER_TEMP/ci"
+          cp scripts/ci-check.mjs "$RUNNER_TEMP/ci/ci-check.mjs"
+          cd "$RUNNER_TEMP/ci"
+          npm init -y > /dev/null
+          npm install playwright@1.49.1
           npx playwright install --with-deps chromium
       - name: Run checks
         run: node scripts/ci-check.mjs
 # No auto-merge. Merges happen only by a reviewer after QA.
+
+      - name: Run checks on the candidate
+        run: node "$RUNNER_TEMP/ci/ci-check.mjs" "$GITHUB_WORKSPACE"
+
+      - name: Promote to develop and main
+        run: git push --atomic origin HEAD:refs/heads/develop HEAD:refs/heads/main

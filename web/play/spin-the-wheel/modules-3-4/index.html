@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spin the Wheel: modules 3 and 4 (resend)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:#f4f5f8;color:#1d2233}
+header{background:#29335C;color:#fff;padding:20px 24px}header h1{margin:0 0 4px;font-size:22px}header p{margin:0;opacity:.85;font-size:14px}
+main{max-width:1100px;margin:0 auto;padding:20px;display:grid;gap:18px}
+.card{background:#fff;border-radius:12px;padding:18px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+h2{margin:0 0 10px;font-size:17px}.fixes{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.fix{border-left:4px solid #E4572E;padding:8px 12px;background:#fff7f4;border-radius:6px;font-size:14px}
+.tabs{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:8px 14px;background:#e6e9f2;color:#1d2233}
+button.on,button.primary{background:#29335C;color:#fff}.meta{font-size:13px;margin-left:auto;align-self:center}
+.ok{color:#1f8a4c;font-weight:600}.bad{color:#c0392b;font-weight:600}
+pre{margin:0;background:#141a2e;color:#e6e9f2;border-radius:8px;padding:12px;overflow:auto;max-height:420px;font:12px/1.5 'JetBrains Mono',monospace;counter-reset:l}
+pre span{display:block;counter-increment:l}pre span:before{content:counter(l);display:inline-block;width:34px;color:#66708f}
+ul.res{list-style:none;padding:0;margin:10px 0 0;font-size:14px}ul.res li{padding:4px 0;border-bottom:1px solid #eef}
+.play{display:grid;grid-template-columns:300px 1fr;gap:18px;align-items:start}@media(max-width:700px){.play{grid-template-columns:1fr}}
+.wheel{position:relative;width:280px;margin:auto}.ptr{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;border:12px solid transparent;border-top:20px solid #1d2233}
+label{display:block;font-size:14px;margin:8px 0}input[type=text],input[type=email]{width:100%;padding:8px;border:1px solid #ccd;border-radius:6px;font:inherit}
+.msg{margin-top:10px;font-size:14px;min-height:20px}.note{font-size:13px;color:#555}
+</style>
+</head>
+<body>
+<header><h1>Spin the Wheel: modules 3 and 4 (resend)</h1><p>Sprint 71 · Youssef · Each module is under 150 lines and ends with an end marker. Hana confirms each module before the founder submits it to the repo.</p></header>
+<main>
+<section class="card"><h2>What changed</h2><div class="fixes">
+<div class="fix"><b>/spin checks sessionId.</b> A missing, unknown or expired session gets a 401. A spin before the lead form gets a 403. A second spin gets a 409.</div>
+<div class="fix"><b>The one-play limit is saved, not only held in memory.</b> Plays are stored by device and by email in a file (Node) or in localStorage (browser demo). The limit still applies after a restart.</div>
+<div class="fix"><b>The server owns odds, caps and voucher codes.</b> The /campaign endpoint sends only labels and colors. Only the server writes the prize event.</div>
+<div class="fix"><b>Five events:</b> start, lead, score, prize and finish. The client sends start, score and finish. The server records lead and prize.</div>
+</div><p class="note">The five demo prizes are placeholders until Salma's fixture is in. GitHub Pages can't run Node, so the staging page runs module 3 inside the browser. There, the browser can read the odds and the one-play limit resets if site data is cleared. The real guarantee holds only when you run mock-api/server.js.</p></section>
+
+<section class="card"><div class="tabs"><button id="t3" class="on">Module 3: mock server</button><button id="t4">Module 4: API and events</button><button id="cp">Copy</button><button id="dl">Download</button><span class="meta" id="lc"></span></div><pre id="src"></pre></section>
+
+<section class="card"><h2>Checks</h2><button class="primary" id="run">Run checks</button><ul class="res" id="res"></ul></section>
+
+<section class="card"><h2>Try it</h2><div class="play"><div class="wheel"><div class="ptr"></div><canvas id="cv" width="280" height="280"></canvas></div>
+<div><form id="f"><label>Name<input type="text" id="nm" required></label><label>Email<input type="email" id="em" required></label>
+<label><input type="checkbox" id="cs"> I agree that the brand may contact me and I accept the privacy terms.</label>
+<button class="primary" type="submit">Submit and spin</button> <button type="button" id="rs">Reset demo data</button></form><div class="msg" id="msg"></div></div></div></section>
+</main>
+
+<script type="text/plain" id="m3">// ===== MODULE 3 of 6: mock-api/server.js (mock server) =====
+// Odds, daily caps and voucher codes live only here. Never sent to the browser.
+function createMockServer(store){
+  var CAMPAIGN={id:'demo-spin',title:'Spin the Wheel',
+    prizes:[ // demo stand-in until Salma's five-prize fixture lands
+      {id:'p1',label:'10% off',weight:40,dailyCap:200,codePrefix:'TEN'},
+      {id:'p2',label:'Free delivery',weight:25,dailyCap:100,codePrefix:'FD'},
+      {id:'p3',label:'EGP 50 voucher',weight:10,dailyCap:30,codePrefix:'E50'},
+      {id:'p4',label:'Free drink',weight:5,dailyCap:10,codePrefix:'DRK'},
+      {id:'p5',label:'Try again',weight:20,dailyCap:null,codePrefix:null}],
+    colors:['#E4572E','#F3A712','#29335C','#669BBC','#A8C686']};
+  var SESSION_TTL=30*60*1000;
+  var EVENTS=['start','lead','score','prize','finish'];
+  var db=store.load()||{sessions:{},plays:{},daily:{},codes:{},events:[]};
+  function save(){store.save(db);}
+  function day(){return new Date().toISOString().slice(0,10);}
+  function rid(n){var s='',c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    for(var i=0;i<n;i++)s+=c[Math.floor(Math.random()*c.length)];return s;}
+  function ok(b){return {status:200,body:b};}
+  function err(s,code){return {status:s,body:{error:code}};}
+  function getSession(id){
+    if(typeof id!=='string'||!Object.prototype.hasOwnProperty.call(db.sessions,id))return null;
+    var s=db.sessions[id];
+    return Date.now()-s.created>SESSION_TTL?null:s;}
+  function playKeys(s){var k=['device:'+s.deviceId];if(s.email)k.push('email:'+s.email);return k;}
+  function hasPlayed(s){return playKeys(s).some(function(k){return !!db.plays[k];});}
+  function pickPrize(){
+    var d=day();db.daily[d]=db.daily[d]||{};
+    var open=CAMPAIGN.prizes.filter(function(p){
+      return p.dailyCap==null||(db.daily[d][p.id]||0)<p.dailyCap;});
+    var total=open.reduce(function(a,p){return a+p.weight;},0),r=Math.random()*total;
+    for(var i=0;i<open.length;i++){r-=open[i].weight;if(r<0)return open[i];}
+    return open[open.length-1];}
+  function logEvent(sid,type,data){
+    db.events.push({sessionId:sid,type:type,data:data||{},at:new Date().toISOString()});}
+  var routes={
+    'GET /campaign':function(){
+      return ok({id:CAMPAIGN.id,title:CAMPAIGN.title,segments:CAMPAIGN.prizes.map(function(p,i){
+        return {label:p.label,color:CAMPAIGN.colors[i]};})});},
+    'POST /session':function(b){
+      if(typeof b.deviceId!=='string'||!b.deviceId)return err(400,'device_required');
+      var id=rid(24),s={deviceId:b.deviceId.slice(0,64),created:Date.now(),email:null,spun:false};
+      db.sessions[id]=s;save();
+      return ok({sessionId:id,alreadyPlayed:hasPlayed(s)});},
+    'POST /lead':function(b){
+      var s=getSession(b.sessionId);if(!s)return err(401,'invalid_session');
+      var email=String(b.email||'').trim().toLowerCase();
+      if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return err(400,'invalid_email');
+      if(b.consent!==true)return err(400,'consent_required');
+      s.email=email;s.name=String(b.name||'').slice(0,80);
+      if(hasPlayed(s)){save();return err(409,'already_played');}
+      logEvent(b.sessionId,'lead',{consent:true});save();return ok({ok:true});},
+    'POST /spin':function(b){
+      var s=getSession(b.sessionId);if(!s)return err(401,'invalid_session');
+      if(!s.email)return err(403,'lead_required');
+      if(s.spun||hasPlayed(s))return err(409,'already_played');
+      var p=pickPrize(),d=day(),code=null;
+      playKeys(s).forEach(function(k){db.plays[k]=d;});
+      s.spun=true;db.daily[d][p.id]=(db.daily[d][p.id]||0)+1;
+      if(p.codePrefix){
+        do{code=p.codePrefix+'-'+rid(6);}while(db.codes[code]);
+        db.codes[code]={prize:p.id,session:b.sessionId};}
+      logEvent(b.sessionId,'prize',{prizeId:p.id,won:!!code});save();
+      return ok({segment:CAMPAIGN.prizes.indexOf(p),label:p.label,won:!!code,code:code});},
+    'POST /event':function(b){
+      var s=getSession(b.sessionId);if(!s)return err(401,'invalid_session');
+      if(EVENTS.indexOf(b.type)<0||b.type==='prize'||b.type==='lead')return err(400,'bad_event');
+      var data={};if(b.data&&typeof b.data==='object')Object.keys(b.data).slice(0,10).forEach(function(k){
+        var v=b.data[k];if(typeof v!=='object')data[k]=String(v).slice(0,100);});
+      logEvent(b.sessionId,b.type,data);save();return ok({ok:true});}
+  };
+  function handle(method,path,body){
+    var f=routes[method+' '+path];if(!f)return err(404,'not_found');
+    try{return f(body||{});}catch(e){return err(500,'server_error');}}
+  return {handle:handle};
+}
+// Storage: a file on disk in Node, localStorage in the browser demo.
+function fileStore(path){var fs=require('fs');return {
+  load:function(){try{return JSON.parse(fs.readFileSync(path,'utf8'));}catch(e){return null;}},
+  save:function(d){fs.writeFileSync(path+'.tmp',JSON.stringify(d));fs.renameSync(path+'.tmp',path);}};}
+function browserStore(key){return {
+  load:function(){try{return JSON.parse(localStorage.getItem(key));}catch(e){return null;}},
+  save:function(d){try{localStorage.setItem(key,JSON.stringify(d));}catch(e){}}};}
+if(typeof module!=='undefined'&&typeof require!=='undefined'&&require.main===module){
+  var http=require('http'),srv=createMockServer(fileStore(__dirname+'/data.json'));
+  var H={'Content-Type':'application/json','Access-Control-Allow-Origin':'*',
+    'Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
+  http.createServer(function(req,res){
+    if(req.method==='OPTIONS'){res.writeHead(204,H);return res.end();}
+    var raw='';req.on('data',function(c){raw+=c;if(raw.length>1e4)req.destroy();});
+    req.on('end',function(){var body={};try{body=raw?JSON.parse(raw):{};}catch(e){}
+      var r=srv.handle(req.method,req.url.split('?')[0],body);
+      res.writeHead(r.status,H);res.end(JSON.stringify(r.body));});
+  }).listen(process.env.PORT||8787);
+  module.exports={createMockServer:createMockServer};
+}
+// ===== END MODULE 3 =====</script>
+
+<script type="text/plain" id="m4">// ===== MODULE 4 of 6: web/play/spin-the-wheel/api.js (API and events) =====
+// The browser only sees labels and colors. Prize choice, caps and codes come from the server.
+function createApi(opts){
+  var base=opts.baseUrl||'',local=opts.localServer||null,sessionId=null,queue=[];
+  function deviceId(){
+    var k='promoable.deviceId',v=null;try{v=localStorage.getItem(k);}catch(e){}
+    if(!v){v='d-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
+      try{localStorage.setItem(k,v);}catch(e){}}
+    return v;}
+  function call(method,path,body){
+    var p=local?Promise.resolve(local.handle(method,path,body?JSON.parse(JSON.stringify(body)):{})):
+      fetch(base+path,{method:method,headers:{'Content-Type':'application/json'},
+        body:body?JSON.stringify(body):undefined})
+      .then(function(res){return res.json().then(function(b){return {status:res.status,body:b};});});
+    return p.then(function(r){
+      if(r.status>=300){var e=new Error(r.body.error||'http_'+r.status);
+        e.status=r.status;e.code=r.body.error;throw e;}
+      return r.body;});}
+  function flush(){
+    if(!sessionId)return Promise.resolve();
+    var q=queue.splice(0);
+    return q.reduce(function(p,ev){return p.then(function(){
+      return call('POST','/event',{sessionId:sessionId,type:ev.type,data:ev.data})
+        .catch(function(e){if(!e.status||e.status>=500)queue.push(ev);});});},Promise.resolve());}
+  function track(type,data){queue.push({type:type,data:data||{}});return flush();}
+  return {
+    campaign:function(){return call('GET','/campaign');},
+    start:function(){return call('POST','/session',{deviceId:deviceId()}).then(function(r){
+      sessionId=r.sessionId;return track('start').then(function(){return r;});});},
+    lead:function(f){ // the server records the 'lead' event
+      return call('POST','/lead',{sessionId:sessionId,name:f.name,email:f.email,consent:f.consent===true});},
+    spin:function(){ // the server records the 'prize' event
+      return call('POST','/spin',{sessionId:sessionId}).then(function(r){
+        track('score',{segment:r.segment});return r;});},
+    finish:function(r){return track('finish',{won:!!(r&&r.won)});},
+    deviceId:deviceId
+  };
+}
+// ===== END MODULE 4 =====</script>
+
+<script>
+var S3=document.getElementById('m3').textContent.replace(/^\n/,''),S4=document.getElementById('m4').textContent.replace(/^\n/,'');
+var M=new Function(S3+'\n'+S4+'\nreturn {createMockServer:createMockServer,browserStore:browserStore,createApi:createApi};')();
+var cur=3,$=function(i){return document.getElementById(i);};
+function show(n){cur=n;var s=n===3?S3:S4,lines=s.split('\n');$('src').innerHTML='';
+lines.forEach(function(l){var e=document.createElement('span');e.textContent=l||' ';$('src').appendChild(e);});
+var okEnd=/END MODULE/.test(lines[lines.length-1]);$('lc').innerHTML='<span class="'+(lines.length<=150&&okEnd?'ok':'bad')+'">'+lines.length+' / 150 lines · end marker '+(okEnd?'present':'missing')+'</span>';
+$('t3').className=n===3?'on':'';$('t4').className=n===4?'on':'';}
+$('t3').onclick=function(){show(3)};$('t4').onclick=function(){show(4)};
+$('cp').onclick=function(){var t=cur===3?S3:S4;if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){$('cp').textContent='Copied';setTimeout(function(){$('cp').textContent='Copy'},1200);});};
+$('dl').onclick=function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([cur===3?S3:S4],{type:'text/javascript'}));a.download=cur===3?'server.js':'api.js';a.click();};
+show(3);
+
+function memStore(){var d=null;return {load:function(){return d?JSON.parse(d):null},save:function(x){d=JSON.stringify(x)}};}
+$('run').onclick=function(){var out=[],st=memStore(),s=M.createMockServer(st);
+function t(name,pass){out.push([name,pass]);}
+var c=s.handle('GET','/campaign');t('/campaign sends no odds, caps or codes',!/weight|dailyCap|codePrefix/.test(JSON.stringify(c.body))&&c.body.segments.length===5);
+t('/spin without sessionId returns 401',s.handle('POST','/spin',{}).status===401);
+t('/spin with an unknown sessionId returns 401',s.handle('POST','/spin',{sessionId:'FAKE123'}).status===401);
+var id=s.handle('POST','/session',{deviceId:'dev-A'}).body.sessionId;
+t('/spin before the lead form returns 403',s.handle('POST','/spin',{sessionId:id}).status===403);
+t('Lead without consent returns 400',s.handle('POST','/lead',{sessionId:id,email:'a@test.io',consent:false}).status===400);
+s.handle('POST','/lead',{sessionId:id,email:'a@test.io',consent:true});
+var r=s.handle('POST','/spin',{sessionId:id});t('A valid spin returns a prize',r.status===200&&typeof r.body.segment==='number');
+t('A second spin in the same session returns 409',s.handle('POST','/spin',{sessionId:id}).status===409);
+var s2=M.createMockServer(st),id2=s2.handle('POST','/session',{deviceId:'dev-A'}).body.sessionId;
+s2.handle('POST','/lead',{sessionId:id2,email:'other@test.io',consent:true});
+t('After a server restart, the same device is blocked',s2.handle('POST','/spin',{sessionId:id2}).status===409);
+var id3=s2.handle('POST','/session',{deviceId:'dev-B'}).body.sessionId;
+t('After a restart, the same email on a new device is blocked',s2.handle('POST','/lead',{sessionId:id3,email:'A@test.io',consent:true}).status===409);
+t('The client cannot send a prize event',s2.handle('POST','/event',{sessionId:id3,type:'prize'}).status===400);
+var codes={},dup=false,wins={};for(var i=0;i<300;i++){var k=s2.handle('POST','/session',{deviceId:'bulk'+i}).body.sessionId;
+s2.handle('POST','/lead',{sessionId:k,email:'u'+i+'@test.io',consent:true});var x=s2.handle('POST','/spin',{sessionId:k}).body;
+wins[x.label]=(wins[x.label]||0)+1;if(x.code){if(codes[x.code])dup=true;codes[x.code]=1;}}
+t('Daily cap holds: Free drink won at most 10 times in 300 plays ('+(wins['Free drink']||0)+')',(wins['Free drink']||0)<=10);
+t('Voucher codes are unique ('+Object.keys(codes).length+' issued)',!dup);
+$('res').innerHTML='';var p=0;out.forEach(function(o){if(o[1])p++;var li=document.createElement('li');li.innerHTML='<span class="'+(o[1]?'ok':'bad')+'">'+(o[1]?'PASS':'FAIL')+'</span> ';li.appendChild(document.createTextNode(o[0]));$('res').appendChild(li);});
+var li=document.createElement('li');li.innerHTML='<b>'+p+' of '+out.length+' passed</b>';$('res').appendChild(li);};
+
+var KEY='promoable.demo.db',api,segs=[],rot=0,cv=$('cv'),ctx=cv.getContext('2d');
+function boot(){api=M.createApi({localServer:M.createMockServer(M.browserStore(KEY))});api.campaign().then(function(c){segs=c.segments;draw();});}
+function draw(){var n=segs.length,a=2*Math.PI/n,R=135;ctx.clearRect(0,0,280,280);
+segs.forEach(function(s,i){ctx.beginPath();ctx.moveTo(140,140);ctx.arc(140,140,R,rot+i*a,rot+(i+1)*a);ctx.fillStyle=s.color;ctx.fill();
+ctx.save();ctx.translate(140,140);ctx.rotate(rot+(i+.5)*a);ctx.fillStyle='#fff';ctx.font='600 13px Inter,sans-serif';ctx.textAlign='right';ctx.fillText(s.label,R-10,5);ctx.restore();});
+ctx.beginPath();ctx.arc(140,140,16,0,7);ctx.fillStyle='#fff';ctx.fill();}
+function spinTo(i){var a=2*Math.PI/segs.length,tgt=-Math.PI/2-(i+.5)*a;while(tgt<rot+10*Math.PI)tgt+=2*Math.PI;
+var from=rot,t0=performance.now(),D=3500;return new Promise(function(done){(function step(now){var k=Math.min(1,(now-t0)/D),e=1-Math.pow(1-k,3);rot=from+(tgt-from)*e;draw();k<1?requestAnimationFrame(step):done();})(t0);});}
+function say(t){$('msg').textContent=t;}
+var MSG={already_played:'You have already played this campaign. There is one play per person.',consent_required:'Please tick the consent box to play.',invalid_email:'Please enter a valid email address.',invalid_session:'Your session expired. Please submit again.'};
+$('f').onsubmit=function(ev){ev.preventDefault();say('Spinning…');
+api.start().then(function(r){if(r.alreadyPlayed)throw {code:'already_played'};
+return api.lead({name:$('nm').value,email:$('em').value,consent:$('cs').checked});})
+.then(function(){return api.spin();}).then(function(r){return spinTo(r.segment).then(function(){api.finish(r);
+say(r.won?'You won: '+r.label+'. Your code: '+r.code:'No prize this time. Thank you for playing.');});})
+.catch(function(e){say(MSG[e.code]||'Something went wrong. Please try again.');});};
+$('rs').onclick=function(){try{localStorage.removeItem(KEY);localStorage.removeItem('promoable.deviceId');}catch(e){}boot();say('Demo data cleared.');};
+boot();
+</script>
+</body>
+</html>

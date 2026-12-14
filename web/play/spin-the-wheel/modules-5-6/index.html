@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spin the Wheel: modules 5 and 6</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f1ec;--card:#fff;--ink:#2d2a32;--muted:#6f6a75;--brand:#7c6cf2;--err:#c2410c;--r:18px}
+*{box-sizing:border-box}
+body{margin:0;font-family:Cairo,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;max-width:520px;margin:auto}
+.logo{font-weight:700;color:var(--brand);font-size:1.1rem}
+.lang button{border:1.5px solid var(--brand);background:#fff;color:var(--brand);border-radius:999px;padding:4px 12px;font:inherit;font-weight:600;cursor:pointer;margin-inline-start:6px}
+.lang button[aria-pressed=true]{background:var(--brand);color:#fff}
+main{max-width:520px;margin:auto;padding:0 16px 24px}
+.card{background:var(--card);border-radius:var(--r);padding:22px;box-shadow:0 6px 24px rgba(60,40,90,.08)}
+.screen{display:none}.screen.on{display:block}
+h1{font-size:1.5rem;margin:0 0 6px}
+p{color:var(--muted);margin:0 0 16px}
+.btn{width:100%;border:0;border-radius:999px;padding:14px;font:inherit;font-weight:700;font-size:1.05rem;background:var(--brand);color:#fff;cursor:pointer;margin-top:16px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+label{display:block;font-weight:600;margin:12px 0 4px}
+.in{width:100%;padding:12px;border:1.5px solid #ddd6e8;border-radius:12px;font:inherit}
+.in[aria-invalid=true]{border-color:var(--err)}
+.err{color:var(--err);font-size:.88rem;min-height:1.2em;margin-top:2px}
+.consent{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:.93rem;font-weight:400}
+.consent input{margin-top:5px;width:20px;height:20px;flex:none}
+.wheelbox{position:relative;width:min(84vw,340px);aspect-ratio:1;margin:8px auto 4px}
+#wheel{width:100%;height:100%;display:block}
+.pin{position:absolute;top:-8px;left:50%;transform:translateX(-50%);border-left:14px solid transparent;border-right:14px solid transparent;border-top:26px solid var(--ink);z-index:2}
+.prize{font-size:1.6rem;font-weight:700;color:var(--brand);text-align:center;margin:10px 0}
+.code{font-family:ui-monospace,monospace;font-size:1.3rem;background:#f3effe;border:2px dashed var(--brand);border-radius:12px;padding:10px;text-align:center;margin:6px 0 4px;direction:ltr}
+.center{text-align:center}
+.log{margin-top:18px;font-size:.78rem;background:var(--ink);color:#e9e4f5;border-radius:12px;padding:12px;direction:ltr;text-align:left;max-height:240px;overflow:auto}
+.log h2{font-size:.9rem;margin:0 0 6px;color:#fff}
+.log pre{margin:0 0 6px;white-space:pre-wrap;word-break:break-all}
+.note{font-size:.8rem;color:var(--muted);margin-top:10px}
+.link{background:none;border:0;color:var(--brand);text-decoration:underline;font:inherit;font-size:.8rem;cursor:pointer;padding:0}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" data-t="brand">Soft Studio</div>
+  <div class="lang"><button id="l-en" aria-pressed="true">EN</button><button id="l-ar" aria-pressed="false">العربية</button></div>
+</header>
+<main>
+  <section class="card screen" id="s-intro">
+    <h1 data-t="introTitle"></h1><p data-t="introText"></p>
+    <button class="btn" id="btnStart" data-t="start"></button>
+  </section>
+
+  <section class="card screen" id="s-lead">
+    <h1 data-t="leadTitle"></h1><p data-t="leadText"></p>
+    <form id="leadForm" novalidate>
+      <label for="f-name" data-t="name"></label>
+      <input class="in" id="f-name" type="text" autocomplete="name" aria-describedby="e-name">
+      <div class="err" id="e-name" aria-live="polite"></div>
+      <label for="f-contact" data-t="contact"></label>
+      <input class="in" id="f-contact" type="text" inputmode="email" autocomplete="email" aria-describedby="e-contact">
+      <div class="err" id="e-contact" aria-live="polite"></div>
+      <label class="consent"><input type="checkbox" id="f-consent" aria-describedby="e-consent"><span data-t="consent"></span></label>
+      <div class="err" id="e-consent" aria-live="polite"></div>
+      <div class="err" id="e-form" aria-live="polite"></div>
+      <button class="btn" id="btnContinue" type="submit" disabled data-t="cont"></button>
+    </form>
+  </section>
+
+  <section class="card screen" id="s-wheel">
+    <h1 class="center" data-t="wheelTitle"></h1>
+    <div class="wheelbox"><div class="pin"></div><canvas id="wheel" aria-hidden="true"></canvas></div>
+    <div class="err center" id="e-spin" aria-live="polite"></div>
+    <button class="btn" id="btnSpin" data-t="spin"></button>
+  </section>
+
+  <section class="card screen" id="s-result" aria-live="polite">
+    <p class="center" id="r-note"></p>
+    <h1 class="center" id="r-title"></h1>
+    <div class="prize" id="r-prize"></div>
+    <div id="r-codebox"><p class="center" data-t="codeLabel"></p><div class="code" id="r-code"></div></div>
+    <button class="btn" id="btnDone" data-t="done"></button>
+  </section>
+
+  <section class="card screen" id="s-thanks">
+    <h1 data-t="thanksTitle"></h1><p data-t="thanksText"></p>
+  </section>
+
+  <div class="log"><h2 data-t="logTitle"></h2><div id="log"></div></div>
+  <p class="note" data-t="demoNote"></p>
+  <button class="link" id="btnReset" data-t="reset"></button>
+</main>
+
+<script>
+/* Shared engine stub (modules 1 to 4 live in their own files; this is only what 5 and 6 need) */
+const $=s=>document.querySelector(s);
+const CAMPAIGN={id:'demo-spin',prizes:[
+ {id:'p1',en:'20% off',ar:'خصم ٢٠٪',color:'#c9b8ff'},
+ {id:'p2',en:'Free delivery',ar:'توصيل مجاني',color:'#ffd3b8'},
+ {id:'p3',en:'EGP 50 voucher',ar:'قسيمة ٥٠ جنيه',color:'#b8ecd7'},
+ {id:'p4',en:'Free drink',ar:'مشروب مجاني',color:'#ffe9a8'},
+ {id:'p0',en:'Try again',ar:'حظ أوفر',color:'#e6e1ef'}]};
+const T={en:{brand:'Soft Studio',introTitle:'Spin to win',introText:'Spin the wheel once for a chance to win a prize.',start:'Start',leadTitle:'Your details',leadText:'We need these to send you your prize.',name:'Full name',contact:'Email or mobile number',consent:'I agree to the terms and privacy policy, and to be contacted about this campaign.',cont:'Continue',eName:'Please enter your name (at least 2 letters).',eContact:'Enter a valid email, or an Egyptian mobile number (01 followed by 9 digits).',eConsent:'Please tick the box to continue.',wheelTitle:'Tap Spin to play',spin:'Spin',spinning:'Spinning…',youWon:'You won',noWin:'No prize this time',codeLabel:'Your voucher code',done:'Done',thanksTitle:'Thank you',thanksText:'Your entry is saved. Good luck!',played:'You have already played this campaign. Here is your result.',eSession:'Your session has expired. Please reload the page.',eServer:'Something went wrong. Please try again.',logTitle:'Event log (what the network capture should show)',demoNote:'Demo only: a mock server in this page stands in for the API. Odds, daily caps (reset at Cairo midnight), voucher codes and the one-play rule are decided there, never in the game code.',reset:'Reset demo (testers only)'},
+ar:{brand:'Soft Studio',introTitle:'لف واكسب',introText:'لف العجلة مرة واحدة لفرصة الفوز بجائزة.',start:'ابدأ',leadTitle:'بياناتك',leadText:'نحتاجها لإرسال جائزتك.',name:'الاسم بالكامل',contact:'البريد الإلكتروني أو رقم الموبايل',consent:'أوافق على الشروط وسياسة الخصوصية، وعلى التواصل معي بخصوص هذه الحملة.',cont:'متابعة',eName:'من فضلك اكتب اسمك (حرفان على الأقل).',eContact:'اكتب بريدًا إلكترونيًا صحيحًا أو رقم موبايل مصري (01 ثم 9 أرقام).',eConsent:'من فضلك علّم على المربع للمتابعة.',wheelTitle:'اضغط "لف" للعب',spin:'لف',spinning:'جاري اللف…',youWon:'مبروك! كسبت',noWin:'لا توجد جائزة هذه المرة',codeLabel:'كود القسيمة',done:'تم',thanksTitle:'شكرًا لك',thanksText:'تم حفظ مشاركتك. بالتوفيق!',played:'لقد لعبت هذه الحملة بالفعل. هذه نتيجتك.',eSession:'انتهت الجلسة. من فضلك أعد تحميل الصفحة.',eServer:'حدث خطأ. حاول مرة أخرى.',logTitle:'Event log (what the network capture should show)',demoNote:'نسخة تجريبية: خادم وهمي داخل الصفحة يقوم مقام الـ API. الاحتمالات والحدود اليومية والأكواد وقاعدة اللعبة الواحدة تُحسب هناك فقط.',reset:'إعادة ضبط التجربة (للمختبرين فقط)'}};
+const S={lang:'en',sid:null,last:null};
+const t=k=>T[S.lang][k]||k;
+function applyLang(){document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==='ar'?'rtl':'ltr';
+ document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+ $('#l-en').setAttribute('aria-pressed',S.lang==='en');$('#l-ar').setAttribute('aria-pressed',S.lang==='ar');}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id))}
+/* Event envelope: event, campaignId, sessionId, ts, lang, data. No game field, no personal data. */
+function track(event,data){const env={event,campaignId:CAMPAIGN.id,sessionId:S.sid,ts:new Date().toISOString(),lang:S.lang,data:data||{}};
+ const pre=document.createElement('pre');pre.textContent='POST /events '+JSON.stringify(env);$('#log').appendChild(pre);console.log(env);}
+</script>
+
+<script>
+/* MOCK SERVER (stands in for the API; persisted in storage, not only in memory) */
+const api=(()=>{
+ const PR=[{id:'p1',odds:10,cap:5},{id:'p2',odds:20,cap:20},{id:'p3',odds:5,cap:2},{id:'p4',odds:25,cap:30},{id:'p0',odds:40,cap:null}];
+ const K='pm_server_demo_spin';
+ const rnd=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
+ function db(){let d;try{d=JSON.parse(localStorage.getItem(K))||{}}catch(e){d={}}
+  ['sessions','plays','contacts','caps','codes'].forEach(k=>d[k]=d[k]||{});return d}
+ const save=d=>{try{localStorage.setItem(K,JSON.stringify(d))}catch(e){}};
+ const day=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo'}).format(new Date());
+ const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+ function code(d){let c;do{c='SPIN-'+Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>A[b%A.length]).join('')}while(d.codes[c]);d.codes[c]=1;return c}
+ const R={
+  '/session':()=>{const d=db(),id='s_'+Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>b.toString(16).padStart(2,'0')).join('');
+   d.sessions[id]={lead:null,at:Date.now()};save(d);return{ok:true,sessionId:id}},
+  '/session/check':b=>{const d=db(),s=d.sessions[b.sessionId];if(!s)return{ok:false,error:'invalid_session'};
+   return{ok:true,played:d.plays[b.sessionId]||null,hasLead:!!s.lead}},
+  '/lead':b=>{const d=db(),s=d.sessions[b.sessionId];if(!s)return{ok:false,error:'invalid_session'};
+   if(b.consent!==true)return{ok:false,error:'consent_required'};if(!b.name||!b.contact)return{ok:false,error:'invalid'};
+   const prev=d.contacts[b.contact];if(prev&&d.plays[prev])return{ok:false,error:'already_played',result:d.plays[prev]};
+   s.lead={name:b.name,contact:b.contact,consent:true,at:Date.now()};d.contacts[b.contact]=b.sessionId;save(d);return{ok:true}},
+  '/spin':b=>{const d=db(),s=b.sessionId&&d.sessions[b.sessionId];if(!s)return{ok:false,error:'invalid_session'};
+   if(!s.lead)return{ok:false,error:'lead_required'};if(d.plays[b.sessionId])return{ok:false,error:'already_played',result:d.plays[b.sessionId]};
+   const c=d.caps[day()]=d.caps[day()]||{};const pool=PR.filter(p=>p.cap==null||(c[p.id]||0)<p.cap);
+   let r=rnd()*pool.reduce((a,p)=>a+p.odds,0),pick=pool[pool.length-1];for(const p of pool){if((r-=p.odds)<0){pick=p;break}}
+   c[pick.id]=(c[pick.id]||0)+1;const res={prizeId:pick.id,voucher:pick.id==='p0'?null:code(d)};d.plays[b.sessionId]=res;save(d);return{ok:true,...res}}};
+ return(path,body)=>new Promise(ok=>setTimeout(()=>{const b=JSON.parse(JSON.stringify(body||{}));
+  ok(R[path]?R[path](b):{ok:false,error:'not_found'})},250));
+})();
+</script>
+
+<script>
+// ===== MODULE 5 of 6: wheel and spin animation =====
+// Draws the wheel, asks the server for the result (/spin with sessionId), then animates to it.
+// The game code never chooses a prize. Odds, caps and codes come only from the server.
+const Wheel=(()=>{
+ const cv=$('#wheel'),ctx=cv.getContext('2d'),btn=$('#btnSpin'),TAU=Math.PI*2;
+ const N=CAMPAIGN.prizes.length,SEG=TAU/N;
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let rot=0,busy=false;
+
+ function size(){
+  const d=window.devicePixelRatio||1,w=cv.clientWidth;if(!w)return;
+  cv.width=w*d;cv.height=w*d;ctx.setTransform(d,0,0,d,0,0);draw();
+ }
+
+ function draw(){
+  const w=cv.clientWidth,r=w/2;if(!w)return;
+  ctx.clearRect(0,0,w,w);
+  CAMPAIGN.prizes.forEach((p,i)=>{
+   const a=rot+i*SEG-Math.PI/2;
+   ctx.beginPath();ctx.moveTo(r,r);ctx.arc(r,r,r-4,a,a+SEG);ctx.closePath();
+   ctx.fillStyle=p.color;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();
+   ctx.save();ctx.translate(r,r);ctx.rotate(a+SEG/2);
+   ctx.direction=S.lang==='ar'?'rtl':'ltr';ctx.textAlign='right';ctx.textBaseline='middle';
+   ctx.fillStyle='#2d2a32';ctx.font='700 '+Math.round(w/21)+'px Cairo, sans-serif';
+   ctx.fillText(p[S.lang],r-18,0);ctx.restore();
+  });
+  ctx.beginPath();ctx.arc(r,r,r*0.12,0,TAU);ctx.fillStyle='#fff';ctx.fill();
+  ctx.lineWidth=4;ctx.strokeStyle='#7c6cf2';ctx.stroke();
+ }
+
+ const ease=x=>1-Math.pow(1-x,3);
+
+ function animateTo(idx){
+  return new Promise(done=>{
+   const jitter=(Math.random()-0.5)*0.6;            // visual only, stays inside the segment
+   const target=-(idx+0.5+jitter)*SEG;              // angle that puts segment idx under the pin
+   const delta=((target-rot)%TAU+TAU)%TAU;
+   const from=rot,to=rot+delta+(reduce?0:TAU*5),dur=reduce?0:4200,t0=performance.now();
+   function step(now){
+    const k=dur?Math.min(1,(now-t0)/dur):1;
+    rot=from+(to-from)*ease(k);draw();
+    if(k<1)requestAnimationFrame(step);else{rot=((rot%TAU)+TAU)%TAU;done();}
+   }
+   requestAnimationFrame(step);
+  });
+ }
+
+ function reset(){busy=false;btn.disabled=false;btn.textContent=t('spin');$('#e-spin').textContent='';}
+
+ async function spin(){
+  if(busy)return;busy=true;
+  btn.disabled=true;btn.textContent=t('spinning');$('#e-spin').textContent='';
+  let res;
+  try{res=await api('/spin',{sessionId:S.sid});}catch(e){res={ok:false,error:'network'};}
+  if(!res.ok){
+   if(res.error==='already_played'){reset();return Result.played(res.result);}
+   reset();$('#e-spin').textContent=t(res.error==='invalid_session'?'eSession':'eServer');return;
+  }
+  const idx=CAMPAIGN.prizes.findIndex(p=>p.id===res.prizeId);
+  if(idx<0){reset();$('#e-spin').textContent=t('eServer');return;}
+  await animateTo(idx);
+  landed(res);
+ }
+
+ function landed(res){
+  const won=res.prizeId!=='p0';
+  track('prize',{prizeId:res.prizeId,won,hasVoucher:!!res.voucher});
+  track('score',{score:won?1:0});
+  track('finish',{result:won?'win':'lose'});
+  Result.render(res,false);
+ }
+
+ btn.addEventListener('click',spin);
+ window.addEventListener('resize',size);
+ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(draw);
+ return{size,draw,reset};
+})();
+// ===== END OF MODULE 5: wheel and spin animation =====
+</script>
+
+<script>
+// ===== MODULE 6 of 6: Continue handler and validate =====
+// Validates the lead form, blocks submit without consent, sends the lead to the server,
+// fires the "lead" event (no personal data in the event), then opens the wheel.
+const Lead=(()=>{
+ const form=$('#leadForm'),btn=$('#btnContinue');
+ const f={name:$('#f-name'),contact:$('#f-contact'),consent:$('#f-consent')};
+ let busy=false;
+
+ // Arabic-Indic digits to Western digits; drop spaces and dashes.
+ const normDigits=s=>s.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\s-]/g,'');
+
+ function validate(v){
+  const e={},name=v.name.trim(),raw=v.contact.trim();
+  if(name.length<2)e.name='eName';
+  const phone=normDigits(raw).replace(/^(\+20|0020|20)(?=1)/,'0');
+  const isMail=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(raw);
+  const isPhone=/^01[0125]\d{8}$/.test(phone);
+  if(!isMail&&!isPhone)e.contact='eContact';
+  if(v.consent!==true)e.consent='eConsent';
+  return{ok:!Object.keys(e).length,errors:e,
+   clean:{name,contact:isMail?raw.toLowerCase():phone,consent:v.consent===true,type:isMail?'email':'phone'}};
+ }
+
+ function paint(errs){
+  ['name','contact','consent'].forEach(k=>{
+   $('#e-'+k).textContent=errs[k]?t(errs[k]):'';
+   f[k].setAttribute('aria-invalid',errs[k]?'true':'false');
+  });
+ }
+
+ function refresh(){btn.disabled=busy||!f.consent.checked;}
+
+ async function onContinue(ev){
+  ev.preventDefault();
+  if(busy)return;
+  $('#e-form').textContent='';
+  const r=validate({name:f.name.value,contact:f.contact.value,consent:f.consent.checked});
+  paint(r.errors);
+  if(!r.ok){const first=['name','contact','consent'].find(k=>r.errors[k]);f[first].focus();return;}
+  busy=true;refresh();
+  let res;
+  try{res=await api('/lead',{sessionId:S.sid,name:r.clean.name,contact:r.clean.contact,consent:r.clean.consent});}
+  catch(e){res={ok:false,error:'network'};}
+  busy=false;refresh();
+  if(!res.ok){
+   if(res.error==='already_played')return Result.played(res.result);
+   $('#e-form').textContent=t(res.error==='invalid_session'?'eSession':'eServer');return;
+  }
+  track('lead',{consent:true,contactType:r.clean.type});
+  show('s-wheel');Wheel.reset();Wheel.size();
+ }
+
+ form.addEventListener('submit',onContinue);
+ f.consent.addEventListener('change',()=>{refresh();if(f.consent.checked){$('#e-consent').textContent='';f.consent.setAttribute('aria-invalid','false');}});
+ ['name','contact'].forEach(k=>f[k].addEventListener('input',()=>{$('#e-'+k).textContent='';f[k].setAttribute('aria-invalid','false');}));
+ return{validate,repaint:()=>{const r=validate({name:f.name.value,contact:f.contact.value,consent:f.consent.checked});
+  ['name','contact','consent'].forEach(k=>{if($('#e-'+k).textContent)$('#e-'+k).textContent=t(r.errors[k]||'')||'';});}};
+})();
+// ===== END OF MODULE 6: Continue handler and validate =====
+</script>
+
+<script>
+/* Result screen and boot (shared screens, kept small here) */
+const Result={
+ render(res,played){S.last={res,played};
+  const p=CAMPAIGN.prizes.find(x=>x.id===res.prizeId)||CAMPAIGN.prizes[4],won=res.prizeId!=='p0';
+  $('#r-note').textContent=played?t('played'):'';
+  $('#r-title').textContent=won?t('youWon'):t('noWin');
+  $('#r-prize').textContent=won?p[S.lang]:'';
+  $('#r-codebox').style.display=res.voucher?'block':'none';$('#r-code').textContent=res.voucher||'';
+  show('s-result');},
+ played(res){this.render(res,true);}
+};
+$('#btnDone').onclick=()=>show('s-thanks');
+$('#btnStart').onclick=async()=>{track('start',{});
+ const c=await api('/session/check',{sessionId:S.sid});
+ if(c.ok&&c.hasLead){show('s-wheel');Wheel.reset();Wheel.size();}else show('s-lead');};
+function setLang(l){S.lang=l;applyLang();Wheel.draw();Lead.repaint();
+ if($('#s-result').classList.contains('on')&&S.last)Result.render(S.last.res,S.last.played);
+ if(!$('#btnSpin').disabled)$('#btnSpin').textContent=t('spin');}
+$('#l-en').onclick=()=>setLang('en');$('#l-ar').onclick=()=>setLang('ar');
+$('#btnReset').onclick=()=>{try{localStorage.removeItem('pm_server_demo_spin');localStorage.removeItem('pm_sid');}catch(e){}location.reload();};
+(async function boot(){
+ const q=new URLSearchParams(location.search).get('lang');if(q==='ar')S.lang='ar';applyLang();
+ let sid=null;try{sid=localStorage.getItem('pm_sid');}catch(e){}
+ let chk=sid?await api('/session/check',{sessionId:sid}):null;
+ if(!chk||!chk.ok){const s=await api('/session');sid=s.sessionId;try{localStorage.setItem('pm_sid',sid);}catch(e){}chk={played:null};}
+ S.sid=sid;
+ if(chk.played)return Result.played(chk.played);
+ show('s-intro');
+})();
+</script>
+</body>
+</html>

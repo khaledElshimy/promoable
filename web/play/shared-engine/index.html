@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sprint 75 resend: engine, shared screens, mock prize engine</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800&family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#FFF8F1;--card:#fff;--ink:#2E2A3A;--muted:#7A7287;--peach:#F7B7A3;--peach-d:#E8907A;--lilac:#C9B6E4;--mint:#BDE3D3;--line:#EFE4DA;--r:20px}
+*{box-sizing:border-box}body{margin:0;font-family:Nunito,Cairo,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:20px 24px;border-bottom:1px solid var(--line)}h1{font-size:20px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.wrap{display:grid;grid-template-columns:1fr 380px;gap:20px;padding:20px 24px;max-width:1200px;margin:auto}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:16px}.card h3{margin:0 0 10px;font-size:16px}
+.chip{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700}.ok{background:var(--mint)}.bad{background:#F6C9C9}.warn{background:#FBE3B8}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.tabs button,.btn{font:inherit;border:0;border-radius:99px;padding:7px 14px;cursor:pointer;background:#F3ECF9;color:var(--ink);font-weight:700}.tabs button.on{background:var(--lilac)}
+pre{background:#2E2A3A;color:#F4EEE8;border-radius:14px;padding:12px;font-size:12px;max-height:320px;overflow:auto;direction:ltr;text-align:left;margin:0}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px;border-bottom:1px solid var(--line);text-align:left}
+.phone{background:var(--card);border-radius:32px;border:8px solid #2E2A3A;min-height:560px;padding:22px;display:flex;flex-direction:column;gap:12px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800}.logo{width:34px;height:34px;border-radius:12px;background:var(--peach);display:grid;place-items:center;font-size:13px}
+.scr{flex:1;display:flex;flex-direction:column;gap:10px;justify-content:center;text-align:center}.scr h2{margin:0;font-size:24px}.scr p{margin:0;color:var(--muted)}
+.hero{font-size:56px}.primary{font:inherit;font-weight:800;border:0;border-radius:99px;padding:14px;background:var(--peach-d);color:#fff;cursor:pointer;margin-top:8px}
+.scr label{text-align:start;font-size:14px;font-weight:600;display:flex;flex-direction:column;gap:4px}
+.scr input:not([type=checkbox]){font:inherit;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.scr .chk{flex-direction:row;align-items:flex-start;gap:8px;font-weight:400}
+.err{color:#B4443A!important;font-size:13px;min-height:16px}
+.boxes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.box{font-size:40px;aspect-ratio:1;border:0;border-radius:18px;background:var(--lilac);cursor:pointer;transition:transform .3s}
+.box:nth-child(2){background:var(--mint)}.box:nth-child(3){background:var(--peach)}.box.open{transform:scale(1.12) rotate(-4deg)}
+.code{font-size:22px;font-weight:800;letter-spacing:2px;background:var(--bg);border:2px dashed var(--peach-d);border-radius:14px;padding:10px}
+.big{font-size:18px;font-weight:800;color:var(--ink)!important}[dir=rtl],[dir=rtl] input,[dir=rtl] button{font-family:Cairo,sans-serif}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+</style></head><body>
+<header><h1>Sprint 75: resend of the engine, shared screens and mock prize engine</h1>
+<div class="sub">Three deliveries, one module each. Each module is at most 150 lines and ends with an END OF MODULE marker. Every event now includes gameId for Rami's export.</div></header>
+<div class="wrap"><div>
+<div class="card"><h3>Deliveries</h3><table id="dl"></table><div class="tabs" id="tabs"></div><pre id="src"></pre></div>
+<div class="card"><div class="row"><h3>Event log</h3><span id="gid"></span><button class="btn" id="csv">Export CSV</button></div><table id="ev"></table></div>
+<div class="card"><h3>Mock prize engine (today)</h3><table id="pz"></table></div>
+<div class="card"><h3>Status</h3><p class="sub">Branch feature/resend-engine-and-shared-screens: sent for approval. The full file still needs to be committed. After that comes a pull request into develop for Omar to review. The Soft Studio colors are placeholders until they are checked against Laila's skin pack.</p></div>
+</div><div>
+<div class="row" style="margin-bottom:10px"><span class="chip warn" id="win"></span><div class="tabs" style="margin:0"><button id="en" class="on">English</button><button id="ar">العربية</button></div></div>
+<div class="phone" id="stage"></div></div></div>
+
+<script type="application/json" id="cfg">{"version":1,"campaignId":"demo-sprint75","gameId":"pick-gift-box","skin":"soft-studio","lang":"en",
+"brand":{"name":"Demo Brand","logoText":"DB","primary":"#E8907A"},"consent":{"termsVersion":"terms_2026_12"},
+"start":"2026-12-01T00:00:00+02:00","end":"2027-01-31T23:59:59+02:00",
+"prizes":[{"id":"coffee","label":{"en":"Free coffee","ar":"قهوة مجانية"},"odds":0.3,"dailyCap":5,"codes":["CF-7K2Q","CF-9M4T","CF-3X8P","CF-5R1W","CF-8D6Z","CF-2H7N"]},
+{"id":"off20","label":{"en":"20% off your next order","ar":"خصم ٢٠٪ على طلبك القادم"},"odds":0.15,"dailyCap":3,"codes":["OF-4B9C","OF-6L2V","OF-1S5Y"]},
+{"id":"egp500","label":{"en":"EGP 500 gift card","ar":"بطاقة هدايا بقيمة ٥٠٠ جنيه"},"odds":0.05,"dailyCap":1,"codes":["GC-8Q3E"]}]}</script>
+
+<script id="m-engine">
+// MODULE engine.js | delivery 1 of 3 | Sprint 75 resend
+// Shared engine: loads config v1, runs the screen order, emits events.
+// Every event carries gameId (needed by Rami's CSV export).
+window.PEngine=(function(){
+  var cfg=null,log=[],subs=[],mech={},order=['intro','lead','game','prize','thanks'],step=0,sid=null;
+  function init(c){
+    if(!c||c.version!==1)throw new Error('Config format v1 required');
+    if(!c.gameId)throw new Error('config.gameId is required');
+    cfg=c;log=[];step=0;return cfg;
+  }
+  function session(){return sid||(sid='s_'+Math.random().toString(36).slice(2,10))}
+  function emit(type,data){
+    var e={event:type,gameId:cfg.gameId,campaignId:cfg.campaignId,sessionId:session(),lang:cfg.lang,at:new Date().toISOString(),data:data||{}};
+    log.push(e);subs.forEach(function(f){f(e)});return e;
+  }
+  function on(f){subs.push(f)}
+  function registerMechanic(id,m){mech[id]=m}
+  function mechanic(){return mech[cfg.gameId]}
+  function setLang(l){cfg.lang=l==='ar'?'ar':'en'}
+  function current(){return order[step]}
+  function next(){step=Math.min(step+1,order.length-1);return order[step]}
+  function restart(){step=0;sid=null;return order[0]}
+  function active(){var n=Date.now();return n>=Date.parse(cfg.start)&&n<=Date.parse(cfg.end)}
+  return {init:init,emit:emit,on:on,registerMechanic:registerMechanic,mechanic:mechanic,setLang:setLang,
+    current:current,next:next,restart:restart,active:active,
+    events:function(){return log.slice()},config:function(){return cfg}};
+})();
+// END OF MODULE engine.js
+</script>
+
+<script id="m-prize">
+// MODULE prize-mock.js | delivery 3 of 3 | Sprint 75 resend
+// Mock prize engine: odds, daily caps, unique voucher codes from a pool.
+window.PPrize=(function(){
+  var prizes=[],given={};
+  function today(){return new Date().toISOString().slice(0,10)}
+  function key(p){return p.id+'|'+today()}
+  function load(list){prizes=list.map(function(p){return Object.assign({},p,{codes:p.codes.slice()})});given={}}
+  function available(p){return (given[key(p)]||0)<p.dailyCap&&p.codes.length>0}
+  function draw(){
+    var r=Math.random(),acc=0;
+    for(var i=0;i<prizes.length;i++){
+      var p=prizes[i];acc+=p.odds;
+      if(r<acc){
+        if(!available(p))return {won:false,reason:'cap_or_stock'};
+        given[key(p)]=(given[key(p)]||0)+1;
+        return {won:true,prizeId:p.id,label:p.label,code:p.codes.shift()};
+      }
+    }
+    return {won:false,reason:'no_win'};
+  }
+  function stats(){return prizes.map(function(p){return {id:p.id,odds:p.odds,dailyCap:p.dailyCap,givenToday:given[key(p)]||0,codesLeft:p.codes.length}})}
+  return {load:load,draw:draw,stats:stats};
+})();
+// END OF MODULE prize-mock.js
+</script>
+
+<script id="m-screens">
+// MODULE screens.js | delivery 2 of 3 | Sprint 75 resend
+// Shared screens: intro, lead form with consent, game slot, prize reveal, thank-you.
+// English and Arabic (right-to-left). Lead fields are never copied into events.
+window.PScreens=(function(){
+  var T={
+    en:{start:'Start',title:'Pick your gift',sub:'Open a box and win an instant prize.',name:'Your name',phone:'Mobile number',
+      terms:'I agree to the terms and privacy policy.',mkt:'Send me offers from the brand (optional).',go:'Continue',
+      errName:'Please enter your name.',errPhone:'Please enter a valid mobile number.',errTerms:'Please accept the terms to play.',
+      pick:'Pick one box',win:'You won!',lose:'Not this time',loseSub:'Thanks for playing. Try again tomorrow.',code:'Your voucher code',
+      thanks:'Thank you for playing',thanksSub:'See you in the next campaign.',again:'Play again',closed:'This campaign is not running today.'},
+    ar:{start:'ابدأ',title:'اختر هديتك',sub:'افتح صندوقًا واربح جائزة فورية.',name:'اسمك',phone:'رقم الموبايل',
+      terms:'أوافق على الشروط وسياسة الخصوصية.',mkt:'أرسلوا لي عروض العلامة التجارية (اختياري).',go:'متابعة',
+      errName:'من فضلك اكتب اسمك.',errPhone:'من فضلك اكتب رقم موبايل صحيح.',errTerms:'من فضلك وافق على الشروط لتلعب.',
+      pick:'اختر صندوقًا واحدًا',win:'مبروك، ربحت!',lose:'حظ أوفر المرة القادمة',loseSub:'شكرًا لمشاركتك. جرّب مرة أخرى غدًا.',code:'رمز القسيمة',
+      thanks:'شكرًا لمشاركتك',thanksSub:'نراك في الحملة القادمة.',again:'العب مرة أخرى',closed:'هذه الحملة غير متاحة اليوم.'}
+  };
+  var root,E,P,res=null;
+  function $(id){return document.getElementById(id)}
+  function t(k){return T[E.config().lang][k]}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function mount(el,engine,prize){root=el;E=engine;P=prize}
+  function head(){var b=E.config().brand;return '<div class="brand"><span class="logo">'+esc(b.logoText)+'</span>'+esc(b.name)+'</div>'}
+  function show(){
+    var s=E.current(),c=E.config(),L=c.lang;root.dir=L==='ar'?'rtl':'ltr';root.lang=L;
+    if(s==='intro'){
+      root.innerHTML=head()+'<div class="scr"><div class="hero">🎁</div><h2>'+t('title')+'</h2><p>'+t('sub')+'</p>'+
+        (E.active()?'':'<p class="err">'+t('closed')+'</p>')+'<button class="primary" id="go">'+t('start')+'</button></div>';
+      $('go').onclick=function(){E.emit('start',{screen:'intro'});E.next();show()};
+    }else if(s==='lead'){
+      root.innerHTML=head()+'<form class="scr" id="f" novalidate><h2>'+t('title')+'</h2>'+
+        '<label>'+t('name')+'<input id="nm" autocomplete="name"></label>'+
+        '<label>'+t('phone')+'<input id="ph" inputmode="tel" dir="ltr"></label>'+
+        '<label class="chk"><input type="checkbox" id="tc"> <span>'+t('terms')+'</span></label>'+
+        '<label class="chk"><input type="checkbox" id="mk"> <span>'+t('mkt')+'</span></label>'+
+        '<p class="err" id="er"></p><button class="primary">'+t('go')+'</button></form>';
+      $('f').onsubmit=function(ev){
+        ev.preventDefault();var er=$('er');
+        if(!$('nm').value.trim()){er.textContent=t('errName');return}
+        if(!/^\+?[0-9 ]{8,15}$/.test($('ph').value.trim())){er.textContent=t('errPhone');return}
+        if(!$('tc').checked){er.textContent=t('errTerms');return}
+        E.emit('lead',{consent:true,termsVersion:c.consent.termsVersion,marketingOptIn:$('mk').checked});
+        E.next();show();
+      };
+    }else if(s==='game'){
+      root.innerHTML=head()+'<div class="scr" id="g"></div>';
+      E.mechanic().render($('g'),t,function(score){E.emit('score',{score:score});E.emit('finish',{score:score});E.next();show()});
+    }else if(s==='prize'){
+      if(!res){res=P.draw();E.emit('prize',res.won?{won:true,prizeId:res.prizeId,voucherCode:res.code}:{won:false,reason:res.reason})}
+      root.innerHTML=head()+'<div class="scr"><div class="hero">'+(res.won?'🎉':'💫')+'</div><h2>'+(res.won?t('win'):t('lose'))+'</h2>'+
+        (res.won?'<p class="big">'+esc(res.label[L])+'</p><p>'+t('code')+'</p><div class="code" dir="ltr">'+esc(res.code)+'</div>':'<p>'+t('loseSub')+'</p>')+
+        '<button class="primary" id="go">'+t('go')+'</button></div>';
+      $('go').onclick=function(){E.next();show()};
+    }else{
+      root.innerHTML=head()+'<div class="scr"><div class="hero">💌</div><h2>'+t('thanks')+'</h2><p>'+t('thanksSub')+'</p><button class="primary" id="go">'+t('again')+'</button></div>';
+      $('go').onclick=function(){res=null;E.restart();show()};
+    }
+  }
+  return {mount:mount,show:show};
+})();
+// END OF MODULE screens.js
+</script>
+
+<script>
+PEngine.registerMechanic('pick-gift-box',{render:function(el,t,done){
+  el.innerHTML='<h2>'+t('pick')+'</h2><div class="boxes">'+[0,1,2].map(function(i){return '<button class="box" data-i="'+i+'">🎁</button>'}).join('')+'</div>';
+  el.querySelectorAll('.box').forEach(function(b){b.onclick=function(){
+    el.querySelectorAll('.box').forEach(function(x){x.disabled=true});b.classList.add('open');b.textContent='✨';setTimeout(function(){done(1)},700)}});
+}});
+(function(){
+  var $=function(i){return document.getElementById(i)},cfg=JSON.parse($('cfg').textContent),stage=$('stage');
+  PEngine.init(cfg);PPrize.load(cfg.prizes);PScreens.mount(stage,PEngine,PPrize);
+  var mods=[{id:'m-engine',file:'engine.js'},{id:'m-screens',file:'screens.js'},{id:'m-prize',file:'prize-mock.js'}];
+  var rows='<tr><th>#</th><th>File</th><th>Lines</th><th>Max 150</th><th>End marker</th></tr>';
+  mods.forEach(function(m,i){
+    var src=$(m.id).textContent.trim(),lines=src.split('\n'),last=lines[lines.length-1];
+    m.src=src;var okL=lines.length<=150,okE=last.indexOf('END OF MODULE '+m.file)>-1;
+    rows+='<tr><td>'+(i+1)+'</td><td>'+m.file+'</td><td>'+lines.length+'</td><td><span class="chip '+(okL?'ok':'bad')+'">'+(okL?'Pass':'Fail')+'</span></td><td><span class="chip '+(okE?'ok':'bad')+'">'+(okE?'Pass':'Fail')+'</span></td></tr>';
+  });
+  $('dl').innerHTML=rows;
+  function tab(i){$('src').textContent=mods[i].src;[].forEach.call($('tabs').children,function(b,j){b.className=j===i?'on':''})}
+  mods.forEach(function(m,i){var b=document.createElement('button');b.textContent=m.file;b.onclick=function(){tab(i)};$('tabs').appendChild(b)});tab(0);
+  function refresh(){
+    var ev=PEngine.events(),all=ev.every(function(e){return !!e.gameId});
+    $('gid').innerHTML=ev.length?'<span class="chip '+(all?'ok':'bad')+'">gameId on '+ev.filter(function(e){return e.gameId}).length+' of '+ev.length+' events</span>':'<span class="chip warn">No events yet: play the demo</span>';
+    var h='<tr><th>Event</th><th>gameId</th><th>Session</th><th>Time</th><th>Data</th></tr>';
+    ev.slice(-10).reverse().forEach(function(e){h+='<tr><td>'+e.event+'</td><td>'+e.gameId+'</td><td>'+e.sessionId+'</td><td>'+e.at.slice(11,19)+'</td><td>'+JSON.stringify(e.data).replace(/</g,'&lt;')+'</td></tr>'});
+    $('ev').innerHTML=h;
+    var p='<tr><th>Prize</th><th>Odds</th><th>Daily cap</th><th>Given today</th><th>Codes left</th></tr>';
+    PPrize.stats().forEach(function(s){p+='<tr><td>'+s.id+'</td><td>'+Math.round(s.odds*100)+'%</td><td>'+s.dailyCap+'</td><td>'+s.givenToday+'</td><td>'+s.codesLeft+'</td></tr>'});
+    $('pz').innerHTML=p;
+  }
+  PEngine.on(refresh);refresh();
+  $('csv').onclick=function(){
+    var q=function(v){return '"'+String(v).replace(/"/g,'""')+'"'};
+    var out=['event,gameId,campaignId,sessionId,lang,at,data'].concat(PEngine.events().map(function(e){return [e.event,e.gameId,e.campaignId,e.sessionId,e.lang,e.at,JSON.stringify(e.data)].map(q).join(',')}));
+    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out.join('\n')],{type:'text/csv'}));a.download='events-'+cfg.campaignId+'.csv';a.click();
+  };
+  function lang(l){PEngine.setLang(l);$('en').className=l==='en'?'on':'';$('ar').className=l==='ar'?'on':'';PScreens.show()}
+  $('en').onclick=function(){lang('en')};$('ar').onclick=function(){lang('ar')};
+  $('win').textContent=PEngine.active()?'Campaign window: open':'Campaign window: closed today (demo still playable)';
+  PScreens.show();
+})();
+</script>
+</body></html>

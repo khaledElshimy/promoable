@@ -1,0 +1,622 @@
+{
+  "base": "https://khaledelshimy.github.io/promoable",
+  "started": "2026-12-14T14:13:20.647Z",
+  "finished": "2026-12-14T14:14:38.695Z",
+  "wheel": [
+    {
+      "device": "android-pixel-7",
+      "os": "Android",
+      "locale": "en",
+      "url": "https://khaledelshimy.github.io/promoable/play/spin-the-wheel/",
+      "status": 200,
+      "screens": [
+        "intro: Spin the Wheel",
+        "lead: Your details",
+        "play: Tap to spin",
+        "reveal: You won!",
+        "thanks: Thank you!"
+      ],
+      "checks": {
+        "termsDefaultUnchecked": true,
+        "marketingDefaultUnchecked": true,
+        "blockedWithoutTerms": true,
+        "blockedBadPhone": true,
+        "langLockedDuringSpin": true,
+        "eventsOk": true,
+        "leadConsentOk": true,
+        "prizeMatchesReveal": true,
+        "noSideScroll": true,
+        "replayBlocked": true,
+        "titleOk": true,
+        "dirOk": true,
+        "skinOk": true,
+        "noErrors": true
+      },
+      "errors": [],
+      "title": "Spin the Wheel",
+      "dir": "ltr",
+      "lang": "en",
+      "brand": "Soft Studio",
+      "skin": "soft-studio",
+      "primary": "#6C5CE7",
+      "resetLabel": "Reset demo",
+      "qaPanelVisible": true,
+      "termsText": "I agree to the terms and the privacy policy.",
+      "marketingText": "Send me offers and news (optional).",
+      "noTermsError": "Please accept the terms to play.",
+      "won": true,
+      "prizeShown": "Free delivery",
+      "voucherCode": "SPN-6BYQASAK",
+      "eventOrder": "start,lead,score,prize,finish",
+      "lead": {
+        "consent": true,
+        "termsVersion": "terms_2026_12",
+        "marketing": false
+      },
+      "prizeEvent": {
+        "prizeId": "p3",
+        "capped": false
+      },
+      "scrollWidth": 412,
+      "replayText": "You have already played this campaign on this device."
+    },
+    {
+      "device": "android-pixel-7",
+      "os": "Android",
+      "locale": "ar",
+      "url": "https://khaledelshimy.github.io/promoable/play/spin-the-wheel/?locale=ar",
+      "status": 200,
+      "screens": [
+        "intro: أدر العجلة",
+        "lead: بياناتك",
+        "play: اضغط لتدوير العجلة",
+        "reveal: مبروك! لقد ربحت",
+        "thanks: شكرًا لك!"
+      ],
+      "checks": {
+        "termsDefaultUnchecked": true,
+        "marketingDefaultUnchecked": true,
+        "blockedWithoutTerms": true,
+        "blockedBadPhone": true,
+        "langLockedDuringSpin": true,
+        "eventsOk": true,
+        "leadConsentOk": true,
+        "prizeMatchesReveal": true,
+        "noSideScroll": true,
+        "replayBlocked": true,
+        "titleOk": true,
+        "dirOk": true,
+        "skinOk": true,
+        "noErrors": true
+      },
+      "errors": [],
+      "title": "أدر العجلة",
+      "dir": "rtl",
+      "lang": "ar",
+      "brand": "Soft Studio",
+      "skin": "soft-studio",
+      "primary": "#6C5CE7",
+      "resetLabel": "Reset demo",
+      "qaPanelVisible": true,
+      "termsText": "أوافق على الشروط وسياسة الخصوصية.",
+      "marketingText": "أرسلوا لي العروض والأخبار (اختياري).",
+      "noTermsError": "من فضلك وافق على الشروط لتلعب.",
+      "won": true,
+      "prizeShown": "قسيمة خصم 10%",
+      "voucherCode": "SPN-HAP5WMRW",
+      "eventOrder": "start,lead,score,prize,finish",
+      "lead": {
+        "consent": true,
+        "termsVersion": "terms_2026_12",
+        "marketing": true
+      },
+      "prizeEvent": {
+        "prizeId": "p2",
+        "capped": false
+      },
+      "scrollWidth": 412,
+      "replayText": "لقد لعبت هذه الحملة من قبل على هذا الجهاز."
+    },
+    {
+      "device": "android-galaxy-s24",
+      "os": "Android",
+      "locale": "en",
+      "url": "https://khaledelshimy.github.io/promoable/play/spin-the-wheel/",
+      "status": 200,
+      "screens": [
+        "intro: Spin the Wheel",
+        "lead: Your details",
+        "play: Tap to spin",
+        "reveal: You won!",
+        "thanks: Thank you!"
+      ],
+      "checks": {
+        "termsDefaultUnchecked": true,
+        "marketingDefaultUnchecked": true,
+        "blockedWithoutTerms": true,
+        "blockedBadPhone": true,
+        "langLockedDuringSpin": true,
+        "eventsOk": true,
+        "leadConsentOk": true,
+        "prizeMatchesReveal": true,
+        "noSideScroll": true,
+        "replayBlocked": true,
+        "titleOk": true,
+        "dirOk": true,
+        "skinOk": true,
+        "noErrors": true
+      },
+      "errors": [],
+      "title": "Spin the Wheel",
+      "dir": "ltr",
+      "lang": "en",
+      "brand": "Soft Studio",
+      "skin": "soft-studio",
+      "primary": "#6C5CE7",
+      "resetLabel": "Reset demo",
+      "qaPanelVisible": true,
+      "termsText": "I agree to the terms and the privacy policy.",
+      "marketingText": "Send me offers and news (optional).",
+      "noTermsError": "Please accept the terms to play.",
+      "won": true,
+      "prizeShown": "Free delivery",
+      "voucherCode": "SPN-YUVTK5JX",
+      "eventOrder": "start,lead,score,prize,finish",
+      "lead": {
+        "consent": true,
+        "termsVersion": "terms_2026_12",
+        "marketing": false
+      },
+      "prizeEvent": {
+        "prizeId": "p3",
+        "capped": false
+      },
+      "scrollWidth": 360,
+      "replayText": "You have already played this campaign on this device."
+    },
+    {
+      "device": "android-galaxy-s24",
+      "os": "Android",
+      "locale": "ar",
+      "url": "https://khaledelshimy.github.io/promoable/play/spin-the-wheel/?locale=ar",
+      "status": 200,
+      "screens": [
+        "intro: أدر العجلة",
+        "lead: بياناتك",
+        "play: اضغط لتدوير العجلة",
+        "reveal: مبروك! لقد ربحت",
+        "thanks: شكرًا لك!"
+      ],
+      "checks": {
+        "termsDefaultUnchecked": true,
+        "marketingDefaultUnchecked": true,
+        "blockedWithoutTerms": true,
+        "blockedBadPhone": true,
+        "langLockedDuringSpin": true,
+        "eventsOk": true,
+        "leadConsentOk": true,
+        "prizeMatchesReveal": true,
+        "noSideScroll": true,
+        "replayBlocked": true,
+        "titleOk": true,
+        "dirOk": true,
+        "skinOk": true,
+        "noErrors": true
+      },
+      "errors": [],
+      "title": "أدر العجلة",
+      "dir": "rtl",
+      "lang": "ar",
+      "brand": "Soft Studio",
+      "skin": "soft-studio",
+      "primary": "#6C5CE7",
+      "resetLabel": "Reset demo",
+      "qaPanelVisible": true,
+      "termsText": "أوافق على الشروط وسياسة الخصوصية.",
+      "marketingText": "أرسلوا لي العروض والأخبار (اختياري).",
+      "noTermsError": "من فضلك وافق على الشروط لتلعب.",
+      "won": true,
+      "prizeShown": "قسيمة خصم 10%",
+      "voucherCode": "SPN-4TSF53GW",
+      "eventOrder": "start,lead,score,prize,finish",
+      "lead": {
+        "consent": true,
+        "termsVersion": "terms_2026_12",
+        "marketing": true
+      },
+      "prizeEvent": {
+        "prizeId": "p2",
+        "capped": false
+      },
+      "scrollWidth": 360,
+      "replayText": "لقد لعبت هذه الحملة من قبل على هذا الجهاز."
+    },
+    {
+      "device": "android-galaxy-a55",
+      "os": "Android",
+      "locale": "en",
+      "url": "https://khaledelshimy.github.io/promoable/play/spin-the-wheel/",
+      "status": 200,
+      "screens": [
+        "intro: Spin the Wheel",
+        "lead: Your details",
+        "play: Tap to spin",
+        "reveal: You won!",
+        "thanks: Thank you!"
+      ],
+      "checks": {
+        "termsDefaultUnchecked": true,
+        "marketingDefaultUnchecked": true,
+        "blockedWithoutTerms": true,
+        "blockedBadPhone": true,
+        "langLockedDuringSpin": true,
+        "eventsOk": true,
+        "leadConsentOk": true,
+        "prizeMatchesReveal": true,
+        "noSideScroll": true,
+        "replayBlocked": true,
+        "titleOk": true,
+        "dirOk": true,
+        "skinOk": true,
+        "noErrors": true
+      },
+      "errors": [],
+      "title": "Spin the Wheel",
+      "dir": "ltr",
+      "lang": "en",
+      "brand": "Soft Studio",
+      "skin": "soft-studio",
+      "primary": "#6C5CE7",
+      "resetLabel": "Reset demo",
+      "qaPanelVisible": true,
+      "termsText": "I agree to the terms and the privacy policy.",
+      "marketingText": "Send me offers and news (optional).",
+      "noTermsError": "Please accept the terms to play.",
+      "won": true,
+      "prizeShown": "Free delivery",
+      "voucherCode": "SPN-9ET98AQS",
+      "eventOrder": "start,lead,score,prize,finish",
+      "lead": {
+        "consent": true,
+        "termsVersion": "terms_2026_12",
+        "marketing": false
+      },
+      "prizeEvent": {
+        "prizeId": "p3",
+        "capped": false
+      },
+      "scrollWidth": 480,
+      "replayText": "You have already played this campaign on this device."
+    },
+    {
+      "device": "android-galaxy-a55",
+      "os": "Android",
+      "locale": "ar",
+      "url": "https://khaledelshimy.github.io/promoable/play/spin-the-wheel/?locale=ar",
+      "status": 200,
+      "screens": [
+        "intro: أدر العجلة",
+        "lead: بياناتك",
+        "play: اضغط لتدوير العجلة",
+        "reveal: مبروك! لقد ربحت",
+        "thanks: شكرًا لك!"
+      ],
+      "checks": {
+        "termsDefaultUnchecked": true,
+        "marketingDefaultUnchecked": true,
+        "blockedWithoutTerms": true,
+        "blockedBadPhone": true,
+        "langLockedDuringSpin": true,
+        "eventsOk": true,
+        "leadConsentOk": true,
+        "prizeMatchesReveal": true,
+        "noSideScroll": true,
+        "replayBlocked": true,
+        "titleOk": true,
+        "dirOk": true,
+        "skinOk": true,
+        "noErrors": true
+      },
+      "errors": [],
+      "title": "أدر العجلة",
+      "dir": "rtl",
+      "lang": "ar",
+      "brand": "Soft Studio",
+      "skin": "soft-studio",
+      "primary": "#6C5CE7",
+      "resetLabel": "Reset demo",
+      "qaPanelVisible": true,
+      "termsText": "أوافق على الشروط وسياسة الخصوصية.",
+      "marketingText": "أرسلوا لي العروض والأخبار (اختياري).",
+      "noTermsError": "من فضلك وافق على الشروط لتلعب.",
+      "won": true,
+      "prizeShown": "قهوة مجانية",
+      "voucherCode": "SPN-X3PMGT2L",
+      "eventOrder": "start,lead,score,prize,finish",
+      "lead": {
+        "consent": true,
+        "termsVersion": "terms_2026_12",
+        "marketing": true
+      },
+      "prizeEvent": {
+        "prizeId": "p1",
+        "capped": false
+      },
+      "scrollWidth": 480,
+      "replayText": "لقد لعبت هذه الحملة من قبل على هذا الجهاز."
+    },
+    {
+      "device": "iphone-15",
+      "os": "iOS (emulated in Chromium, not WebKit)",
+      "locale": "en",
+      "url": "https://khaledelshimy.github.io/promoable/play/spin-the-wheel/",
+      "status": 200,
+      "screens": [
+        "intro: Spin the Wheel",
+        "lead: Your details",
+        "play: Tap to spin",
+        "reveal: You won!",
+        "thanks: Thank you!"
+      ],
+      "checks": {
+        "termsDefaultUnchecked": true,
+        "marketingDefaultUnchecked": true,
+        "blockedWithoutTerms": true,
+        "blockedBadPhone": true,
+        "langLockedDuringSpin": true,
+        "eventsOk": true,
+        "leadConsentOk": true,
+        "prizeMatchesReveal": true,
+        "noSideScroll": true,
+        "replayBlocked": true,
+        "titleOk": true,
+        "dirOk": true,
+        "skinOk": true,
+        "noErrors": true
+      },
+      "errors": [],
+      "title": "Spin the Wheel",
+      "dir": "ltr",
+      "lang": "en",
+      "brand": "Soft Studio",
+      "skin": "soft-studio",
+      "primary": "#6C5CE7",
+      "resetLabel": "Reset demo",
+      "qaPanelVisible": true,
+      "termsText": "I agree to the terms and the privacy policy.",
+      "marketingText": "Send me offers and news (optional).",
+      "noTermsError": "Please accept the terms to play.",
+      "won": true,
+      "prizeShown": "Free coffee",
+      "voucherCode": "SPN-TDE36MTM",
+      "eventOrder": "start,lead,score,prize,finish",
+      "lead": {
+        "consent": true,
+        "termsVersion": "terms_2026_12",
+        "marketing": false
+      },
+      "prizeEvent": {
+        "prizeId": "p1",
+        "capped": false
+      },
+      "scrollWidth": 393,
+      "replayText": "You have already played this campaign on this device."
+    },
+    {
+      "device": "iphone-15",
+      "os": "iOS (emulated in Chromium, not WebKit)",
+      "locale": "ar",
+      "url": "https://khaledelshimy.github.io/promoable/play/spin-the-wheel/?locale=ar",
+      "status": 200,
+      "screens": [
+        "intro: أدر العجلة",
+        "lead: بياناتك",
+        "play: اضغط لتدوير العجلة",
+        "reveal: مبروك! لقد ربحت",
+        "thanks: شكرًا لك!"
+      ],
+      "checks": {
+        "termsDefaultUnchecked": true,
+        "marketingDefaultUnchecked": true,
+        "blockedWithoutTerms": true,
+        "blockedBadPhone": true,
+        "langLockedDuringSpin": true,
+        "eventsOk": true,
+        "leadConsentOk": true,
+        "prizeMatchesReveal": true,
+        "noSideScroll": true,
+        "replayBlocked": true,
+        "titleOk": true,
+        "dirOk": true,
+        "skinOk": true,
+        "noErrors": true
+      },
+      "errors": [],
+      "title": "أدر العجلة",
+      "dir": "rtl",
+      "lang": "ar",
+      "brand": "Soft Studio",
+      "skin": "soft-studio",
+      "primary": "#6C5CE7",
+      "resetLabel": "Reset demo",
+      "qaPanelVisible": true,
+      "termsText": "أوافق على الشروط وسياسة الخصوصية.",
+      "marketingText": "أرسلوا لي العروض والأخبار (اختياري).",
+      "noTermsError": "من فضلك وافق على الشروط لتلعب.",
+      "won": true,
+      "prizeShown": "قهوة مجانية",
+      "voucherCode": "SPN-ET5P6WAL",
+      "eventOrder": "start,lead,score,prize,finish",
+      "lead": {
+        "consent": true,
+        "termsVersion": "terms_2026_12",
+        "marketing": true
+      },
+      "prizeEvent": {
+        "prizeId": "p1",
+        "capped": false
+      },
+      "scrollWidth": 393,
+      "replayText": "لقد لعبت هذه الحملة من قبل على هذا الجهاز."
+    }
+  ],
+  "engine": {
+    "weightsInPublicPage": true,
+    "mockApiInPage": true,
+    "fetchIsPatched": true,
+    "drawCallableFromConsole": true,
+    "pageTableMatchesConfigFile": true,
+    "odds": [
+      {
+        "id": "none",
+        "expected": 20,
+        "observed": 20.05
+      },
+      {
+        "id": "p1",
+        "expected": 30,
+        "observed": 30.08
+      },
+      {
+        "id": "p2",
+        "expected": 25,
+        "observed": 25.05
+      },
+      {
+        "id": "p3",
+        "expected": 20,
+        "observed": 19.84
+      },
+      {
+        "id": "p4",
+        "expected": 5,
+        "observed": 4.98
+      }
+    ],
+    "oddsWithin1pt": true,
+    "capsTab1": {
+      "p2": 40,
+      "p3": 30,
+      "p1": 50,
+      "none": 1875,
+      "p4": 5
+    },
+    "cairoDayKey": "2026-12-14",
+    "cairoMidnightCheck": {
+      "2026-12-14T21:59:59Z": "2026-12-14",
+      "2026-12-14T22:00:00Z": "2026-12-15",
+      "2026-12-14T23:59:59Z": "2026-12-15"
+    },
+    "capsAfterReload": {
+      "none": 1875,
+      "p3": 30,
+      "p2": 40,
+      "p1": 50,
+      "p4": 5
+    },
+    "capsSecondPhone": {
+      "p1": 50,
+      "p2": 40,
+      "p3": 30,
+      "none": 1875,
+      "p4": 5
+    },
+    "capsHeldPerTab": true,
+    "capsSharedAcrossReloadOrPhones": false,
+    "codesIssued": 375,
+    "codesUnique": true,
+    "codeFormatOk": true,
+    "codeSample": [
+      "SPN-MJYBWSZP",
+      "SPN-JKGUNBH5",
+      "SPN-UNB9W49Y"
+    ],
+    "uniquenessRegistry": "issued Set inside the page (per tab), no server registry, no preloaded pool"
+  },
+  "smoke": [
+    {
+      "game": "scratch-card",
+      "locale": "en",
+      "status": 200,
+      "errors": [],
+      "dir": "ltr",
+      "title": "Scratch Card",
+      "won": false,
+      "code": null,
+      "codeOk": true,
+      "eventOrder": "start,lead,score,prize,finish",
+      "scrollWidth": 412,
+      "pass": true
+    },
+    {
+      "game": "scratch-card",
+      "locale": "ar",
+      "status": 200,
+      "errors": [],
+      "dir": "rtl",
+      "title": "امسح واربح",
+      "won": true,
+      "code": "SCR-6EGX77CQ",
+      "codeOk": true,
+      "eventOrder": "start,lead,score,prize,finish",
+      "scrollWidth": 412,
+      "pass": true
+    },
+    {
+      "game": "pick-a-gift-box",
+      "locale": "en",
+      "status": 200,
+      "errors": [],
+      "dir": "ltr",
+      "title": "Pick a Gift Box",
+      "won": true,
+      "code": "GFT-T6CYPVUB",
+      "codeOk": true,
+      "eventOrder": "start,lead,score,prize,finish",
+      "scrollWidth": 412,
+      "pass": true
+    },
+    {
+      "game": "pick-a-gift-box",
+      "locale": "ar",
+      "status": 200,
+      "errors": [],
+      "dir": "rtl",
+      "title": "اختر هديتك",
+      "won": false,
+      "code": null,
+      "codeOk": true,
+      "eventOrder": "start,lead,score,prize,finish",
+      "scrollWidth": 412,
+      "pass": true
+    },
+    {
+      "game": "card-flip",
+      "locale": "en",
+      "status": 200,
+      "errors": [],
+      "dir": "ltr",
+      "title": "Card Flip",
+      "won": true,
+      "code": "FLP-Z9CJQ7EQ",
+      "codeOk": true,
+      "eventOrder": "start,lead,score,prize,finish",
+      "scrollWidth": 412,
+      "pass": true
+    },
+    {
+      "game": "card-flip",
+      "locale": "ar",
+      "status": 200,
+      "errors": [],
+      "dir": "rtl",
+      "title": "اقلب البطاقة",
+      "won": false,
+      "code": null,
+      "codeOk": true,
+      "eventOrder": "start,lead,score,prize,finish",
+      "scrollWidth": 412,
+      "pass": true
+    }
+  ]
+}

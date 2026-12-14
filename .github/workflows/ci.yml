@@ -15,8 +15,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Install
-        run: npm ci --if-present || true
-      - name: Test
-        run: npm test --if-present
+      # Same checks as before: static checks plus every page under web/ in headless Chromium.
+      - name: Install headless browser
+        run: |
+          npm install --no-save playwright@1
+          npx playwright install --with-deps chromium
+      - name: Run checks
+        run: node scripts/ci-check.mjs
 # No auto-merge. Merges happen only by a reviewer after QA.

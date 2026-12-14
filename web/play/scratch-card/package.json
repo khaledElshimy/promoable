@@ -1,0 +1,10 @@
+{
+  "name": "@promoable/game-scratch-card",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Scratch Card on the shared engine and config v1 (Soft Studio skin, English and Arabic)",
+  "scripts": {
+    "test": "node --test test/game.test.js",
+    "e2e": "node test/e2e.js"
+  }
+}

@@ -209,7 +209,8 @@ test('config/campaign-demo-spin.json is valid config v1', () => {
 
 test('pages embed an exact copy of prize-engine.js (no drift)', () => {
   const src = fs.readFileSync(path.join(__dirname, '../prize-engine.js'), 'utf8').trim();
-  for (const page of ['web/play/spin-the-wheel/index.html', 'web/play/shared-engine/index.html']) {
+  for (const page of ['web/play/spin-the-wheel/index.html', 'web/play/shared-engine/index.html',
+    'web/play/scratch-card/index.html', 'web/play/pick-a-gift-box/index.html', 'web/play/card-flip/index.html']) {
     const html = fs.readFileSync(path.join(ROOT, page), 'utf8');
     const a = html.indexOf('/* BEGIN shared-engine/prize-engine.js');
     const b = html.indexOf('/* END shared-engine/prize-engine.js */');

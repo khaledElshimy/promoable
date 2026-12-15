@@ -22,4 +22,13 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Run checks
         run: node scripts/ci-check.mjs
+      # Unit and browser tests of every game and the shared engine (any web/play/* folder with a package.json).
+      - name: Run game tests
+        run: |
+          set -e
+          for pkg in web/play/*/package.json; do
+            dir=$(dirname "$pkg")
+            echo "== $dir"
+            (cd "$dir" && NODE_PATH="$GITHUB_WORKSPACE/node_modules" npm test)
+          done
 # No auto-merge. Merges happen only by a reviewer after QA.

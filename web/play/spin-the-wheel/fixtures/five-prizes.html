@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Five-prize wheel fixture</title>
+<style>
+:root{--bg:#F7F5FF;--card:#fff;--ink:#1E1B2E;--muted:#625D78;--line:#E4E0F5;--p:#6C5CE7;--s:#FF8FAB}
+@media (prefers-color-scheme:dark){:root{--bg:#14121F;--card:#1E1B2E;--ink:#F1EFFA;--muted:#A9A4C2;--line:#332F4A}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+main{max-width:720px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:22px;margin:0}
+p.note{color:var(--muted);margin:6px 0 18px}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 14px;cursor:pointer}
+button.primary{background:var(--p);border-color:var(--p);color:#fff}
+.wrap{display:grid;gap:18px;grid-template-columns:1fr}
+@media(min-width:640px){.wrap{grid-template-columns:240px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+svg{display:block;width:100%;max-width:240px;margin:0 auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:start}
+th{font-size:12px;color:var(--muted);font-weight:600}
+td.n{text-align:end}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px}
+#result{margin-top:12px;min-height:24px;font-weight:600}
+#errors{color:#C0392B}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+</style>
+</head>
+<body>
+<main>
+<header><h1 id="t-title"></h1><button id="lang" type="button"></button></header>
+<p class="note" id="t-note"></p>
+<div class="wrap">
+<div class="card"><svg id="wheel" viewBox="-110 -110 220 220" role="img"></svg></div>
+<div class="card">
+<table><thead><tr><th id="h-prize"></th><th class="n" id="h-weight"></th><th class="n" id="h-chance"></th><th class="n" id="h-cap"></th></tr></thead><tbody id="rows"></tbody></table>
+<div class="row"><button class="primary" id="spin" type="button"></button><button id="sim" type="button"></button></div>
+<div id="result" aria-live="polite"></div>
+<div id="errors"></div>
+</div>
+</div>
+</main>
+<script type="application/json" id="fixture">{
+  "configVersion": "1",
+  "campaignId": "fixture-wheel-five-prizes",
+  "gameId": "spin-the-wheel",
+  "locale": "en",
+  "brand": { "name": "Fixture Brand", "logoUrl": "", "primaryColor": "#6C5CE7", "secondaryColor": "#FF8FAB" },
+  "content": {
+    "title": { "en": "Spin the Wheel", "ar": "أدر العجلة" },
+    "intro": { "en": "Spin once for a chance to win a voucher or a discount.", "ar": "لديك محاولة واحدة لتربح قسيمة أو خصمًا." },
+    "thankYou": { "en": "Thanks for taking part.", "ar": "شكرًا لمشاركتك." }
+  },
+  "startDate": "2026-12-20T00:00:00+02:00",
+  "endDate": "2027-01-31T23:59:59+02:00",
+  "termsVersion": "terms_2026_12",
+  "leadForm": { "fields": ["name", "phone"], "consentText": { "en": "I agree to the terms and the privacy policy.", "ar": "أوافق على الشروط وسياسة الخصوصية." }, "consentRequired": true },
+  "noPrizeWeight": 400,
+  "prizes": [
+    { "id": "disc10", "label": { "en": "10% discount", "ar": "خصم 10%" }, "weight": 250, "dailyCap": 60, "voucherPool": "pool_fx_disc10" },
+    { "id": "disc20", "label": { "en": "20% discount", "ar": "خصم 20%" }, "weight": 150, "dailyCap": 30, "voucherPool": "pool_fx_disc20" },
+    { "id": "voucher50", "label": { "en": "EGP 50 voucher", "ar": "قسيمة 50 جنيه" }, "weight": 100, "dailyCap": 20, "voucherPool": "pool_fx_v50" },
+    { "id": "voucher100", "label": { "en": "EGP 100 voucher", "ar": "قسيمة 100 جنيه" }, "weight": 70, "dailyCap": 10, "voucherPool": "pool_fx_v100" },
+    { "id": "disc50", "label": { "en": "50% discount", "ar": "خصم 50%" }, "weight": 30, "dailyCap": 3, "voucherPool": "pool_fx_disc50" }
+  ]
+}</script>
+<script>
+(function(){
+var C=JSON.parse(document.getElementById('fixture').textContent);
+var T={en:{title:'Five-prize wheel fixture',note:'Config v1 test fixture. Whole-number weights, noPrizeWeight and daily caps. Vouchers and discounts only. Preview only: no codes are issued.',prize:'Prize',weight:'Weight',chance:'Chance',cap:'Daily cap',none:'No prize',spin:'Test spin',sim:'Simulate 10,000 spins',lang:'العربية',won:'Result: ',capped:' (daily cap reached, no redraw)',bad:'Fixture problem: ',simres:'Wins in 10,000 spins: '},
+ar:{title:'نموذج عجلة بخمس جوائز',note:'نموذج اختبار لصيغة الإعداد 1. أوزان بأرقام صحيحة ووزن لعدم الفوز وحد يومي. قسائم وخصومات فقط. للعرض فقط: لا تصدر أي أكواد.',prize:'الجائزة',weight:'الوزن',chance:'الفرصة',cap:'الحد اليومي',none:'لا جائزة',spin:'دورة تجريبية',sim:'محاكاة 10,000 دورة',lang:'English',won:'النتيجة: ',capped:' (تم بلوغ الحد اليومي، بلا إعادة سحب)',bad:'مشكلة في النموذج: ',simres:'مرات الفوز في 10,000 دورة: '}};
+var COLORS=['#6C5CE7','#FF8FAB','#00B894','#FDCB6E','#0984E3','#B2BEC3'];
+var lang='en',counts={},last=null;
+var entries=[{id:'none',label:null,weight:C.noPrizeWeight,dailyCap:0}].concat(C.prizes);
+var total=entries.reduce(function(s,p){return s+p.weight},0);
+function problems(){var e=[];
+ if(C.configVersion!=='1')e.push('configVersion');
+ if(!Number.isInteger(C.noPrizeWeight)||C.noPrizeWeight<0)e.push('noPrizeWeight');
+ if(C.prizes.length!==5)e.push('needs 5 prizes');
+ C.prizes.forEach(function(p){if(!Number.isInteger(p.weight)||p.weight<0)e.push(p.id+' weight');if(!Number.isInteger(p.dailyCap)||p.dailyCap<0)e.push(p.id+' dailyCap');if(!p.voucherPool)e.push(p.id+' voucherPool');});
+ return e;}
+function name(p){return p.id==='none'?T[lang].none:p.label[lang]}
+function pct(w){return (w*100/total).toFixed(1)+'%'}
+function drawWheel(){var svg=document.getElementById('wheel'),a=-Math.PI/2,out='';
+ entries.forEach(function(p,i){var b=a+2*Math.PI*p.weight/total,large=(b-a)>Math.PI?1:0;
+  out+='<path d="M0 0 L'+(100*Math.cos(a)).toFixed(2)+' '+(100*Math.sin(a)).toFixed(2)+' A100 100 0 '+large+' 1 '+(100*Math.cos(b)).toFixed(2)+' '+(100*Math.sin(b)).toFixed(2)+' Z" fill="'+COLORS[i]+'" stroke="#fff" stroke-width="1.5"><title></title></path>';a=b;});
+ svg.innerHTML=out+'<circle r="14" fill="#fff"/>';
+ svg.querySelectorAll('title').forEach(function(t,i){t.textContent=name(entries[i])+' '+pct(entries[i].weight)});
+ svg.setAttribute('aria-label',T[lang].title);}
+function render(){var t=T[lang];document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+ ['title','note'].forEach(function(k){document.getElementById('t-'+k).textContent=t[k]});
+ document.title=t.title;
+ document.getElementById('h-prize').textContent=t.prize;document.getElementById('h-weight').textContent=t.weight;
+ document.getElementById('h-chance').textContent=t.chance;document.getElementById('h-cap').textContent=t.cap;
+ document.getElementById('spin').textContent=t.spin;document.getElementById('sim').textContent=t.sim;document.getElementById('lang').textContent=t.lang;
+ var rows='';entries.forEach(function(p,i){rows+='<tr><td><span class="sw" style="background:'+COLORS[i]+'"></span><span class="nm"></span></td><td class="n">'+p.weight+'</td><td class="n">'+pct(p.weight)+'</td><td class="n">'+(p.id==='none'?'-':p.dailyCap)+'</td></tr>'});
+ var tb=document.getElementById('rows');tb.innerHTML=rows;tb.querySelectorAll('.nm').forEach(function(s,i){s.textContent=name(entries[i])});
+ drawWheel();showLast();
+ var e=problems();document.getElementById('errors').textContent=e.length?t.bad+e.join(', '):'';}
+function draw(store){var r=Math.floor(Math.random()*total);
+ for(var i=0;i<entries.length;i++){var p=entries[i];if(r<p.weight){
+  if(p.id==='none')return{p:p,capped:false};
+  if((store[p.id]||0)>=p.dailyCap)return{p:entries[0],capped:true};
+  store[p.id]=(store[p.id]||0)+1;return{p:p,capped:false};}r-=p.weight;}
+ return{p:entries[0],capped:false};}
+function showLast(){var el=document.getElementById('result'),t=T[lang];
+ if(!last){el.textContent='';return}
+ if(last.sim){el.textContent=t.simres+entries.map(function(p){return name(p)+' '+(last.sim[p.id]||0)}).join(' · ');return}
+ el.textContent=t.won+name(last.p)+(last.capped?t.capped:'');}
+document.getElementById('spin').onclick=function(){last=draw(counts);showLast()};
+document.getElementById('sim').onclick=function(){var tally={};for(var i=0;i<10000;i++){var r=Math.floor(Math.random()*total);for(var j=0;j<entries.length;j++){if(r<entries[j].weight){tally[entries[j].id]=(tally[entries[j].id]||0)+1;break}r-=entries[j].weight}}last={sim:tally};showLast()};
+document.getElementById('lang').onclick=function(){lang=lang==='en'?'ar':'en';render()};
+render();
+})();
+</script>
+</body>
+</html>

@@ -54,6 +54,20 @@ test('cap does NOT reset at UTC midnight when the Cairo day has not changed', ()
   assert.equal(e.draw().capped, true);
 });
 
+test('daily cap resets at 00:00 Cairo summer time (UTC+3, Egypt DST)', () => {
+  // July: Cairo is UTC+3, so midnight Cairo is 21:00 UTC, not 22:00 UTC
+  const SUMMER_BEFORE = Date.UTC(2026, 6, 14, 20, 59, 59);
+  const SUMMER_MIDNIGHT = Date.UTC(2026, 6, 14, 21, 0, 0);
+  assert.equal(PE.cairoDayKey(SUMMER_BEFORE), '2026-07-14');
+  assert.equal(PE.cairoDayKey(SUMMER_MIDNIGHT), '2026-07-15');
+  let t = SUMMER_BEFORE;
+  const e = PE.createPrizeEngine(cfg(), { rand: () => 0, now: () => t, store: {} });
+  e.draw(); e.draw();
+  assert.equal(e.draw().capped, true);
+  t = SUMMER_MIDNIGHT;
+  assert.equal(e.draw().prizeId, 'a');
+});
+
 test('store is shared between engine instances and only keeps today', () => {
   const store = {};
   const now = () => BEFORE_MIDNIGHT;
@@ -195,7 +209,8 @@ test('config/campaign-demo-spin.json is valid config v1', () => {
 
 test('pages embed an exact copy of prize-engine.js (no drift)', () => {
   const src = fs.readFileSync(path.join(__dirname, '../prize-engine.js'), 'utf8').trim();
-  for (const page of ['web/play/spin-the-wheel/index.html', 'web/play/shared-engine/index.html']) {
+  for (const page of ['web/play/spin-the-wheel/index.html', 'web/play/shared-engine/index.html',
+    'web/play/scratch-card/index.html', 'web/play/pick-a-gift-box/index.html', 'web/play/card-flip/index.html']) {
     const html = fs.readFileSync(path.join(ROOT, page), 'utf8');
     const a = html.indexOf('/* BEGIN shared-engine/prize-engine.js');
     const b = html.indexOf('/* END shared-engine/prize-engine.js */');

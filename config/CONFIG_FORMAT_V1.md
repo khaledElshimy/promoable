@@ -31,6 +31,7 @@ Optional at top level: noPrizeWeight, whole number, 0 or more (added in Sprint 7
 
 ## Events (event schema version 1)
 Confirmed in Sprint 79 (Omar): the one event naming for every game is gameId and ts, event schema version 1.
+Re-confirmed in Sprint 80 (Omar, 15 Dec 2026) on develop 2748262: spin-the-wheel/index.html and shared-engine/prize-engine.js send gameId and ts (integer Date.now()); scripts/check-event-naming.mjs passes and runs as a CI step on every pull request into develop or main.
 Event schema version 1 belongs to configVersion "1". It is not sent as a separate field: a game that reads a configVersion "1" file sends version 1 events. A new event field or a renamed field needs event schema version 2 and a new config version.
 
 Every event carries exactly these names: type, gameId, campaignId, sessionId, ts.

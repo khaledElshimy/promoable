@@ -57,9 +57,9 @@ No event is valid without schema_version "1", gameId and an integer ts. No perso
 
 Example: { "type": "prize", "schema_version": "1", "gameId": "spin-the-wheel", "campaignId": "demo-spin", "sessionId": "s_8f2k", "ts": 1765800000000, "locale": "ar", "prizeId": "none", "capped": true }
 
-The lead (name, phone, consent) is not an event: it goes to the /leads endpoint and has no type or schema_version.
+The lead (name, phone, consent) is not an event: it goes to the /leads endpoint and has no type. It does carry schema_version "1", gameId and an integer ts, like every event (decided 18 Dec 2026, founder). The API refuses a lead without schema_version "1".
 
-The checker scripts/check-event-naming.mjs tests these rules, and fails any web/play page that posts /events without schema_version "1".
+The checker scripts/check-event-naming.mjs tests these rules, and fails any web/play page that posts /events or /leads without schema_version "1".
 
 ## Pages not yet on event schema version 1 (checked 14 Dec 2026 on develop ef5a49d)
 On version 1 already: spin-the-wheel/index.html, scratch-card, pick-a-gift-box, card-flip, shared-engine prize-engine.js.

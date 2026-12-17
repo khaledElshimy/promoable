@@ -53,7 +53,7 @@ export function apiPlay(page) {
   return page.evaluate(async ({ GAME_ID, CAMPAIGN_ID }) => {
     const sessionId = crypto.randomUUID();
     const post = (p, body) => fetch(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
-    await post('/leads', { campaignId: CAMPAIGN_ID, gameId: GAME_ID, sessionId, ts: Date.now(), consent: true, termsVersion: 'terms_2026_12' });
+    await post('/leads', { schema_version: '1', campaignId: CAMPAIGN_ID, gameId: GAME_ID, sessionId, ts: Date.now(), consent: true, termsVersion: 'terms_2026_12' });
     window.__calls = 0;
     const r = await post('/events', { type: 'score', schema_version: '1', gameId: GAME_ID, campaignId: CAMPAIGN_ID, sessionId, ts: Date.now(), value: 1 });
     return { prizeId: r.prizeId, voucherCode: r.voucherCode, capped: r.capped, randCalls: window.__calls };

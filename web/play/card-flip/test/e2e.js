@@ -62,7 +62,7 @@ async function play(page) {
     for (const l of lines) {
       if (l.body.gameId !== GAME) fail('event without gameId ' + JSON.stringify(l.body));
       if (!Number.isInteger(l.body.ts)) fail('ts not integer');
-      if (l.path === '/events' && l.body.schema_version !== '1') fail('event without schema_version "1": ' + l.body.type);
+      if (l.body.schema_version !== '1') fail('post without schema_version "1": ' + l.path + ' ' + (l.body.type || ''));
     }
     const prize = lines.find(l => l.body.type === 'prize').body;
     if (typeof prize.capped !== 'boolean' || !prize.prizeId) fail('prize event shape');

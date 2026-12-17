@@ -3,7 +3,7 @@
 // 1. Self-test of validateEvent against good and bad sample events.
 // 2. Every config/*.json with configVersion "1" has campaignId and gameId (the names events copy).
 // 3. Source scan of web/play pages: lists pages that still emit old names (event, game, ISO ts, data/payload)
-//    or that post /events without schema_version "1".
+//    or that post /events or /leads without schema_version "1".
 //    Pages on the LEGACY list only warn; any other page with old names fails.
 import { readdir, readFile } from 'node:fs/promises';
 import { join, resolve, relative, sep } from 'node:path';
@@ -108,8 +108,11 @@ async function main(root) {
     if (name.includes('/test/')) continue;
     const text = await readFile(p, 'utf8');
     const hits = OLD_PATTERNS.filter(([re]) => re.test(text)).map(([, why]) => why);
-    // A page that posts events must stamp them with schema_version "1".
-    if (/post\("\/events"/.test(text) && !/schema_version\s*:\s*["']1["']/.test(text)) hits.push('posts /events without schema_version "1"');
+    // A page that posts events or leads must stamp each post with schema_version "1".
+    for (const ep of ['events', 'leads']) {
+      const m = text.match(new RegExp('post\\("/' + ep + '",\\s*([^\\n]{0,120})'));
+      if (m && !/schema_version\s*:\s*["']1["']/.test(m[1])) hits.push('posts /' + ep + ' without schema_version "1"');
+    }
     if (!hits.length) continue;
     const line = name + ': ' + hits.join('; ');
     if (LEGACY.has(name)) warnings.push(line + ' (legacy)'); else failures.push(line);

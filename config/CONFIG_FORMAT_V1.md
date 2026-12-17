@@ -40,10 +40,11 @@ Each prize:
 ## Events (event schema version 1)
 Confirmed in Sprint 79 (Omar): the one event naming for every game is gameId and ts, event schema version 1.
 Re-confirmed in Sprint 80 (Omar, 15 Dec 2026) on develop 2748262: spin-the-wheel/index.html and shared-engine/prize-engine.js send gameId and ts (integer Date.now()); scripts/check-event-naming.mjs passes and runs as a CI step on every pull request into develop or main.
-Event schema version 1 belongs to configVersion "1". It is not sent as a separate field: a game that reads a configVersion "1" file sends version 1 events. A new event field or a renamed field needs event schema version 2 and a new config version.
+Decided 18 Dec 2026 (founder): every event carries schema_version "1" as a field. This replaces the Sprint 79 and 80 wording that the version was not sent. Event schema version 1 belongs to configVersion "1". A new event field or a renamed field needs event schema version 2 and a new config version.
 
-Every event carries exactly these names: type, gameId, campaignId, sessionId, ts.
+Every event carries exactly these names: type, schema_version, gameId, campaignId, sessionId, ts.
 - type: start, score, finish, prize. The field is "type", not "event".
+- schema_version: the string "1" (not the number 1). The API refuses an event without it.
 - gameId: the config's gameId, for example "spin-the-wheel". Not "game".
 - campaignId: the config's campaignId. Not "campaign".
 - sessionId: string made by the game for one play. Not "session".
@@ -52,11 +53,13 @@ Every event carries exactly these names: type, gameId, campaignId, sessionId, ts
 - prize adds: prizeId (or "none"), capped (true or false).
 - Optional: locale ("en" or "ar").
 - Event-specific fields sit at the top level. No "data" or "payload" wrapper.
-No event is valid without gameId and an integer ts. No personal data in events: name, phone and email go only to the lead endpoint.
+No event is valid without schema_version "1", gameId and an integer ts. No personal data in events: name, phone and email go only to the lead endpoint.
 
-Example: { "type": "prize", "gameId": "spin-the-wheel", "campaignId": "demo-spin", "sessionId": "s_8f2k", "ts": 1765800000000, "locale": "ar", "prizeId": "none", "capped": true }
+Example: { "type": "prize", "schema_version": "1", "gameId": "spin-the-wheel", "campaignId": "demo-spin", "sessionId": "s_8f2k", "ts": 1765800000000, "locale": "ar", "prizeId": "none", "capped": true }
 
-The checker scripts/check-event-naming.mjs tests these rules.
+The lead (name, phone, consent) is not an event: it goes to the /leads endpoint and has no type or schema_version.
+
+The checker scripts/check-event-naming.mjs tests these rules, and fails any web/play page that posts /events without schema_version "1".
 
 ## Pages not yet on event schema version 1 (checked 14 Dec 2026 on develop ef5a49d)
 On version 1 already: spin-the-wheel/index.html, scratch-card, pick-a-gift-box, card-flip, shared-engine prize-engine.js.

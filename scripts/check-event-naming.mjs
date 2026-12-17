@@ -2,14 +2,16 @@
 // Usage: node scripts/check-event-naming.mjs [repo root]
 // 1. Self-test of validateEvent against good and bad sample events.
 // 2. Every config/*.json with configVersion "1" has campaignId and gameId (the names events copy).
-// 3. Source scan of web/play pages: lists pages that still emit old names (event, game, ISO ts, data/payload).
+// 3. Source scan of web/play pages: lists pages that still emit old names (event, game, ISO ts, data/payload)
+//    or that post /events without schema_version "1".
 //    Pages on the LEGACY list only warn; any other page with old names fails.
 import { readdir, readFile } from 'node:fs/promises';
 import { join, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const EVENT_TYPES = ['start', 'score', 'finish', 'prize'];
-const REQUIRED = ['type', 'gameId', 'campaignId', 'sessionId', 'ts'];
+export const SCHEMA_VERSION = '1';
+const REQUIRED = ['type', 'schema_version', 'gameId', 'campaignId', 'sessionId', 'ts'];
 const OLD_NAMES = ['event', 'game', 'campaign', 'session', 'data', 'payload'];
 
 export function validateEvent(ev) {
@@ -17,6 +19,7 @@ export function validateEvent(ev) {
   if (!ev || typeof ev !== 'object' || Array.isArray(ev)) return ['not an object'];
   for (const k of REQUIRED) if (!(k in ev)) errors.push('missing ' + k);
   for (const k of OLD_NAMES) if (k in ev) errors.push('old field name ' + k);
+  if ('schema_version' in ev && ev.schema_version !== SCHEMA_VERSION) errors.push('schema_version must be the string "1"');
   if ('type' in ev && !EVENT_TYPES.includes(ev.type)) errors.push('unknown type ' + ev.type);
   for (const k of ['gameId', 'campaignId', 'sessionId']) {
     if (k in ev && (typeof ev[k] !== 'string' || ev[k] === '')) errors.push(k + ' must be a non-empty string');
@@ -51,20 +54,23 @@ const OLD_PATTERNS = [
 
 function selfTest() {
   const good = [
-    { type: 'start', gameId: 'spin-the-wheel', campaignId: 'demo-spin', sessionId: 's1', ts: 1765800000000 },
-    { type: 'score', gameId: 'g', campaignId: 'c', sessionId: 's', ts: 1, value: 3, locale: 'ar' },
-    { type: 'prize', gameId: 'g', campaignId: 'c', sessionId: 's', ts: 1, prizeId: 'none', capped: true },
-    { type: 'finish', gameId: 'g', campaignId: 'c', sessionId: 's', ts: 1 },
+    { type: 'start', schema_version: '1', gameId: 'spin-the-wheel', campaignId: 'demo-spin', sessionId: 's1', ts: 1765800000000 },
+    { type: 'score', schema_version: '1', gameId: 'g', campaignId: 'c', sessionId: 's', ts: 1, value: 3, locale: 'ar' },
+    { type: 'prize', schema_version: '1', gameId: 'g', campaignId: 'c', sessionId: 's', ts: 1, prizeId: 'none', capped: true },
+    { type: 'finish', schema_version: '1', gameId: 'g', campaignId: 'c', sessionId: 's', ts: 1 },
   ];
   const bad = [
-    { event: 'start', gameId: 'g', campaignId: 'c', sessionId: 's', ts: 1 },
-    { type: 'start', game: 'g', campaignId: 'c', sessionId: 's', ts: 1 },
-    { type: 'start', gameId: 'g', campaignId: 'c', sessionId: 's', ts: '2026-12-14T10:00:00.000Z' },
-    { type: 'start', gameId: 'g', campaignId: 'c', sessionId: 's', ts: 1.5 },
-    { type: 'start', campaignId: 'c', sessionId: 's', ts: 1 },
-    { type: 'prize', gameId: 'g', campaignId: 'c', sessionId: 's', ts: 1, prizeId: null, capped: false },
-    { type: 'score', gameId: 'g', campaignId: 'c', sessionId: 's', ts: 1, data: { score: 1 } },
-    { type: 'start', gameId: 'g', campaignId: 'c', sessionId: 's', ts: 1, phone: '010' },
+    { schema_version: '1', event: 'start', gameId: 'g', campaignId: 'c', sessionId: 's', ts: 1 },
+    { schema_version: '1', type: 'start', game: 'g', campaignId: 'c', sessionId: 's', ts: 1 },
+    { schema_version: '1', type: 'start', gameId: 'g', campaignId: 'c', sessionId: 's', ts: '2026-12-14T10:00:00.000Z' },
+    { schema_version: '1', type: 'start', gameId: 'g', campaignId: 'c', sessionId: 's', ts: 1.5 },
+    { schema_version: '1', type: 'start', campaignId: 'c', sessionId: 's', ts: 1 },
+    { schema_version: '1', type: 'prize', gameId: 'g', campaignId: 'c', sessionId: 's', ts: 1, prizeId: null, capped: false },
+    { schema_version: '1', type: 'score', gameId: 'g', campaignId: 'c', sessionId: 's', ts: 1, data: { score: 1 } },
+    { schema_version: '1', type: 'start', gameId: 'g', campaignId: 'c', sessionId: 's', ts: 1, phone: '010' },
+    { type: 'start', gameId: 'g', campaignId: 'c', sessionId: 's', ts: 1 },
+    { type: 'start', schema_version: 1, gameId: 'g', campaignId: 'c', sessionId: 's', ts: 1 },
+    { type: 'start', schema_version: '2', gameId: 'g', campaignId: 'c', sessionId: 's', ts: 1 },
   ];
   const fails = [];
   good.forEach((e, i) => { const r = validateEvent(e); if (r.length) fails.push('good sample ' + i + ' rejected: ' + r.join(', ')); });
@@ -102,6 +108,8 @@ async function main(root) {
     if (name.includes('/test/')) continue;
     const text = await readFile(p, 'utf8');
     const hits = OLD_PATTERNS.filter(([re]) => re.test(text)).map(([, why]) => why);
+    // A page that posts events must stamp them with schema_version "1".
+    if (/post\("\/events"/.test(text) && !/schema_version\s*:\s*["']1["']/.test(text)) hits.push('posts /events without schema_version "1"');
     if (!hits.length) continue;
     const line = name + ': ' + hits.join('; ');
     if (LEGACY.has(name)) warnings.push(line + ' (legacy)'); else failures.push(line);

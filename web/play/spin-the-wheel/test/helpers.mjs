@@ -1,6 +1,6 @@
 // Shared helpers for the Spin the Wheel browser tests.
 // They open the real index.html in headless Chromium and talk to its built-in mock API
-// (MODULE 2) with the same event envelope the game sends: gameId and integer ts (config v1).
+// (MODULE 2) with the same event envelope the game sends: schema_version "1", gameId and integer ts (config v1).
 // Math.random and Date.now are made controllable before the page loads, so a test can pick
 // which wheel entry the prize engine lands on and what time it is in Cairo.
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -55,7 +55,7 @@ export function apiPlay(page) {
     const post = (p, body) => fetch(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
     await post('/leads', { campaignId: CAMPAIGN_ID, gameId: GAME_ID, sessionId, ts: Date.now(), consent: true, termsVersion: 'terms_2026_12' });
     window.__calls = 0;
-    const r = await post('/events', { type: 'score', gameId: GAME_ID, campaignId: CAMPAIGN_ID, sessionId, ts: Date.now(), value: 1 });
+    const r = await post('/events', { type: 'score', schema_version: '1', gameId: GAME_ID, campaignId: CAMPAIGN_ID, sessionId, ts: Date.now(), value: 1 });
     return { prizeId: r.prizeId, voucherCode: r.voucherCode, capped: r.capped, randCalls: window.__calls };
   }, { GAME_ID, CAMPAIGN_ID });
 }
@@ -80,6 +80,7 @@ export async function uiPlay(page) {
 
 export function assertEnvelope(assert, ev) {
   assert.ok(ev, 'a prize event was sent');
+  assert.equal(ev.schema_version, '1', 'schema_version is "1"');
   assert.equal(ev.gameId, GAME_ID);
   assert.equal(ev.campaignId, CAMPAIGN_ID);
   assert.ok(Number.isInteger(ev.ts), 'ts is an integer epoch ms: ' + ev.ts);

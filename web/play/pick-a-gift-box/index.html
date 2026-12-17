@@ -286,8 +286,8 @@ lead(f){return post("/leads",{campaignId:CONFIG.campaignId,gameId:CONFIG.gameId,
 /* One draw per session. The server decides; the page only shows the result. */
 draw(){
 if(session.draw)return session.draw;
-Store.set(KEY,"1");
-session.draw=send("score",{value:1}).then(r=>({prizeId:r.prizeId||null,voucherCode:r.voucherCode||null,capped:!!r.capped}))
+/* Mark the device as played only once the server has drawn: a failed draw must not lock the player out. */
+session.draw=send("score",{value:1}).then(r=>{Store.set(KEY,"1");return{prizeId:r.prizeId||null,voucherCode:r.voucherCode||null,capped:!!r.capped}})
 .catch(e=>{session.draw=null;throw e});
 return session.draw},
 async complete(res){

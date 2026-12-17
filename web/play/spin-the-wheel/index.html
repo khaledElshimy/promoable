@@ -285,8 +285,9 @@ try{await send("start")}catch(e){session=null;throw e}},
 lead(f){return post("/leads",{campaignId:CONFIG.campaignId,gameId:CONFIG.gameId,sessionId:session.id,ts:Date.now(),name:f.name,phone:f.phone,consent:true,termsVersion:CONFIG.termsVersion,marketing:!!f.marketing})},
 spin(){
 if(session.spin)return session.spin;
-session.spinning=true;localStorage.setItem(KEY,"1");
-session.spin=send("score",{value:1}).then(r=>({prizeId:r.prizeId||null,voucherCode:r.voucherCode||null,capped:!!r.capped}))
+/* Mark the device as played only once the server has drawn: a failed draw must not lock the player out. */
+session.spinning=true;
+session.spin=send("score",{value:1}).then(r=>{localStorage.setItem(KEY,"1");return{prizeId:r.prizeId||null,voucherCode:r.voucherCode||null,capped:!!r.capped}})
 .catch(e=>{session.spin=null;throw e}).finally(()=>{session.spinning=false});
 return session.spin},
 async complete(res){

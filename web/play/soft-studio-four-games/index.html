@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Four games as modules: Soft Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* Soft Studio skin: placeholder values until Laila's tokens file is committed */
+:root{--bg:#FBF6F1;--surface:#fff;--ink:#2E2A3B;--muted:#77718A;--primary:#7C6CF2;--peach:#FFB4A2;--mint:#9FDFCB;--butter:#FFE29A;--sky:#A9D2FF;--lilac:#E6DDFB;--line:#ECE4F5;--r:22px;--shadow:0 10px 30px rgba(124,108,242,.15)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Nunito,Tajawal,system-ui,sans-serif}
+html[dir=rtl] body{font-family:Tajawal,Nunito,system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:18px 20px;max-width:1000px;margin:auto}
+h1{font-size:20px;margin:0}.sub{font-size:13px;color:var(--muted)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab,.btn,.lang{border:0;border-radius:999px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}
+.tab{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.tab[aria-pressed=true]{background:var(--primary);color:#fff}
+.lang{background:var(--butter);color:var(--ink)}
+main{max-width:1000px;margin:auto;padding:0 20px 40px;display:grid;grid-template-columns:1fr 300px;gap:20px}
+@media(max-width:820px){main{grid-template-columns:1fr}}
+.stage{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:28px;min-height:540px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:16px}
+.stage h2{margin:0;font-size:26px}
+.btn{background:var(--primary);color:#fff;padding:14px 30px;font-size:17px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:var(--line);color:var(--ink);font-size:14px;padding:10px 18px}
+form{width:100%;max-width:360px;display:grid;gap:12px;text-align:start}
+label{font-weight:700;font-size:14px}
+input[type=text],input[type=email]{width:100%;padding:12px 14px;border:2px solid var(--line);border-radius:14px;font:inherit;margin-top:4px}
+input:focus{outline:none;border-color:var(--primary)}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:400}
+.check input{margin-top:3px;width:18px;height:18px;accent-color:var(--primary);flex:none}
+.err{color:#B4380C;font-size:13px;min-height:16px}
+.code{font-size:26px;font-weight:800;letter-spacing:2px;background:var(--butter);padding:12px 22px;border-radius:14px;direction:ltr}
+.muted{color:var(--muted);margin:0}
+aside{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:18px;font-size:12px}
+aside h2{font-size:15px;margin:0 0 4px}
+#log{font-family:ui-monospace,Menlo,monospace;white-space:pre-wrap;max-height:480px;overflow:auto;direction:ltr;text-align:left;margin-top:10px}
+#log div{border-bottom:1px solid var(--line);padding:6px 0}
+.wheel-wrap{position:relative;width:min(300px,78vw);aspect-ratio:1}
+.wheel-wrap canvas{width:100%;height:100%;border-radius:50%;box-shadow:var(--shadow);transition:transform 4.2s cubic-bezier(.17,.67,.12,1)}
+.pointer{position:absolute;top:-8px;left:50%;transform:translateX(-50%);border-left:14px solid transparent;border-right:14px solid transparent;border-top:26px solid var(--ink);z-index:2}
+.scratch{position:relative;width:min(320px,80vw);aspect-ratio:5/3;border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
+.scratch .under{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--mint);font-size:24px;font-weight:800}
+.scratch canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.row{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;padding-top:40px}
+.box{width:100px;height:100px;position:relative;cursor:pointer;border:0;background:none;padding:0;transition:transform .2s}
+.box:hover:not(:disabled){transform:translateY(-4px)}
+.box .body{position:absolute;bottom:0;left:8px;right:8px;height:66px;border-radius:12px;background:var(--peach)}
+.box .ribbon{position:absolute;left:50%;top:12px;bottom:0;width:12px;margin-left:-6px;background:var(--butter)}
+.box .lid{position:absolute;top:10px;left:0;right:0;height:26px;border-radius:10px;background:var(--primary);transition:transform .6s}
+.box .tag{position:absolute;bottom:110px;left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:800;background:var(--butter);padding:6px 12px;border-radius:999px;opacity:0;transition:opacity .4s .4s}
+.box.open .lid{transform:translateY(-36px) rotate(-18deg)}.box.open .tag{opacity:1}
+.box:disabled:not(.open),.card:disabled:not(.flipped){opacity:.5}
+.card{width:96px;height:136px;perspective:700px;border:0;background:none;padding:0;cursor:pointer}
+.card .inner{position:relative;display:block;width:100%;height:100%;transition:transform .7s;transform-style:preserve-3d}
+.card.flipped .inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border-radius:14px;backface-visibility:hidden;-webkit-backface-visibility:hidden;font-weight:800;padding:8px;box-shadow:var(--shadow)}
+.face.back{background:var(--primary);color:#fff;font-size:34px}
+.face.front{background:var(--sky);transform:rotateY(180deg);font-size:15px}
+</style>
+</head>
+<body>
+<header>
+ <div><h1 id="title"></h1><div class="sub">Sprint 75 · 4 modules · gameId on every event</div></div>
+ <nav class="tabs" id="tabs"></nav>
+ <button class="lang" id="lang"></button>
+</header>
+<main>
+ <section class="stage" id="stage" aria-live="polite"></section>
+ <aside><h2 id="evh"></h2><div class="sub" id="evn"></div><div id="log"></div></aside>
+</main>
+<script>
+/* ==== MODULE: engine/core.js (i18n, config v1, events, mock prize engine) ==== */
+const T={en:{title:'Soft Studio games',lang:'العربية',wheel:'Wheel',scratch:'Scratch card',gift:'Gift box',flip:'Card flip',introH:'Play and win',introP:'Play a short game for a chance to win a prize.',start:'Start',leadH:'Your details',name:'Name',email:'Email',terms:'I accept the terms and the privacy policy (required).',mkt:'Send me offers by email (optional).',cont:'Continue',errName:'Please enter your name.',errEmail:'Please enter a valid email.',errTerms:'Please accept the terms to play.',spin:'Spin',wheelP:'Spin the wheel.',scratchP:'Scratch the card to reveal your prize.',reveal:'Reveal all',giftP:'Pick a gift box.',flipP:'Pick a card.',winH:'You won!',loseH:'Not this time',code:'Your voucher code',loseP:'Thanks for playing. Better luck next time.',next:'Continue',thanksH:'Thank you',thanksP:'Your entry is saved.',again:'Play again',events:'Event log',evNote:'start, lead, score, finish, prize. Each carries gameId.'},
+ar:{title:'ألعاب سوفت ستوديو',lang:'English',wheel:'عجلة الحظ',scratch:'بطاقة الكشط',gift:'صندوق الهدايا',flip:'اقلب البطاقة',introH:'العب واربح',introP:'العب لعبة قصيرة لفرصة الفوز بجائزة.',start:'ابدأ',leadH:'بياناتك',name:'الاسم',email:'البريد الإلكتروني',terms:'أوافق على الشروط وسياسة الخصوصية (إلزامي).',mkt:'أرسلوا لي العروض بالبريد الإلكتروني (اختياري).',cont:'متابعة',errName:'من فضلك اكتب اسمك.',errEmail:'من فضلك اكتب بريدًا إلكترونيًا صحيحًا.',errTerms:'من فضلك وافق على الشروط للعب.',spin:'لف العجلة',wheelP:'لف العجلة.',scratchP:'اكشط البطاقة لتظهر جائزتك.',reveal:'اكشف الكل',giftP:'اختر صندوق هدية.',flipP:'اختر بطاقة.',winH:'مبروك! لقد فزت',loseH:'حظ أوفر المرة القادمة',code:'كود القسيمة',loseP:'شكرًا للعب.',next:'متابعة',thanksH:'شكرًا لك',thanksP:'تم حفظ مشاركتك.',again:'العب مرة أخرى',events:'سجل الأحداث',evNote:'كل حدث يحمل gameId.'}};
+const State={lang:'en',game:'wheel',screen:'intro',result:null,lead:null};
+const t=k=>T[State.lang][k];
+const CONFIG={version:1,campaignId:'cmp_soft_studio_preview',consentVersion:'terms_2026_12',prizes:[
+ {id:'p_coffee',label:{en:'Free coffee',ar:'قهوة مجانية'},odds:20,capPerDay:30,color:'#FFB4A2'},
+ {id:'p_20off',label:{en:'20% off',ar:'خصم ٢٠٪'},odds:25,capPerDay:50,color:'#9FDFCB'},
+ {id:'p_ship',label:{en:'Free delivery',ar:'توصيل مجاني'},odds:15,capPerDay:20,color:'#FFE29A'},
+ {id:'p_100',label:{en:'EGP 100 voucher',ar:'قسيمة ١٠٠ جنيه'},odds:5,capPerDay:5,color:'#A9D2FF'},
+ {id:'none',label:{en:'Try again',ar:'حاول مجددًا'},odds:35,capPerDay:null,color:'#E6DDFB'}]};
+const PrizeEngine={
+ key(){return 'ss_caps_'+new Date().toISOString().slice(0,10)},
+ used(){try{return JSON.parse(localStorage.getItem(this.key()))||{}}catch(e){return {}}},
+ draw(){const u=this.used();const pool=CONFIG.prizes.filter(p=>p.capPerDay==null||(u[p.id]||0)<p.capPerDay);
+  let r=Math.random()*pool.reduce((s,p)=>s+p.odds,0),pick=pool[pool.length-1];
+  for(const p of pool){if((r-=p.odds)<0){pick=p;break}}
+  if(pick.id!=='none'){u[pick.id]=(u[pick.id]||0)+1;try{localStorage.setItem(this.key(),JSON.stringify(u))}catch(e){}}
+  return {prize:pick,code:pick.id==='none'?null:this.code()}},
+ code(){const a='ABCDEFGHJKMNPQRSTUVWXYZ23456789',b=new Uint32Array(8);crypto.getRandomValues(b);let c='SS-';for(let i=0;i<8;i++){c+=a[b[i]%a.length];if(i===3)c+='-'}return c}};
+const Events={session:'s_'+Math.random().toString(36).slice(2,10),
+ emit(type,gameId,data){if(!gameId)throw new Error('gameId missing');
+  const e={event:type,gameId,campaignId:CONFIG.campaignId,sessionId:this.session,lang:State.lang,ts:new Date().toISOString(),data:data||{}};
+  const d=document.createElement('div');d.textContent=JSON.stringify(e,null,1);const log=document.getElementById('log');log.prepend(d);while(log.children.length>25)log.lastChild.remove();return e}};
+const Games={};
+/* ==== END MODULE: engine/core.js ==== */
+
+/* ==== MODULE: games/wheel.js ==== */
+Games.wheel={id:'wheel',mount(el,res,done){
+ const P=CONFIG.prizes,n=P.length,seg=360/n,L=State.lang;
+ el.innerHTML=`<p class="muted">${t('wheelP')}</p><div class="wheel-wrap"><div class="pointer"></div><canvas width="600" height="600"></canvas></div><button class="btn">${t('spin')}</button>`;
+ const cv=el.querySelector('canvas'),c=cv.getContext('2d'),btn=el.querySelector('button');
+ const draw=()=>{c.clearRect(0,0,600,600);P.forEach((p,i)=>{const a0=(i*seg-90)*Math.PI/180,a1=a0+seg*Math.PI/180;
+  c.beginPath();c.moveTo(300,300);c.arc(300,300,296,a0,a1);c.closePath();c.fillStyle=p.color;c.fill();c.strokeStyle='#fff';c.lineWidth=6;c.stroke();
+  c.save();c.translate(300,300);c.rotate((a0+a1)/2);c.textAlign='right';c.fillStyle='#2E2A3B';c.font='800 30px '+(L==='ar'?'Tajawal':'Nunito');c.fillText(p.label[L],272,10);c.restore()});
+  c.beginPath();c.arc(300,300,40,0,7);c.fillStyle='#fff';c.fill()};
+ draw();(document.fonts?document.fonts.ready:Promise.resolve()).then(draw);
+ btn.onclick=()=>{btn.disabled=true;const i=P.findIndex(p=>p.id===res.prize.id);
+  const deg=360*6-(i+.5)*seg+(Math.random()-.5)*seg*.6;cv.style.transform=`rotate(${deg}deg)`;setTimeout(done,4500)};
+}};
+/* ==== END MODULE: games/wheel.js ==== */
+
+/* ==== MODULE: games/scratch-card.js ==== */
+Games.scratch={id:'scratch',mount(el,res,done){
+ el.innerHTML=`<p class="muted">${t('scratchP')}</p><div class="scratch"><div class="under">${res.prize.label[State.lang]}</div><canvas width="600" height="360"></canvas></div><button class="btn ghost">${t('reveal')}</button>`;
+ const cv=el.querySelector('canvas'),c=cv.getContext('2d'),all=el.querySelector('button');
+ const g=c.createLinearGradient(0,0,600,360);g.addColorStop(0,'#C9C0F7');g.addColorStop(1,'#E6DDFB');c.fillStyle=g;c.fillRect(0,0,600,360);
+ c.fillStyle='#7C6CF2';c.font='800 40px Nunito';c.textAlign='center';c.fillText('★  ★  ★',300,195);
+ let down=false,over=false,moves=0;
+ const finish=()=>{if(over)return;over=true;all.disabled=true;cv.style.transition='opacity .5s';cv.style.opacity=0;setTimeout(done,900)};
+ const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*360/r.height]};
+ const check=()=>{const d=c.getImageData(0,0,600,360).data;let k=0;for(let i=3;i<d.length;i+=64)if(d[i]===0)k++;if(k/(d.length/64)>.5)finish()};
+ const rub=e=>{if(!down||over)return;const[x,y]=pos(e);c.globalCompositeOperation='destination-out';c.beginPath();c.arc(x,y,36,0,7);c.fill();if(++moves%8===0)check()};
+ cv.addEventListener('pointerdown',e=>{down=true;cv.setPointerCapture(e.pointerId);rub(e)});
+ cv.addEventListener('pointermove',rub);
+ cv.addEventListener('pointerup',()=>{down=false;check()});
+ cv.addEventListener('pointercancel',()=>down=false);
+ all.onclick=finish;
+}};
+/* ==== END MODULE: games/scratch-card.js ==== */
+
+/* ==== MODULE: games/gift-box.js ==== */
+Games.gift={id:'gift',mount(el,res,done){
+ el.innerHTML=`<p class="muted">${t('giftP')}</p><div class="row">${[1,2,3].map(i=>`<button class="box" aria-label="${t('gift')} ${i}"><span class="body"></span><span class="ribbon"></span><span class="lid"></span><span class="tag"></span></button>`).join('')}</div>`;
+ const boxes=[...el.querySelectorAll('.box')];
+ boxes.forEach(b=>b.onclick=()=>{boxes.forEach(x=>x.disabled=true);b.querySelector('.tag').textContent=res.prize.label[State.lang];b.classList.add('open');setTimeout(done,1500)});
+}};
+/* ==== END MODULE: games/gift-box.js ==== */
+
+/* ==== MODULE: games/card-flip.js ==== */
+Games.flip={id:'flip',mount(el,res,done){
+ el.innerHTML=`<p class="muted">${t('flipP')}</p><div class="row">${[1,2,3,4].map(i=>`<button class="card" aria-label="${t('flip')} ${i}"><span class="inner"><span class="face back">?</span><span class="face front"></span></span></button>`).join('')}</div>`;
+ const cards=[...el.querySelectorAll('.card')];
+ cards.forEach(cd=>cd.onclick=()=>{cards.forEach(x=>x.disabled=true);cd.querySelector('.front').textContent=res.prize.label[State.lang];cd.classList.add('flipped');setTimeout(done,1400)});
+}};
+/* ==== END MODULE: games/card-flip.js ==== */
+
+/* ==== MODULE: screens/shared.js (intro, lead form, prize reveal, thank-you) ==== */
+const Screens={
+ intro(el){el.innerHTML=`<h2>${t('introH')}</h2><p class="muted">${t('introP')}</p><button class="btn">${t('start')}</button>`;
+  el.querySelector('button').onclick=()=>{Events.emit('start',State.game);go('lead')}},
+ lead(el){el.innerHTML=`<h2>${t('leadH')}</h2><form novalidate>
+  <label>${t('name')}<input type="text" name="n" autocomplete="name"></label>
+  <label>${t('email')}<input type="email" name="e" autocomplete="email" dir="ltr"></label>
+  <label class="check"><input type="checkbox" name="terms"><span>${t('terms')}</span></label>
+  <label class="check"><input type="checkbox" name="mkt"><span>${t('mkt')}</span></label>
+  <div class="err" role="alert"></div><button class="btn" type="submit">${t('cont')}</button></form>`;
+  const f=el.querySelector('form'),err=f.querySelector('.err');
+  f.onsubmit=ev=>{ev.preventDefault();
+   if(!f.n.value.trim())return err.textContent=t('errName');
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.e.value.trim()))return err.textContent=t('errEmail');
+   if(!f.terms.checked)return err.textContent=t('errTerms');
+   State.lead={consentVersion:CONFIG.consentVersion,termsAccepted:true,marketingOptIn:f.mkt.checked};
+   Events.emit('lead',State.game,State.lead);State.result=PrizeEngine.draw();go('game')}},
+ game(el){Games[State.game].mount(el,State.result,()=>{const r=State.result,won=r.prize.id!=='none';
+  Events.emit('score',State.game,{score:won?1:0});Events.emit('finish',State.game,{});
+  Events.emit('prize',State.game,{prizeId:r.prize.id,won,voucherIssued:!!r.code});go('reveal')})},
+ reveal(el){const r=State.result,won=r.prize.id!=='none';
+  el.innerHTML=won?`<h2>${t('winH')}</h2><p style="font-size:22px;font-weight:800;margin:0">${r.prize.label[State.lang]}</p><p class="muted">${t('code')}</p><div class="code">${r.code}</div><button class="btn">${t('next')}</button>`
+   :`<h2>${t('loseH')}</h2><p class="muted">${t('loseP')}</p><button class="btn">${t('next')}</button>`;
+  el.querySelector('button').onclick=()=>go('thanks')},
+ thanks(el){el.innerHTML=`<h2>${t('thanksH')}</h2><p class="muted">${t('thanksP')}</p><button class="btn">${t('again')}</button>`;
+  el.querySelector('button').onclick=()=>{State.result=null;go('intro')}}};
+/* ==== END MODULE: screens/shared.js ==== */
+
+/* ==== MODULE: app/shell.js ==== */
+function go(s){State.screen=s;render()}
+function render(){
+ const h=document.documentElement;h.lang=State.lang;h.dir=State.lang==='ar'?'rtl':'ltr';
+ document.getElementById('title').textContent=t('title');document.getElementById('lang').textContent=t('lang');
+ document.getElementById('evh').textContent=t('events');document.getElementById('evn').textContent=t('evNote');
+ const tabs=document.getElementById('tabs');tabs.innerHTML='';
+ ['wheel','scratch','gift','flip'].forEach(id=>{const b=document.createElement('button');b.className='tab';b.textContent=t(id);
+  b.setAttribute('aria-pressed',State.game===id);b.onclick=()=>{State.game=id;State.result=null;go('intro')};tabs.append(b)});
+ if(State.screen==='game'&&!State.result)State.screen='intro';
+ const st=document.getElementById('stage');st.innerHTML='';Screens[State.screen](st)}
+document.getElementById('lang').onclick=()=>{State.lang=State.lang==='en'?'ar':'en';render()};
+render();
+/* ==== END MODULE: app/shell.js ==== */
+</script>
+</body>
+</html>

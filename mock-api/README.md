@@ -16,7 +16,7 @@ There is no real API yet. Nothing a player sends on staging leaves the browser.
 - **It keeps nothing.** Leads, events, daily cap counts and issued voucher codes are held in memory and are lost when the page reloads. Daily caps therefore restart on every reload, not only at 00:00 Cairo time.
 - **It is not secret.** Prize weights, daily caps and the draw run in the page, so anyone can read them. Fine for staging; never for a live campaign.
 - **There are no real voucher pools.** A code is made up on each win: a game prefix (`SPN-`, `SCR-`, `FLP-`, `GFT-`) and 8 characters, unique within one page load. A pool never runs out.
-- **One play per person is per device only.** The page sets `played:<campaignId>` in localStorage. The "Reset demo" button in the QA panel clears it.
+- **One play per person is per device only.** The page sets `played:<campaignId>` in localStorage. The "Reset demo" button in the QA panel clears it (open the game with `?qa=1`).
 - **It does not load campaign files.** Each page has its config written into its source. `mock-api/campaign-demo-spin.json` is served on Pages and linked from the staging home page for reference; the shared-engine tests check that it is valid config v1 and matches `config/campaign-demo-spin.json`. No game fetches it.
 
 ## POST /leads
@@ -51,7 +51,7 @@ Every event answers 400 if `campaignId` or `gameId` is not the page's, `type` is
 
 ## Looking at what was sent (QA)
 
-- Open **QA event log** under the game: every post is listed there, with the phone number masked.
+- Open the game with `?qa=1` (for example `play/spin-the-wheel/?locale=ar&qa=1`), then **QA event log** under the game: every post is listed there, with the phone number masked.
 - In the browser console: `MockAPI.store` (accepted events) and `MockAPI.leads` (accepted leads).
 
 ## Moving to a real API

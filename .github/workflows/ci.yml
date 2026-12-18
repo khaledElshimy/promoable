@@ -31,4 +31,6 @@ jobs:
             echo "== $dir"
             (cd "$dir" && NODE_PATH="$GITHUB_WORKSPACE/node_modules" npm test)
           done
+      - name: Event naming (config v1, event schema version 1)
+        run: node scripts/check-event-naming.mjs
 # No auto-merge. Merges happen only by a reviewer after QA.

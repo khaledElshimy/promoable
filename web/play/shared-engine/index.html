@@ -99,6 +99,7 @@ small{color:var(--mut)}
   var TERMS_VERSION = 'terms_2026_12';
   var TIMEZONE = 'Africa/Cairo';
   var NONE = 'none';
+  var SCHEMA_VERSION = '1'; /* event schema version, sent as schema_version on every event */
   var HEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
   var DAY_FMT = new Intl.DateTimeFormat('en-CA', { timeZone: TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
 
@@ -213,11 +214,11 @@ small{color:var(--mut)}
 
   /* The "prize" event payload from config v1. */
   function prizeEvent(base, result) {
-    return { type: 'prize', gameId: base.gameId, campaignId: base.campaignId, sessionId: base.sessionId,
+    return { type: 'prize', schema_version: SCHEMA_VERSION, gameId: base.gameId, campaignId: base.campaignId, sessionId: base.sessionId,
       ts: Math.trunc(base.ts != null ? base.ts : Date.now()), prizeId: result.prizeId || NONE, capped: !!result.capped };
   }
 
-  return { TERMS_VERSION: TERMS_VERSION, TIMEZONE: TIMEZONE, NONE: NONE, cairoDayKey: cairoDayKey,
+  return { TERMS_VERSION: TERMS_VERSION, TIMEZONE: TIMEZONE, NONE: NONE, SCHEMA_VERSION: SCHEMA_VERSION, cairoDayKey: cairoDayKey,
     validateConfig: validateConfig, createPrizeEngine: createPrizeEngine, prizeEvent: prizeEvent };
 });
 /* END shared-engine/prize-engine.js */

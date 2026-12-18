@@ -70,6 +70,7 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border:1px solid var(--
   var TERMS_VERSION = 'terms_2026_12';
   var TIMEZONE = 'Africa/Cairo';
   var NONE = 'none';
+  var SCHEMA_VERSION = '1'; /* event schema version, sent as schema_version on every event */
   var HEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
   var DAY_FMT = new Intl.DateTimeFormat('en-CA', { timeZone: TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
 
@@ -184,11 +185,11 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border:1px solid var(--
 
   /* The "prize" event payload from config v1. */
   function prizeEvent(base, result) {
-    return { type: 'prize', gameId: base.gameId, campaignId: base.campaignId, sessionId: base.sessionId,
+    return { type: 'prize', schema_version: SCHEMA_VERSION, gameId: base.gameId, campaignId: base.campaignId, sessionId: base.sessionId,
       ts: Math.trunc(base.ts != null ? base.ts : Date.now()), prizeId: result.prizeId || NONE, capped: !!result.capped };
   }
 
-  return { TERMS_VERSION: TERMS_VERSION, TIMEZONE: TIMEZONE, NONE: NONE, cairoDayKey: cairoDayKey,
+  return { TERMS_VERSION: TERMS_VERSION, TIMEZONE: TIMEZONE, NONE: NONE, SCHEMA_VERSION: SCHEMA_VERSION, cairoDayKey: cairoDayKey,
     validateConfig: validateConfig, createPrizeEngine: createPrizeEngine, prizeEvent: prizeEvent };
 });
 /* END shared-engine/prize-engine.js */
@@ -233,6 +234,7 @@ const bad=m=>({status:400,body:{error:m}});
 if(!b||b.campaignId!==SERVER_CONFIG.campaignId)return bad("unknown campaign");
 if(b.gameId!==SERVER_CONFIG.gameId)return bad("gameId is required");
 if(!TYPES.includes(b.type))return bad("unknown event type");
+if(b.schema_version!=="1")return bad("schema_version must be \"1\"");
 if(!b.sessionId||!Number.isInteger(b.ts))return bad("invalid envelope");
 const s=sessions[b.sessionId]=sessions[b.sessionId]||{};
 if(b.type==="score"){
@@ -245,6 +247,7 @@ if(!s.result||(s.result.prizeId||"none")!==b.prizeId||s.result.capped!==b.capped
 store.push(b);return{status:200,body:{ok:true}}}
 function handleLead(b){
 if(!b||b.campaignId!==SERVER_CONFIG.campaignId||!b.sessionId)return{status:400,body:{error:"invalid lead"}};
+if(b.schema_version!=="1")return{status:400,body:{error:"schema_version must be \"1\""}};
 if(b.termsVersion!==SERVER_CONFIG.termsVersion||b.consent!==true)return{status:400,body:{error:"consent version"}};
 (sessions[b.sessionId]=sessions[b.sessionId]||{}).lead=true;leads.push(b);return{status:200,body:{ok:true}}}
 const realFetch=window.fetch.bind(window);
@@ -273,7 +276,7 @@ if(!r.ok)throw new Error("HTTP "+r.status);
 return r.json()}
 function send(type,extra){
 if(!session)throw new Error("no active session");
-return post("/events",Object.assign({type,gameId:CONFIG.gameId,campaignId:CONFIG.campaignId,sessionId:session.id,ts:Date.now(),locale:I18N.locale},extra||{}))}
+return post("/events",Object.assign({type,schema_version:"1",gameId:CONFIG.gameId,campaignId:CONFIG.campaignId,sessionId:session.id,ts:Date.now(),locale:I18N.locale},extra||{}))}
 return{
 hasPlayed:()=>Store.get(KEY)==="1",
 busy:()=>!!(session&&session.busy),
@@ -282,7 +285,7 @@ async begin(){
 if(session)return;
 session={id:newId(),t0:Date.now(),draw:null,busy:false};
 try{await send("start")}catch(e){session=null;throw e}},
-lead(f){return post("/leads",{campaignId:CONFIG.campaignId,gameId:CONFIG.gameId,sessionId:session.id,ts:Date.now(),name:f.name,phone:f.phone,consent:true,termsVersion:CONFIG.termsVersion,marketing:!!f.marketing})},
+lead(f){return post("/leads",{schema_version:"1",campaignId:CONFIG.campaignId,gameId:CONFIG.gameId,sessionId:session.id,ts:Date.now(),name:f.name,phone:f.phone,consent:true,termsVersion:CONFIG.termsVersion,marketing:!!f.marketing})},
 /* One draw per session. The server decides; the page only shows the result. */
 draw(){
 if(session.draw)return session.draw;

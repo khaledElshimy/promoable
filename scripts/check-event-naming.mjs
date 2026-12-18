@@ -42,6 +42,8 @@ export const LEGACY = new Set([
   'web/play/soft-studio-arcade/index.html',
   'web/play/spin-the-wheel/modules-5-6/index.html',
   'web/play/spin-the-wheel/modules-3-4/index.html',
+  // From main (PRs #17 and #18, merged into develop by #36). Logs events on the page only.
+  'web/play/soft-studio-four-games/index.html',
 ]);
 const LEGACY_CONFIGS = new Set(['config/campaign-demo-instant.json']);
 

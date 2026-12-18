@@ -69,6 +69,7 @@ Still on old names, must move to version 1 before they count as games:
 - web/play/soft-studio-arcade/index.html: event, game, campaign, ISO ts, data wrapper, no sessionId.
 - web/play/spin-the-wheel/modules-5-6/index.html: event, no gameId, ISO ts, data wrapper (older wheel modules).
 - web/play/spin-the-wheel/modules-3-4/index.html: queues type and data only.
+- web/play/soft-studio-four-games/index.html (from main, merged into develop by #36): event instead of type, ISO ts, data wrapper, lang instead of locale. It only logs events on the page; it sends nothing.
 - config/campaign-demo-instant.json: uses schema_version and game; config v1 uses configVersion and gameId.
 
 ## Example prize

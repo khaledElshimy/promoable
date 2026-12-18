@@ -68,9 +68,18 @@ async function play(page) {
     if (typeof prize.capped !== 'boolean' || !prize.prizeId) fail('prize event shape');
     const sw = await page.evaluate(() => document.documentElement.scrollWidth);
     if (sw > 390) fail('horizontal scroll ' + sw);
+    // After a reload there is no Start button. A winner sees the same prize and code again;
+    // anyone else sees "already played".
     await page.reload();
-    const again = await page.locator('.card p').first().textContent();
-    if (!/already|من قبل/.test(again)) fail('replay not blocked: ' + again);
+    await page.waitForSelector('#app .card');
+    if (await page.locator('#go').count()) fail('replay not blocked: Start button shown');
+    if (won) {
+      const codeAgain = await page.locator('.code').textContent().catch(() => null);
+      if (codeAgain !== code) fail('prize not shown again after reload: ' + codeAgain);
+    } else {
+      const again = await page.locator('.card p').first().textContent();
+      if (!/already|من قبل/.test(again)) fail('replay not blocked: ' + again);
+    }
     if (errors.length) fail('script errors: ' + errors.join(' | '));
     console.log(locale + ': ' + (won ? 'won ' + prize.prizeId + ' ' + code : 'no prize') + ', events ' + order + ', scrollWidth ' + sw + ', errors ' + errors.length);
     await ctx.close();

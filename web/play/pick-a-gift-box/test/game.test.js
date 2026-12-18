@@ -94,7 +94,7 @@ test('empty voucher pool gives "none", capped', () => {
 
 test('prize event has the v1 envelope', () => {
   const ev = PE.prizeEvent({ gameId: config.gameId, campaignId: config.campaignId, sessionId: 's', ts: 1765000000000.7 }, { prizeId: 'p1', capped: false });
-  assert.deepEqual(ev, { type: 'prize', gameId: 'pick-a-gift-box', campaignId: config.campaignId, sessionId: 's', ts: 1765000000000, prizeId: 'p1', capped: false });
+  assert.deepEqual(ev, { type: 'prize', schema_version: '1', gameId: 'pick-a-gift-box', campaignId: config.campaignId, sessionId: 's', ts: 1765000000000, prizeId: 'p1', capped: false });
 });
 
 test('page uses the Soft Studio tokens and supports right-to-left', () => {

@@ -199,7 +199,7 @@ test('top-level config v1 fields are validated', () => {
 
 test('prize event follows config v1: type, gameId, integer ts, prizeId or "none", capped', () => {
   const ev = PE.prizeEvent({ gameId: 'g', campaignId: 'c', sessionId: 's', ts: 1765800000000.7 }, { prizeId: null, capped: true });
-  assert.deepEqual(ev, { type: 'prize', gameId: 'g', campaignId: 'c', sessionId: 's', ts: 1765800000000, prizeId: 'none', capped: true });
+  assert.deepEqual(ev, { type: 'prize', schema_version: '1', gameId: 'g', campaignId: 'c', sessionId: 's', ts: 1765800000000, prizeId: 'none', capped: true });
 });
 
 test('config/campaign-demo-spin.json is valid config v1', () => {

@@ -1,4 +1,4 @@
-// Fix 2: noPrizeWeight gives a real "no prize" share, shown on the "Try again" segment.
+// Fix 2: noPrizeWeight gives a real "no prize" share, shown on the "Better luck next time" segment.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { skip, openPage, setRand, apiPlay, uiPlay, assertEnvelope, RAND } from './helpers.mjs';

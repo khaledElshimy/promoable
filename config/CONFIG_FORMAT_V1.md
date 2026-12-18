@@ -12,6 +12,7 @@ One JSON file per campaign. Every game reads this format. Any change needs a new
 - startDate, endDate: ISO 8601 with timezone, Africa/Cairo
 - termsVersion: "terms_2026_12"
 - leadForm: { fields: [name, phone, email], consentText, consentRequired: true }
+- legal: optional. { termsUrl: { en, ar }, privacyUrl: { en, ar } }, https addresses of the terms and the privacy policy for termsVersion. The lead form shows them as links under the consent boxes. A missing or non-https address shows no link.
 
 ## Prizes
 Each prize:

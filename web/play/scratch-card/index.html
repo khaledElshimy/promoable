@@ -39,8 +39,10 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border:1px solid var(--
 .code{font-family:Inter,monospace;font-size:24px;font-weight:700;letter-spacing:2px;border:2px dashed var(--prize);border-radius:var(--r-md);padding:12px;margin:8px 0 16px;direction:ltr;color:var(--text)}
 .won{color:var(--success)}
 .pick{font:inherit;border:0;padding:0;background:none;cursor:pointer;color:inherit}
-.qa{width:100%;max-width:480px;padding:0 16px 24px;font-size:12px;color:var(--muted)}
+.qa{display:none;width:100%;max-width:480px;padding:0 16px 24px;font-size:12px;color:var(--muted)}
 .qa pre{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);padding:8px;max-height:200px;overflow:auto;white-space:pre-wrap;direction:ltr;text-align:start}
+.qa-on .qa{display:block}
+.legal a{color:inherit}
 .qa button{font:inherit;font-size:12px;border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:4px 10px;cursor:pointer}
 .sc{position:relative;width:min(100%,300px);aspect-ratio:3/2;margin:8px auto 16px;border-radius:var(--r-md);background:var(--surface);box-shadow:var(--sh-card);display:grid;place-items:center;overflow:hidden;border:1px solid var(--border)}
 .sc b{font-size:22px;color:var(--primary);padding:12px}
@@ -211,8 +213,8 @@ if(!s.label||typeof s.label.en!=="string"||!s.label.en||typeof s.label.ar!=="str
 if(c&&Array.isArray(c.prizes)&&!c.prizes.some(s=>s&&s.id==="none"))e.push('prizes need a "none" entry for no-prize results');
 return e}
 const COMMON={
-en:{lang:"العربية",start:"Start",formTitle:"Your details",formSub:"We need these to send you your prize.",name:"Full name",phone:"Mobile number",terms:"I agree to the terms and the privacy policy.",marketing:"Send me offers and news (optional).",next:"Continue",errName:"Please enter your name.",errPhone:"Please enter a valid Egyptian mobile number.",errTerms:"Please accept the terms to play.",loading:"Getting your game ready…",won:"You won!",lost:"Not this time",code:"Your voucher code",copy:"Copy code",copied:"Copied",lostSub:"Thanks for playing. Better luck next time.",cont:"Continue",thanks:"Thank you!",thanksWon:"Your prize is saved. Show your voucher code at checkout.",thanksLost:"Thanks for taking part.",played:"You have already played this campaign on this device.",playedWon:"You have already played this campaign on this device. Here is your prize again.",errServer:"Something went wrong. Please try again.",retry:"Try again"},
-ar:{lang:"English",start:"ابدأ",formTitle:"بياناتك",formSub:"نحتاجها لنرسل لك جائزتك.",name:"الاسم الكامل",phone:"رقم الموبايل",terms:"أوافق على الشروط وسياسة الخصوصية.",marketing:"أرسلوا لي العروض والأخبار (اختياري).",next:"متابعة",errName:"من فضلك اكتب اسمك.",errPhone:"من فضلك اكتب رقم موبايل مصري صحيح.",errTerms:"من فضلك وافق على الشروط لتلعب.",loading:"نجهز لعبتك…",won:"مبروك! لقد ربحت",lost:"ليس هذه المرة",code:"رمز القسيمة",copy:"انسخ الرمز",copied:"تم النسخ",lostSub:"شكرًا للعب. حظًا أوفر المرة القادمة.",cont:"متابعة",thanks:"شكرًا لك!",thanksWon:"تم حفظ جائزتك. اعرض رمز القسيمة عند الدفع.",thanksLost:"شكرًا لمشاركتك.",played:"لقد لعبت هذه الحملة من قبل على هذا الجهاز.",playedWon:"لقد لعبت هذه الحملة من قبل على هذا الجهاز. هذه جائزتك مرة أخرى.",errServer:"حدث خطأ. حاول مرة أخرى.",retry:"حاول مرة أخرى"}};
+en:{lang:"العربية",start:"Start",formTitle:"Your details",formSub:"We need these to send you your prize.",name:"Full name",phone:"Mobile number",terms:"I agree to the terms and the privacy policy.",termsLink:"Terms",privacyLink:"Privacy policy",marketing:"Send me offers and news (optional).",next:"Continue",errName:"Please enter your name.",errPhone:"Please enter a valid Egyptian mobile number.",errTerms:"Please accept the terms to play.",loading:"Getting your game ready…",won:"You won!",lost:"Not this time",code:"Your voucher code",copy:"Copy code",copied:"Copied",lostSub:"Thanks for playing. Better luck next time.",cont:"Continue",thanks:"Thank you!",thanksWon:"Your prize is saved. Show your voucher code at checkout.",thanksLost:"Thanks for taking part.",played:"You have already played this campaign on this device.",playedWon:"You have already played this campaign on this device. Here is your prize again.",errServer:"Something went wrong. Please try again.",retry:"Try again"},
+ar:{lang:"English",start:"ابدأ",formTitle:"بياناتك",formSub:"نحتاجها لنرسل لك جائزتك.",name:"الاسم الكامل",phone:"رقم الموبايل",terms:"أوافق على الشروط وسياسة الخصوصية.",termsLink:"الشروط",privacyLink:"سياسة الخصوصية",marketing:"أرسلوا لي العروض والأخبار (اختياري).",next:"متابعة",errName:"من فضلك اكتب اسمك.",errPhone:"من فضلك اكتب رقم موبايل مصري صحيح.",errTerms:"من فضلك وافق على الشروط لتلعب.",loading:"نجهز لعبتك…",won:"مبروك! لقد ربحت",lost:"ليس هذه المرة",code:"رمز القسيمة",copy:"انسخ الرمز",copied:"تم النسخ",lostSub:"شكرًا للعب. حظًا أوفر المرة القادمة.",cont:"متابعة",thanks:"شكرًا لك!",thanksWon:"تم حفظ جائزتك. اعرض رمز القسيمة عند الدفع.",thanksLost:"شكرًا لمشاركتك.",played:"لقد لعبت هذه الحملة من قبل على هذا الجهاز.",playedWon:"لقد لعبت هذه الحملة من قبل على هذا الجهاز. هذه جائزتك مرة أخرى.",errServer:"حدث خطأ. حاول مرة أخرى.",retry:"حاول مرة أخرى"}};
 const GAME_TEXT={"en":{"title":"Scratch Card","pill":"1 card","intro":"Scratch the card for a chance to win coffee, discounts and more.","oneplay":"One card per person.","playTitle":"Scratch Card","playSub":"Scratch the silver area to reveal your prize","revealed":"{n}% revealed. The prize shows at 60%.","revealAll":"Reveal all","foil":"Scratch area. Drag to scratch, or use Reveal all."},"ar":{"title":"امسح واربح","pill":"بطاقة واحدة","intro":"امسح البطاقة لتربح قهوة أو خصومات وأكثر.","oneplay":"بطاقة واحدة لكل شخص.","playTitle":"امسح واربح","playSub":"امسح المنطقة الفضية لتكشف جائزتك","revealed":"تم كشف {n}%. تظهر الجائزة عند 60%.","revealAll":"اكشف الكل","foil":"منطقة المسح. اسحب لتمسح، أو اضغط اكشف الكل."}};
 const TEXT={en:Object.assign({},COMMON.en,GAME_TEXT.en),ar:Object.assign({},COMMON.ar,GAME_TEXT.ar)};
 /* END MODULE 1 */
@@ -259,6 +261,8 @@ return{store,leads,engine,SERVER_CONFIG}})();
 /* END MODULE 2 */
 /* MODULE 3 engine/core.js (session, config v1 event envelope, one play) */
 const I18N={locale:"en"};
+/* QA panel (event log, Reset demo) for testers only: add ?qa=1 to the URL. */
+if(new URLSearchParams(location.search).get("qa")==="1")document.documentElement.classList.add("qa-on");
 const Store={get(k){try{return localStorage.getItem(k)}catch(_){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(_){}},del(k){try{localStorage.removeItem(k)}catch(_){}}};
 const QA={log(path,b){const c=JSON.parse(JSON.stringify(b));if(c.phone)c.phone="•••"+c.phone.slice(-2);
 const el=document.getElementById("log");el.textContent+=`${path} ${JSON.stringify(c)}\n`;el.scrollTop=el.scrollHeight}};
@@ -374,9 +378,11 @@ const d=card(`<h1>${t("formTitle")}</h1><p>${t("formSub")}</p><form novalidate>
 <label class="f" for="ph">${t("phone")}</label><input id="ph" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="01xxxxxxxxx" required>
 <label class="chk"><input type="checkbox" id="tc"><span>${t("terms")}</span></label>
 <label class="chk"><input type="checkbox" id="mk"><span>${t("marketing")}</span></label>
+<p class="small legal" hidden></p>
 <p class="err" role="alert"></p><button class="btn" type="submit">${t("next")}</button></form>`);
 const $=s=>d.querySelector(s),nm=$("#nm"),ph=$("#ph"),tc=$("#tc"),mk=$("#mk"),er=$(".err");
 nm.value=f.name;ph.value=f.phone;tc.checked=f.terms;mk.checked=f.marketing;
+{const L=CONFIG.legal||{},lg=$(".legal");[["termsUrl","termsLink"],["privacyUrl","privacyLink"]].forEach(([k,label])=>{const u=L[k]&&L[k][I18N.locale];if(typeof u!=="string"||!/^https:\/\//.test(u))return;if(lg.childNodes.length)lg.append(" · ");const a=document.createElement("a");a.href=u;a.target="_blank";a.rel="noopener";a.textContent=t(label);lg.append(a);lg.hidden=false})}
 const sync=()=>{f.name=nm.value;f.phone=ph.value;f.terms=tc.checked;f.marketing=mk.checked};
 [nm,ph,tc,mk].forEach(i=>i.addEventListener("input",sync));
 $("form").onsubmit=async e=>{

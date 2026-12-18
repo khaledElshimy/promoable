@@ -56,7 +56,11 @@ Every event answers 400 if `campaignId` or `gameId` is not the page's, `type` is
 
 ## Moving to a real API
 
-Each page sends to `CONFIG.api + "/events"` and `CONFIG.api + "/leads"`, and `CONFIG.api` is `""` today. Setting it alone is not enough: the mock catches any URL ending in `/events` or `/leads`, so MODULE 2 must be removed from the page as well. The real API must keep the same rules as above, on the server, with leads, daily caps counted per Cairo calendar day, voucher pools and one play per person stored there.
+Each page sends to `CONFIG.api + "/events"` and `CONFIG.api + "/leads"`. In git, `CONFIG.api` is `""`, so the page installs this mock. When `CONFIG.api` is set, the page does not install the mock and talks to that address.
+
+The real API is in `server/` (see `server/README.md`). It keeps the same rules as above, on the server, with leads, daily caps per Cairo calendar day, voucher pools and one play per phone number stored in Postgres.
+
+To point staging at it, set the repository variable `STAGING_API_URL` (Settings, Secrets and variables, Actions, Variables) to the API address, for example `https://promoable-api-staging.onrender.com`, with no slash at the end. The next staging deploy writes it into the four config v1 games with `scripts/set-api-url.mjs`. Remove the variable to go back to the mock. The files in git keep `api: ""`, so the game tests keep using the mock.
 
 ## Not covered here
 

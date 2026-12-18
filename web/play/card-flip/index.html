@@ -220,7 +220,7 @@ ar:{lang:"English",start:"ابدأ",formTitle:"بياناتك",formSub:"نحتا
 const GAME_TEXT={"en":{"title":"Card Flip","pill":"Flip 1","intro":"Flip one card for a chance to win coffee, discounts and more.","oneplay":"One card per person.","playTitle":"Card Flip","playSub":"Flip a card to see what you won","see":"See my prize","flipping":"Flipping…","pickFirst":"Tap a card to choose it.","cardN":"Card {n}"},"ar":{"title":"اقلب البطاقة","pill":"اقلب 1","intro":"اقلب بطاقة واحدة لتربح قهوة أو خصومات وأكثر.","oneplay":"بطاقة واحدة لكل شخص.","playTitle":"اقلب البطاقة","playSub":"اقلب بطاقة لتعرف ماذا ربحت","see":"اعرض جائزتي","flipping":"جارٍ القلب…","pickFirst":"اضغط على بطاقة لتختارها.","cardN":"البطاقة {n}"}};
 const TEXT={en:Object.assign({},COMMON.en,GAME_TEXT.en),ar:Object.assign({},COMMON.ar,GAME_TEXT.ar)};
 /* END MODULE 1 */
-/* MODULE 2 mock-api/events.js (server side only; excluded from the production browser bundle) */
+/* MODULE 2 mock-api/events.js (staging mock: installed only when CONFIG.api is empty; with an API address the page talks to the real API, see server/) */
 const MockAPI=(()=>{
 const SERVER_CONFIG={"configVersion":"1","campaignId":"demo-card-flip","gameId":"card-flip","termsVersion":"terms_2026_12","brand":{"name":"Soft Studio","logoUrl":"","primaryColor":"#6C5CE7","secondaryColor":"#FF8FAB"},"prizes":[{"id":"p1","label":{"en":"Free coffee","ar":"قهوة مجانية"},"weight":15,"dailyCap":5,"voucherPool":"pool_flp"},{"id":"p2","label":{"en":"20% off your next order","ar":"خصم 20% على طلبك القادم"},"weight":20,"dailyCap":10,"voucherPool":"pool_flp"},{"id":"p3","label":{"en":"Free delivery","ar":"توصيل مجاني"},"weight":25,"dailyCap":20,"voucherPool":"pool_flp"},{"id":"none","label":{"en":"No prize this time","ar":"لا جائزة هذه المرة"},"weight":40,"dailyCap":0,"voucherPool":null}]};
 const issued=new Set(),sessions={},store=[],leads=[],capStore={};
@@ -252,7 +252,7 @@ if(b.schema_version!=="1")return{status:400,body:{error:"schema_version must be 
 if(b.termsVersion!==SERVER_CONFIG.termsVersion||b.consent!==true)return{status:400,body:{error:"consent version"}};
 (sessions[b.sessionId]=sessions[b.sessionId]||{}).lead=true;leads.push(b);return{status:200,body:{ok:true}}}
 const realFetch=window.fetch.bind(window);
-window.fetch=async(url,opt)=>{
+if(!CONFIG.api)window.fetch=async(url,opt)=>{
 const u=String(url),h=u.endsWith("/events")?handleEvent:u.endsWith("/leads")?handleLead:null;
 if(h){
 await new Promise(r=>setTimeout(r,200));
@@ -272,7 +272,7 @@ let session=null;
 const newId=()=>crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
 async function post(path,body){
 QA.log(path,body);
-const r=await fetch(CONFIG.api+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+const r=await fetch(CONFIG.api+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
 if(!r.ok)throw new Error("HTTP "+r.status);
 return r.json()}
 function send(type,extra){

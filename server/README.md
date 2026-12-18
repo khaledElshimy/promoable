@@ -4,7 +4,7 @@ The server behind the games. It speaks the same contract as the staging mock bui
 
 - **Leads** with terms consent (required) and marketing consent (separate, optional), in Postgres.
 - **One play per phone number per campaign.** Phone numbers are stored as `+201XXXXXXXXX`; Arabic-Indic digits are accepted. A returning player, on any device, gets their first result and voucher code back, never a second draw.
-- **Prize draws on the server**, by the shared engine `web/play/shared-engine/prize-engine.js` (the same file the pages use). Weights and caps never reach the browser.
+- **Prize draws on the server**, by the shared engine `web/play/shared-engine/prize-engine.js` (the same file the pages use). The browser cannot choose its prize. Note: each page still carries its mock's copy of the campaign (weights and caps) in its source, even when it uses this API.
 - **Daily caps** counted per prize per Cairo calendar day; they reset at 00:00 Africa/Cairo (22:00 UTC in winter, 21:00 UTC in summer time).
 - **Voucher pools**: unique codes, each given out once. An empty pool gives "no prize" (capped), as config v1 says.
 - **Events** (event schema version 1: `schema_version` "1", `gameId`, integer `ts`) stored for reporting.
@@ -34,6 +34,7 @@ Browsers may call the API only from the origins in `ALLOWED_ORIGINS`.
    Check the plans and their prices on the screen before you apply; they are billed to your Render account.
 3. Apply. When the deploy is green, open `https://<service>.onrender.com/health`.
 4. Copy `ADMIN_TOKEN` from the service's **Environment** tab. Keep it private.
+5. Point the staging games at the API: in GitHub, **Settings > Secrets and variables > Actions > Variables**, add `STAGING_API_URL` with the service address, for example `https://promoable-api-staging.onrender.com` (no slash at the end). Then run the `staging-pages` workflow (Actions tab, Run workflow) or merge anything into `develop`. The deploy writes the address into the four config v1 games with `scripts/set-api-url.mjs`; without the variable they keep their mock.
 
 Staging settings in `render.yaml`:
 - `STAGING_IGNORE_DATES=1`: plays are allowed outside campaign dates, so staging can be tested before 20 Dec. **Never set it on production.**
@@ -74,7 +75,8 @@ CI runs them on every pull request with a Postgres 16 container.
 
 ## Not done yet
 
-- The game pages still use their built-in mock. Pointing them at this API is the next pull request (set the API address, turn the mock off when it is set).
+- The page still decides "already played" per device first (its own check, before the API). A player on a second device plays through to the draw, and the API gives them their first result back.
+- Each page still carries its mock and the mock's copy of the campaign in its source. Taking it out of production pages needs a build step.
 - No rate limiting per IP. One play per phone number is the main guard; a phone number is not verified (no SMS code).
 - No dashboard: leads come out as CSV, and plays, prizes and events are in the database.
 - No production service yet: when needed, a second service and database without the staging settings.

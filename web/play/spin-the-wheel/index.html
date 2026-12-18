@@ -215,7 +215,7 @@ ar:{lang:"English",title:"أدر العجلة",intro:"لديك محاولة وا
 });
 /* END shared-engine/prize-engine.js */
 
-/* MODULE 2 mock-api/events.js (server side only; excluded from the production browser bundle) */
+/* MODULE 2 mock-api/events.js (staging mock: installed only when CONFIG.api is empty; with an API address the page talks to the real API, see server/) */
 const MockAPI=(()=>{
 const SERVER_CONFIG={configVersion:"1",campaignId:"demo-spin",gameId:"spin-the-wheel",termsVersion:"terms_2026_12",
 brand:{name:"Soft Studio",logoUrl:"",primaryColor:"#6C5CE7",secondaryColor:"#FF8FAB"},noPrizeWeight:200,prizes:[
@@ -252,7 +252,7 @@ if(b.schema_version!=="1")return{status:400,body:{error:"schema_version must be 
 if(b.termsVersion!==SERVER_CONFIG.termsVersion||b.consent!==true)return{status:400,body:{error:"consent version"}};
 (sessions[b.sessionId]=sessions[b.sessionId]||{}).lead=true;leads.push(b);return{status:200,body:{ok:true}}}
 const realFetch=window.fetch.bind(window);
-window.fetch=async(url,opt)=>{
+if(!CONFIG.api)window.fetch=async(url,opt)=>{
 const u=String(url),h=u.endsWith("/events")?handleEvent:u.endsWith("/leads")?handleLead:null;
 if(h){
 await new Promise(r=>setTimeout(r,200));
@@ -272,7 +272,7 @@ let session=null;
 const newId=()=>crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
 async function post(path,body){
 QA.log(path,body);
-const r=await fetch(CONFIG.api+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+const r=await fetch(CONFIG.api+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
 if(!r.ok)throw new Error("HTTP "+r.status);
 return r.json()}
 function send(type,extra){

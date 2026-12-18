@@ -213,8 +213,8 @@ if(!s.label||typeof s.label.en!=="string"||!s.label.en||typeof s.label.ar!=="str
 if(c&&Array.isArray(c.prizes)&&!c.prizes.some(s=>s&&s.id==="none"))e.push('prizes need a "none" entry for no-prize results');
 return e}
 const COMMON={
-en:{lang:"العربية",start:"Start",formTitle:"Your details",formSub:"We need these to send you your prize.",name:"Full name",phone:"Mobile number",terms:"I agree to the terms and the privacy policy.",marketing:"Send me offers and news (optional).",next:"Continue",errName:"Please enter your name.",errPhone:"Please enter a valid Egyptian mobile number.",errTerms:"Please accept the terms to play.",loading:"Getting your game ready…",won:"You won!",lost:"Not this time",code:"Your voucher code",copy:"Copy code",copied:"Copied",lostSub:"Thanks for playing. Better luck next time.",cont:"Continue",thanks:"Thank you!",thanksWon:"Your prize is saved. Show your voucher code at checkout.",thanksLost:"Thanks for taking part.",played:"You have already played this campaign on this device.",errServer:"Something went wrong. Please try again.",retry:"Try again"},
-ar:{lang:"English",start:"ابدأ",formTitle:"بياناتك",formSub:"نحتاجها لنرسل لك جائزتك.",name:"الاسم الكامل",phone:"رقم الموبايل",terms:"أوافق على الشروط وسياسة الخصوصية.",marketing:"أرسلوا لي العروض والأخبار (اختياري).",next:"متابعة",errName:"من فضلك اكتب اسمك.",errPhone:"من فضلك اكتب رقم موبايل مصري صحيح.",errTerms:"من فضلك وافق على الشروط لتلعب.",loading:"نجهز لعبتك…",won:"مبروك! لقد ربحت",lost:"ليس هذه المرة",code:"رمز القسيمة",copy:"انسخ الرمز",copied:"تم النسخ",lostSub:"شكرًا للعب. حظًا أوفر المرة القادمة.",cont:"متابعة",thanks:"شكرًا لك!",thanksWon:"تم حفظ جائزتك. اعرض رمز القسيمة عند الدفع.",thanksLost:"شكرًا لمشاركتك.",played:"لقد لعبت هذه الحملة من قبل على هذا الجهاز.",errServer:"حدث خطأ. حاول مرة أخرى.",retry:"حاول مرة أخرى"}};
+en:{lang:"العربية",start:"Start",formTitle:"Your details",formSub:"We need these to send you your prize.",name:"Full name",phone:"Mobile number",terms:"I agree to the terms and the privacy policy.",marketing:"Send me offers and news (optional).",next:"Continue",errName:"Please enter your name.",errPhone:"Please enter a valid Egyptian mobile number.",errTerms:"Please accept the terms to play.",loading:"Getting your game ready…",won:"You won!",lost:"Not this time",code:"Your voucher code",copy:"Copy code",copied:"Copied",lostSub:"Thanks for playing. Better luck next time.",cont:"Continue",thanks:"Thank you!",thanksWon:"Your prize is saved. Show your voucher code at checkout.",thanksLost:"Thanks for taking part.",played:"You have already played this campaign on this device.",playedWon:"You have already played this campaign on this device. Here is your prize again.",errServer:"Something went wrong. Please try again.",retry:"Try again"},
+ar:{lang:"English",start:"ابدأ",formTitle:"بياناتك",formSub:"نحتاجها لنرسل لك جائزتك.",name:"الاسم الكامل",phone:"رقم الموبايل",terms:"أوافق على الشروط وسياسة الخصوصية.",marketing:"أرسلوا لي العروض والأخبار (اختياري).",next:"متابعة",errName:"من فضلك اكتب اسمك.",errPhone:"من فضلك اكتب رقم موبايل مصري صحيح.",errTerms:"من فضلك وافق على الشروط لتلعب.",loading:"نجهز لعبتك…",won:"مبروك! لقد ربحت",lost:"ليس هذه المرة",code:"رمز القسيمة",copy:"انسخ الرمز",copied:"تم النسخ",lostSub:"شكرًا للعب. حظًا أوفر المرة القادمة.",cont:"متابعة",thanks:"شكرًا لك!",thanksWon:"تم حفظ جائزتك. اعرض رمز القسيمة عند الدفع.",thanksLost:"شكرًا لمشاركتك.",played:"لقد لعبت هذه الحملة من قبل على هذا الجهاز.",playedWon:"لقد لعبت هذه الحملة من قبل على هذا الجهاز. هذه جائزتك مرة أخرى.",errServer:"حدث خطأ. حاول مرة أخرى.",retry:"حاول مرة أخرى"}};
 const GAME_TEXT={"en":{"title":"Pick a Gift Box","pill":"Pick 1","intro":"Pick one of three gift boxes for a chance to win coffee, discounts and more.","oneplay":"One box per person.","playTitle":"Pick a Gift Box","playSub":"Three boxes. One is yours.","open":"Open this box","opening":"Opening…","pickFirst":"Tap a box to choose it.","box":"Gift box {n}"},"ar":{"title":"اختر هديتك","pill":"اختر 1","intro":"اختر صندوقًا من ثلاثة صناديق لتربح قهوة أو خصومات وأكثر.","oneplay":"صندوق واحد لكل شخص.","playTitle":"اختر هديتك","playSub":"ثلاثة صناديق. واحد منها لك.","open":"افتح هذا الصندوق","opening":"جارٍ الفتح…","pickFirst":"اضغط على صندوق لتختاره.","box":"صندوق الهدية {n}"}};
 const TEXT={en:Object.assign({},COMMON.en,GAME_TEXT.en),ar:Object.assign({},COMMON.ar,GAME_TEXT.ar)};
 /* END MODULE 1 */
@@ -263,7 +263,7 @@ const Store={get(k){try{return localStorage.getItem(k)}catch(_){return null}},se
 const QA={log(path,b){const c=JSON.parse(JSON.stringify(b));if(c.phone)c.phone="•••"+c.phone.slice(-2);
 const el=document.getElementById("log");el.textContent+=`${path} ${JSON.stringify(c)}\n`;el.scrollTop=el.scrollHeight}};
 const Engine=(()=>{
-const KEY="played:"+CONFIG.campaignId;
+const KEY="played:"+CONFIG.campaignId,RKEY="result:"+CONFIG.campaignId;
 let session=null;
 const newId=()=>crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
 async function post(path,body){
@@ -276,6 +276,8 @@ if(!session)throw new Error("no active session");
 return post("/events",Object.assign({type,gameId:CONFIG.gameId,campaignId:CONFIG.campaignId,sessionId:session.id,ts:Date.now(),locale:I18N.locale},extra||{}))}
 return{
 hasPlayed:()=>Store.get(KEY)==="1",
+/* The draw result kept on this device (prize id and voucher code, no personal data), so a player who reloads still sees a prize they won. */
+savedResult(){try{return JSON.parse(Store.get(RKEY)||"null")}catch(_){return null}},
 busy:()=>!!(session&&session.busy),
 setBusy(v){if(session)session.busy=v},
 async begin(){
@@ -287,7 +289,7 @@ lead(f){return post("/leads",{campaignId:CONFIG.campaignId,gameId:CONFIG.gameId,
 draw(){
 if(session.draw)return session.draw;
 /* Mark the device as played only once the server has drawn: a failed draw must not lock the player out. */
-session.draw=send("score",{value:1}).then(r=>{Store.set(KEY,"1");return{prizeId:r.prizeId||null,voucherCode:r.voucherCode||null,capped:!!r.capped}})
+session.draw=send("score",{value:1}).then(r=>{const res={prizeId:r.prizeId||null,voucherCode:r.voucherCode||null,capped:!!r.capped};Store.set(KEY,"1");Store.set(RKEY,JSON.stringify(res));return res})
 .catch(e=>{session.draw=null;throw e});
 return session.draw},
 async complete(res){
@@ -337,7 +339,10 @@ async finish(r){await Engine.complete(r);state.result=r;Engine.setBusy(false);la
 fail(){Engine.setBusy(false);langBtn().disabled=false}};
 const S={
 intro(){
-if(Engine.hasPlayed())return card(`<div class="badge">🎁</div><h1>${t("title")}</h1><p>${t("played")}</p>`);
+if(Engine.hasPlayed()){
+const saved=Engine.savedResult();
+if(saved&&saved.prizeId&&saved.voucherCode){state.result=saved;return S.reveal(true)}
+return card(`<div class="badge">🎁</div><h1>${t("title")}</h1><p>${t("played")}</p>`)}
 const d=card(`<div class="badge">🎁</div><h1>${t("title")}</h1><p>${t("intro")}</p><button class="btn" id="go" type="button">${t("start")}</button><p class="err" role="alert"></p><p class="small">${t("oneplay")}</p>`);
 const b=d.querySelector("#go");
 b.onclick=async()=>{b.disabled=true;try{await Engine.begin();show("lead")}catch(_){b.disabled=false;d.querySelector(".err").textContent=t("errServer")}};
@@ -365,11 +370,11 @@ try{await Engine.lead({name:f.name.trim(),phone,marketing:f.marketing});show("pl
 catch(_){btn.disabled=false;er.textContent=t("errServer")}};
 return d},
 play(){return Game.screen(card,ctx)},
-reveal(){
+reveal(again){
 const r=state.result;
 if(!r.prizeId){const d=card(`<div class="badge">🙂</div><h1>${t("lost")}</h1><p>${t("lostSub")}</p><button class="btn" type="button">${t("cont")}</button>`);
 d.querySelector("button").onclick=()=>show("thanks");return d}
-const d=card(`<div class="badge">🎉</div><h1 class="won">${t("won")}</h1><p style="color:var(--text);font-size:20px;font-weight:700"></p><p>${t("code")}</p><div class="code"></div><button class="btn ghost" id="cp" type="button">${t("copy")}</button><button class="btn" id="ct" type="button" style="margin-block-start:12px">${t("cont")}</button>`);
+const d=card(`<div class="badge">🎉</div>${again?`<div class="small" id="again">${t("playedWon")}</div>`:""}<h1 class="won">${t("won")}</h1><p style="color:var(--text);font-size:20px;font-weight:700"></p><p>${t("code")}</p><div class="code"></div><button class="btn ghost" id="cp" type="button">${t("copy")}</button><button class="btn" id="ct" type="button" style="margin-block-start:12px">${t("cont")}</button>`);
 d.querySelector("p").textContent=labelOf(r.prizeId);d.querySelector(".code").textContent=r.voucherCode;
 const cp=d.querySelector("#cp");
 cp.onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(r.voucherCode):Promise.reject()).then(()=>{cp.textContent=t("copied")}).catch(()=>{getSelection().selectAllChildren(d.querySelector(".code"))})};
@@ -390,7 +395,7 @@ const u=new URL(location.href);
 if(I18N.locale==="ar")u.searchParams.set("locale","ar");else u.searchParams.delete("locale");
 history.replaceState(null,"",u)}
 document.getElementById("lang").onclick=()=>{if(Engine.busy())return;setLocale(I18N.locale==="ar"?"en":"ar");UI.rerender()};
-document.getElementById("reset").onclick=()=>{Store.del("played:"+CONFIG.campaignId);location.reload()};
+document.getElementById("reset").onclick=()=>{Store.del("played:"+CONFIG.campaignId);Store.del("result:"+CONFIG.campaignId);location.reload()};
 setLocale(new URLSearchParams(location.search).get("locale")||"en");
 const cfgProblems=validatePublic(CONFIG);
 if(cfgProblems.length){

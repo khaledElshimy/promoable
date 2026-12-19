@@ -1,10 +1,10 @@
 'use client';
 // The client's account: their campaigns, and the campaign setup in five steps
-// (brand, game, prizes, dates, review). Every step saves a draft; "Send for review" hands it to
+// (brand and logo, game and intro text, prizes, dates, review). Every step saves a draft; "Send for review" hands it to
 // the team, who check it and put it live (server/src/accounts.js).
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { api, setToken, getToken } from '../lib/api';
+import { api, setToken, getToken, API } from '../lib/api';
 import { GAMES, PLAY_BASE } from '../lib/content';
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH || '';
@@ -15,7 +15,8 @@ const STATUS = {
   changes_requested: { label: 'Changes requested', text: 'Our team asked for a few changes. Edit the campaign and send it again.' },
   live: { label: 'Live', text: 'Your game is live. Share the link with your players.' },
 };
-const EMPTY = { brand: { name: '', color: '#FF7A6B', accent: '#2B2340' }, game: '', locales: ['en', 'ar'], prizes: [], startDate: '', endDate: '', notes: '' };
+const EMPTY = { brand: { name: '', color: '#FF7A6B', accent: '#2B2340' }, game: '', locales: ['en', 'ar'], prizes: [], startDate: '', endDate: '', notes: '', intro: { title: { en: '', ar: '' }, text: { en: '', ar: '' } } };
+const LOGO_MAX = 300 * 1024; // the API's limit (server/src/accounts.js)
 const gameName = (slug) => (GAMES.find((g) => g.slug === slug) || { name: slug || '—' }).name;
 const editable = (c) => c && (c.status === 'draft' || c.status === 'changes_requested');
 // The preview needs a game and at least one prize with a name and a chance (server/src/accounts.js, GET /preview/:id).
@@ -31,6 +32,9 @@ function withDefaults(s) {
   if (!v.brand.color) v.brand.color = EMPTY.brand.color;
   if (!v.brand.accent) v.brand.accent = EMPTY.brand.accent;
   if (!s || !Array.isArray(s.locales) || !s.locales.length) v.locales = EMPTY.locales;
+  const it = (s && s.intro) || {};
+  const two = (o) => ({ en: (o && o.en) || '', ar: (o && o.ar) || '' });
+  v.intro = { title: two(it.title), text: two(it.text) };
   v.prizes = (v.prizes || []).map((p) => ({ name: { en: (p.name && p.name.en) || '', ar: (p.name && p.name.ar) || '' }, chance: p.chance == null ? '' : String(p.chance), dailyCap: p.dailyCap == null ? '' : String(p.dailyCap) }));
   return v;
 }
@@ -38,7 +42,7 @@ function withDefaults(s) {
 // The setup as the API takes it: numbers as numbers, empty values left empty.
 function toApi(v) {
   return {
-    brand: v.brand, game: v.game, locales: v.locales, startDate: v.startDate, endDate: v.endDate, notes: v.notes,
+    brand: v.brand, game: v.game, locales: v.locales, startDate: v.startDate, endDate: v.endDate, notes: v.notes, intro: v.intro,
     prizes: v.prizes.map((p) => ({ name: p.name, chance: p.chance === '' ? null : Number(p.chance), dailyCap: p.dailyCap === '' ? null : Number(p.dailyCap) })),
   };
 }
@@ -133,6 +137,28 @@ export default function Account() {
     setBusy(false);
   }
 
+  // The logo is saved on its own as soon as it is chosen (PNG, JPEG or WebP, up to 300 KB).
+  async function chooseLogo(e) {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    setMessage('');
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) { setMessage('Please choose a PNG, JPEG or WebP image. SVG files are not accepted.'); return; }
+    if (file.size > LOGO_MAX) { setMessage('Your logo is ' + Math.ceil(file.size / 1024) + ' KB. Please choose one of 300 KB or smaller.'); return; }
+    setBusy(true);
+    try {
+      const dataUrl = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
+      update(await api('PUT', `/client/campaigns/${open.id}/logo`, { dataUrl }));
+    } catch (err) { setMessage(err.message || 'We could not read that file.'); }
+    setBusy(false);
+  }
+
+  async function removeLogo() {
+    setBusy(true); setMessage('');
+    try { update(await api('PUT', `/client/campaigns/${open.id}/logo`, { dataUrl: null })); } catch (err) { setMessage(err.message); }
+    setBusy(false);
+  }
+
   async function submit() {
     setBusy(true); setMessage('');
     try {
@@ -147,6 +173,7 @@ export default function Account() {
   const setBrand = (patch) => setForm((f) => Object.assign({}, f, { brand: Object.assign({}, f.brand, patch) }));
   const setPrize = (i, patch) => setForm((f) => Object.assign({}, f, { prizes: f.prizes.map((p, j) => (j === i ? Object.assign({}, p, patch) : p)) }));
   const setPrizeName = (i, l, v) => setForm((f) => Object.assign({}, f, { prizes: f.prizes.map((p, j) => (j === i ? Object.assign({}, p, { name: Object.assign({}, p.name, { [l]: v }) }) : p)) }));
+  const setIntro = (part, l, v) => setForm((f) => Object.assign({}, f, { intro: Object.assign({}, f.intro, { [part]: Object.assign({}, f.intro[part], { [l]: v }) }) }));
   const toggleLocale = (l) => set({ locales: form.locales.includes(l) ? form.locales.filter((x) => x !== l) : form.locales.concat(l) });
 
   if (state === 'loading') return <p className="note" role="status">Loading your account…</p>;
@@ -251,7 +278,16 @@ export default function Account() {
                 <div className="swatch" style={{ background: /^#[0-9A-Fa-f]{6}$/.test(form.brand.color) ? form.brand.color : undefined }}>
                   <span style={{ color: /^#[0-9A-Fa-f]{6}$/.test(form.brand.accent) ? form.brand.accent : undefined }}>{form.brand.name || 'Your brand'}</span>
                 </div>
-                <p className="note">Logo upload is coming next. For now our team will ask you for your logo during the review.</p>
+                <h3>Logo (optional)</h3>
+                <div className="logo-row">
+                  {open.logo ? <img className="logo-img" src={API + open.logo} alt={'Logo of ' + (form.brand.name || 'your brand')} /> : <span className="logo-none">No logo yet</span>}
+                  <label className="btn sec file">
+                    {open.logo ? 'Change logo' : 'Upload logo'}
+                    <input type="file" accept="image/png,image/jpeg,image/webp" onChange={chooseLogo} disabled={busy} />
+                  </label>
+                  {open.logo && <button type="button" className="link" onClick={removeLogo} disabled={busy}>Remove logo</button>}
+                </div>
+                <p className="note">PNG, JPEG or WebP, up to 300 KB. A wide logo on a transparent background works best; it shows at the top of the game next to your brand name.</p>
               </fieldset>
             )}
 
@@ -271,6 +307,14 @@ export default function Account() {
                 <label className="ck"><input type="checkbox" checked={form.locales.includes('en')} onChange={() => toggleLocale('en')} /><span>English</span></label>
                 <label className="ck"><input type="checkbox" checked={form.locales.includes('ar')} onChange={() => toggleLocale('ar')} /><span>Arabic (right to left)</span></label>
                 <p className="note"><Link href="/demo-games/">Try the demo games</Link> to see how each one plays.</p>
+                <h3>Intro screen (optional)</h3>
+                <p className="note">The first thing players see. Leave it empty to use the game&apos;s own title and line.</p>
+                <div className="g2">
+                  {form.locales.includes('en') && <label className="f"><span>Title in English</span><input value={form.intro.title.en} onChange={(e) => setIntro('title', 'en', e.target.value)} maxLength={40} placeholder="Spin and win with us" /></label>}
+                  {form.locales.includes('ar') && <label className="f"><span>Title in Arabic</span><input dir="rtl" lang="ar" value={form.intro.title.ar} onChange={(e) => setIntro('title', 'ar', e.target.value)} maxLength={40} placeholder="العب واكسب معنا" /></label>}
+                  {form.locales.includes('en') && <label className="f"><span>Line under the title in English</span><textarea rows={2} value={form.intro.text.en} onChange={(e) => setIntro('text', 'en', e.target.value)} maxLength={160} placeholder="One try for a chance to win a voucher." /></label>}
+                  {form.locales.includes('ar') && <label className="f"><span>Line under the title in Arabic</span><textarea dir="rtl" lang="ar" rows={2} value={form.intro.text.ar} onChange={(e) => setIntro('text', 'ar', e.target.value)} maxLength={160} placeholder="محاولة واحدة لفرصة الفوز بقسيمة." /></label>}
+                </div>
               </fieldset>
             )}
 
@@ -315,7 +359,14 @@ export default function Account() {
                 <h2>{locked ? 'Your campaign' : 'Check and send'}</h2>
                 <dl>
                   <dt>Brand</dt><dd><span className="dotc" style={{ background: form.brand.color }} /> <span className="dotc" style={{ background: form.brand.accent }} /> {form.brand.name || '—'}</dd>
+                  <dt>Logo</dt><dd>{open.logo ? <img className="logo-img sm" src={API + open.logo} alt={'Logo of ' + (form.brand.name || 'your brand')} /> : 'None'}</dd>
                   <dt>Game</dt><dd>{gameName(form.game)}</dd>
+                  {(form.intro.title.en || form.intro.title.ar || form.intro.text.en || form.intro.text.ar) && (
+                    <><dt>Intro</dt><dd>
+                      {form.locales.includes('en') && (form.intro.title.en || form.intro.text.en) && <p><strong>{form.intro.title.en}</strong> {form.intro.text.en}</p>}
+                      {form.locales.includes('ar') && (form.intro.title.ar || form.intro.text.ar) && <p dir="rtl" lang="ar"><strong>{form.intro.title.ar}</strong> {form.intro.text.ar}</p>}
+                    </dd></>
+                  )}
                   <dt>Languages</dt><dd>{form.locales.map((l) => (l === 'ar' ? 'Arabic' : 'English')).join(', ') || '—'}</dd>
                   <dt>Prizes</dt>
                   <dd>

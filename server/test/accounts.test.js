@@ -281,6 +281,8 @@ test('preview: public brand, game and prizes of a draft, without the client\'s d
       { id: 'p1', name: { en: 'Free coffee', ar: 'قهوة مجانية' }, chance: 10, dailyCap: 50 },
       { id: 'p2', name: { en: '20% off', ar: 'خصم ٢٠٪' }, chance: 25.5, dailyCap: 200 },
     ],
+    intro: { title: { en: '', ar: '' }, text: { en: '', ar: '' } },
+    logo: null,
   }, 'company name and default colours fill in; a prize without a chance is left out; no notes or email');
   assert.equal((await call('GET', '/preview/cc_aaaaaaaaaaaa')).status, 404);
   assert.equal((await call('GET', '/preview/cc_SHORT')).status, 404, 'malformed id');
@@ -293,4 +295,68 @@ test('names cannot carry markup: < and > are refused in the brand and prize name
   assert.equal(a.body.error, 'brand name cannot contain < or >');
   const b = await call('PUT', `/client/campaigns/${id}`, { setup: { prizes: [{ name: { ar: '<img src=x onerror=alert(1)>' } }] } }, { token });
   assert.equal(b.body.error, 'prize 1 name cannot contain < or >');
+});
+
+test('intro text: optional per language, length-checked, shown in the preview', { skip }, async () => {
+  const token = await signedIn();
+  const id = (await call('POST', '/client/campaigns', {}, { token })).body.id;
+  const setup = JSON.parse(JSON.stringify(SETUP));
+  setup.intro = { title: { en: '  Win with Brand Co  ', ar: 'اربح مع براند' }, text: { en: 'One try a day.', ar: 'محاولة واحدة يوميًا.' } };
+  const r = await call('PUT', `/client/campaigns/${id}`, { setup }, { token });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.setup.intro, { title: { en: 'Win with Brand Co', ar: 'اربح مع براند' }, text: { en: 'One try a day.', ar: 'محاولة واحدة يوميًا.' } });
+  assert.deepEqual((await call('GET', `/preview/${id}`)).body.intro, r.body.setup.intro);
+
+  const long = await call('PUT', `/client/campaigns/${id}`, { setup: { intro: { title: { ar: 'ا'.repeat(41) } } } }, { token });
+  assert.equal(long.body.error, 'intro title must be up to 40 characters');
+  const long2 = await call('PUT', `/client/campaigns/${id}`, { setup: { intro: { text: { en: 'x'.repeat(161) } } } }, { token });
+  assert.equal(long2.body.error, 'intro text must be up to 160 characters');
+  const tag = await call('PUT', `/client/campaigns/${id}`, { setup: { intro: { text: { en: '<script>' } } } }, { token });
+  assert.equal(tag.body.error, 'intro text cannot contain < or >');
+  // Empty intro is fine for sending: the game's own text is used.
+  await call('PUT', `/client/campaigns/${id}`, { setup: SETUP }, { token });
+  assert.equal((await call('POST', `/client/campaigns/${id}/submit`, {}, { token })).status, 200);
+});
+
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4f70000000049454e44ae426082', 'hex');
+const dataUrl = (type, bytes) => `data:${type};base64,${bytes.toString('base64')}`;
+
+test('logo: PNG, JPEG or WebP up to 300 KB; served publicly with its real type; never SVG', { skip }, async () => {
+  const token = await signedIn();
+  const id = (await call('POST', '/client/campaigns', { setup: SETUP }, { token })).body.id;
+  const up = await call('PUT', `/client/campaigns/${id}/logo`, { dataUrl: dataUrl('image/png', PNG) }, { token });
+  assert.equal(up.status, 200, JSON.stringify(up.body));
+  assert.match(up.body.logo, new RegExp(`^/logo/${id}\\?v=\\d+$`));
+  assert.equal((await call('GET', '/me', undefined, { token })).body.campaigns[0].logo, up.body.logo);
+  assert.equal((await call('GET', `/preview/${id}`)).body.logo, up.body.logo);
+
+  const img = await fetch(base + `/logo/${id}`);
+  assert.equal(img.status, 200);
+  assert.equal(img.headers.get('content-type'), 'image/png');
+  assert.equal(img.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(img.headers.get('content-security-policy'), "default-src 'none'");
+  assert.ok(Buffer.from(await img.arrayBuffer()).equals(PNG));
+
+  const svg = await call('PUT', `/client/campaigns/${id}/logo`, { dataUrl: 'data:image/svg+xml;base64,' + Buffer.from('<svg onload="alert(1)"/>').toString('base64') }, { token });
+  assert.equal(svg.body.error, 'the logo must be a PNG, JPEG or WebP image');
+  const fake = await call('PUT', `/client/campaigns/${id}/logo`, { dataUrl: dataUrl('image/png', Buffer.from('<html>not an image</html>')) }, { token });
+  assert.equal(fake.body.error, 'the logo must be a PNG, JPEG or WebP image', 'the bytes are checked, not only the label');
+  const big = Buffer.concat([PNG, Buffer.alloc(300 * 1024)]);
+  const tooBig = await call('PUT', `/client/campaigns/${id}/logo`, { dataUrl: dataUrl('image/png', big) }, { token });
+  assert.equal(tooBig.status, 413);
+
+  const other = await signedIn({ email: 'other@brand.example' });
+  assert.equal((await call('PUT', `/client/campaigns/${id}/logo`, { dataUrl: dataUrl('image/png', PNG) }, { token: other })).status, 404, 'only the owner');
+  assert.equal((await call('PUT', `/client/campaigns/${id}/logo`, { dataUrl: null })).status, 401);
+
+  const gone = await call('PUT', `/client/campaigns/${id}/logo`, { dataUrl: null }, { token });
+  assert.equal(gone.body.logo, null);
+  assert.equal((await fetch(base + `/logo/${id}`)).status, 404);
+
+  await call('PUT', `/client/campaigns/${id}/logo`, { dataUrl: dataUrl('image/png', PNG) }, { token });
+  await call('POST', `/client/campaigns/${id}/submit`, {}, { token });
+  const locked = await call('PUT', `/client/campaigns/${id}/logo`, { dataUrl: null }, { token });
+  assert.equal(locked.status, 409, 'not while with the team');
+  const admin = await call('GET', '/admin/client-campaigns?status=submitted', undefined, { headers: { Authorization: 'Bearer ' + ADMIN } });
+  assert.match(admin.body.campaigns[0].logo, new RegExp(`^/logo/${id}\\?v=\\d+$`), 'the team sees the logo link');
 });

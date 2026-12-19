@@ -460,6 +460,11 @@ setLocale(CONFIG.locales.includes(I18N.locale)?I18N.locale:CONFIG.locales[0]);
 document.getElementById("brand").textContent=CONFIG.brand.name;
 document.documentElement.style.setProperty("--primary",CONFIG.brand.primaryColor);
 document.documentElement.style.setProperty("--secondary",CONFIG.brand.secondaryColor);
+/* The campaign's own intro text, when set; otherwise the game's. */
+const intro=p.intro||{};
+for(const l of ["en","ar"]){const ti=String((intro.title||{})[l]||"").replace(/[<>&"]/g,"").slice(0,40).trim(),tx=String((intro.text||{})[l]||"").replace(/[<>&"]/g,"").slice(0,160).trim();if(ti)TEXT[l].title=ti;if(tx)TEXT[l].intro=tx}
+/* The logo, from the API, before the brand name. */
+if(typeof p.logo==="string"&&/^\/logo\/cc_[a-z0-9]{12}\?v=\d+$/.test(p.logo)){const b=document.getElementById("brand"),img=document.createElement("img");img.src=CONFIG.api+p.logo;img.alt="";img.id="brand-logo";img.style.cssText="height:28px;max-width:120px;object-fit:contain;vertical-align:middle;margin-inline-end:8px";img.onerror=()=>img.remove();b.prepend(img)}
 UI.show("intro")}
 catch(_){app.innerHTML='<div class="card"><p class="err" role="alert"></p></div>';app.querySelector("p").textContent=PREVIEW_TEXT[I18N.locale].fail;document.getElementById("lang").disabled=true}}
 document.getElementById("lang").onclick=()=>{if(Engine.busy())return;setLocale(I18N.locale==="ar"?"en":"ar");UI.rerender()};

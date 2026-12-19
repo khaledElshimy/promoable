@@ -97,6 +97,16 @@ function cleanSetup(s, { complete = false, today = null } = {}) {
   need(out.brand.name.length >= 2, 'brand name is required');
   need(out.brand.color, 'brand color is required');
 
+  // Optional intro screen text, per language. Empty means the game's own title and line.
+  const it = s.intro && typeof s.intro === 'object' ? s.intro : {};
+  const per = (v, max, what) => {
+    const o = v && typeof v === 'object' ? v : {};
+    const r = { en: opt(o.en, max, `${what} must be up to ${max} characters`), ar: opt(o.ar, max, `${what} must be up to ${max} characters`) };
+    if (/[<>]/.test(r.en + r.ar)) throw bad(`${what} cannot contain < or >`);
+    return r;
+  };
+  out.intro = { title: per(it.title, 40, 'intro title'), text: per(it.text, 160, 'intro text') };
+
   if (s.game != null && s.game !== '' && !GAMES.includes(s.game)) throw bad('unknown game');
   out.game = s.game || '';
   need(out.game, 'choose a game');
@@ -141,6 +151,17 @@ function cleanSetup(s, { complete = false, today = null } = {}) {
   return out;
 }
 
+const LOGO_MAX = 300 * 1024;
+const LOGO_BODY = 420 * 1024; // the base64 of 300 KB plus room for the JSON around it
+
+// The image type from its first bytes, so a file is never served as something it is not.
+function sniffImage(b) {
+  if (b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
+  return null;
+}
+
 function createAccounts({ db, now = Date.now, log = () => {} }) {
   let dummyHash = null; // checked for unknown emails too, so a wrong email takes as long as a wrong password
   const attempts = new Map(); // key -> times (ms)
@@ -155,9 +176,13 @@ function createAccounts({ db, now = Date.now, log = () => {} }) {
     if (attempts.size > 20000) attempts.clear();
   }
 
+  // Every campaign column but the logo bytes, which only GET /logo/:id reads.
+  const COLS = 'id, client_id, status, setup, review_note, live_url, created_at, updated_at, submitted_at, reviewed_at, logo_type, logo_at';
+  const CC = COLS.split(', ').map((c) => 'cc.' + c).join(', ');
+  const logoPath = (c) => (c.logo_type ? `/logo/${c.id}?v=${new Date(c.logo_at).getTime()}` : null);
   const publicClient = (c) => ({ email: c.email, name: c.name, company: c.company });
   const publicCampaign = (c) => ({
-    id: c.id, status: c.status, setup: c.setup, reviewNote: c.review_note || null, link: c.live_url || null,
+    id: c.id, status: c.status, setup: c.setup, reviewNote: c.review_note || null, link: c.live_url || null, logo: logoPath(c),
     createdAt: c.created_at, updatedAt: c.updated_at, submittedAt: c.submitted_at, reviewedAt: c.reviewed_at,
   });
 
@@ -225,12 +250,12 @@ function createAccounts({ db, now = Date.now, log = () => {} }) {
 
   async function me(req) {
     const c = await clientOf(req);
-    const rows = (await db.query('SELECT * FROM client_campaigns WHERE client_id = $1 ORDER BY created_at DESC, id', [c.id])).rows;
+    const rows = (await db.query(`SELECT ${COLS} FROM client_campaigns WHERE client_id = $1 ORDER BY created_at DESC, id`, [c.id])).rows;
     return { client: publicClient(c), campaigns: rows.map(publicCampaign) };
   }
 
   async function own(c, id) {
-    const r = (await db.query('SELECT * FROM client_campaigns WHERE id = $1 AND client_id = $2', [id, c.id])).rows[0];
+    const r = (await db.query(`SELECT ${COLS} FROM client_campaigns WHERE id = $1 AND client_id = $2`, [id, c.id])).rows[0];
     if (!r) throw fail(404, 'campaign not found');
     return r;
   }
@@ -242,7 +267,7 @@ function createAccounts({ db, now = Date.now, log = () => {} }) {
     const setup = cleanSetup(body.setup);
     const t = new Date(now());
     const r = await db.query(
-      'INSERT INTO client_campaigns (id, client_id, setup, created_at, updated_at) VALUES ($1, $2, $3, $4, $4) RETURNING *',
+      'INSERT INTO client_campaigns (id, client_id, setup, created_at, updated_at) VALUES ($1, $2, $3, $4, $4) RETURNING ' + COLS,
       [newId(), c.id, setup, t]);
     return publicCampaign(r.rows[0]);
   }
@@ -256,7 +281,7 @@ function createAccounts({ db, now = Date.now, log = () => {} }) {
     const setup = cleanSetup(body.setup);
     const r = await db.query(
       `UPDATE client_campaigns SET setup = $3, updated_at = $4
-       WHERE id = $1 AND client_id = $2 AND status IN ('draft', 'changes_requested') RETURNING *`,
+       WHERE id = $1 AND client_id = $2 AND status IN ('draft', 'changes_requested') RETURNING ${COLS}`,
       [id, c.id, setup, new Date(now())]);
     if (r.rows[0]) return publicCampaign(r.rows[0]);
     await own(c, id); // 404 if it is not theirs
@@ -271,10 +296,38 @@ function createAccounts({ db, now = Date.now, log = () => {} }) {
     const t = new Date(now());
     const r = await db.query(
       `UPDATE client_campaigns SET status = 'submitted', submitted_at = $3, updated_at = $3
-       WHERE id = $1 AND client_id = $2 AND status IN ('draft', 'changes_requested') RETURNING *`, [id, c.id, t]);
+       WHERE id = $1 AND client_id = $2 AND status IN ('draft', 'changes_requested') RETURNING ${COLS}`, [id, c.id, t]);
     if (!r.rows[0]) throw fail(409, 'this campaign was already sent for review');
     log(`campaign submitted ${id}`);
     return publicCampaign(r.rows[0]);
+  }
+
+  // Logo: PNG, JPEG or WebP up to 300 KB, sent as a data: URL; null removes it. Kept in the database
+  // (Render's free plan has no file storage). SVG is refused because it can carry scripts.
+  async function saveLogo(req, id, body) {
+    const c = await clientOf(req);
+    let bytes = null, type = null;
+    if (body.dataUrl != null) {
+      const m = typeof body.dataUrl === 'string' && body.dataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
+      if (!m) throw bad('the logo must be a PNG, JPEG or WebP image');
+      bytes = Buffer.from(m[2], 'base64');
+      if (bytes.length > LOGO_MAX) throw fail(413, 'the logo must be 300 KB or smaller');
+      type = sniffImage(bytes);
+      if (!type) throw bad('the logo must be a PNG, JPEG or WebP image');
+    }
+    const r = await db.query(
+      `UPDATE client_campaigns SET logo = $3, logo_type = $4, logo_at = $5, updated_at = $5
+       WHERE id = $1 AND client_id = $2 AND status IN ('draft', 'changes_requested') RETURNING ${COLS}`,
+      [id, c.id, bytes, type, new Date(now())]);
+    if (r.rows[0]) return publicCampaign(r.rows[0]);
+    await own(c, id);
+    throw fail(409, 'this campaign is with our team and cannot be changed now');
+  }
+
+  async function logo(id) {
+    const r = (await db.query('SELECT logo, logo_type FROM client_campaigns WHERE id = $1', [id])).rows[0];
+    if (!r || !r.logo_type) throw fail(404, 'no logo');
+    return { bytes: r.logo, type: r.logo_type };
   }
 
   // What the preview link shows: the setup as it is now (draft or not), never the client's details
@@ -282,7 +335,7 @@ function createAccounts({ db, now = Date.now, log = () => {} }) {
   // Prizes without a name or a chance are left out; at least one prize and a game are needed.
   async function preview(id) {
     const r = (await db.query(
-      'SELECT cc.setup, c.company FROM client_campaigns cc JOIN clients c ON c.id = cc.client_id WHERE cc.id = $1', [id])).rows[0];
+      `SELECT ${CC}, c.company FROM client_campaigns cc JOIN clients c ON c.id = cc.client_id WHERE cc.id = $1`, [id])).rows[0];
     if (!r) throw fail(404, 'campaign not found');
     const s = r.setup || {};
     const b = s.brand || {};
@@ -295,13 +348,15 @@ function createAccounts({ db, now = Date.now, log = () => {} }) {
       id, gameId: s.game, locales,
       brand: { name: b.name || r.company.slice(0, 60).replace(/[<>]/g, ''), color: b.color || '#FF7A6B', accent: b.accent || '#2B2340' },
       prizes,
+      intro: s.intro || { title: { en: '', ar: '' }, text: { en: '', ar: '' } },
+      logo: logoPath(r),
     };
   }
 
   async function adminList(status) {
     if (status && !['draft', 'submitted', 'changes_requested', 'live'].includes(status)) throw bad('unknown status');
     const rows = (await db.query(
-      `SELECT cc.*, c.email, c.name, c.company, c.phone FROM client_campaigns cc JOIN clients c ON c.id = cc.client_id
+      `SELECT ${CC}, c.email, c.name, c.company, c.phone FROM client_campaigns cc JOIN clients c ON c.id = cc.client_id
        WHERE ($1::text IS NULL OR cc.status = $1) ORDER BY cc.submitted_at NULLS LAST, cc.created_at`, [status || null])).rows;
     return { campaigns: rows.map((r) => Object.assign(publicCampaign(r), { client: { email: r.email, name: r.name, company: r.company, phone: r.phone } })) };
   }
@@ -319,7 +374,7 @@ function createAccounts({ db, now = Date.now, log = () => {} }) {
     const t = new Date(now());
     const r = await db.query(
       `UPDATE client_campaigns SET status = $2, review_note = $3, live_url = COALESCE($4, live_url), reviewed_at = $5, updated_at = $5
-       WHERE id = $1 AND status = 'submitted' RETURNING *`, [id, decision, note, link, t]);
+       WHERE id = $1 AND status = 'submitted' RETURNING ${COLS}`, [id, decision, note, link, t]);
     if (!r.rows[0]) {
       const exists = (await db.query('SELECT status FROM client_campaigns WHERE id = $1', [id])).rows[0];
       if (!exists) throw fail(404, 'campaign not found');
@@ -338,11 +393,15 @@ function createAccounts({ db, now = Date.now, log = () => {} }) {
     if (m === 'GET' && p === '/me') return [200, await me(req)];
     const pv = p.match(/^\/preview\/(cc_[a-z0-9]{12})$/);
     if (pv && m === 'GET') return [200, await preview(pv[1])];
+    const lg = p.match(/^\/logo\/(cc_[a-z0-9]{12})$/);
+    if (lg && m === 'GET') { const l = await logo(lg[1]); return [200, l.bytes, l.type]; }
     if (m === 'POST' && p === '/client/campaigns') return [201, await newCampaign(req, await readBody())];
     const one = p.match(/^\/client\/campaigns\/(cc_[a-z0-9]{12})(\/submit)?$/);
     if (one && !one[2] && m === 'GET') return [200, await getCampaign(req, one[1])];
     if (one && !one[2] && m === 'PUT') return [200, await saveCampaign(req, one[1], await readBody())];
     if (one && one[2] && m === 'POST') return [200, await submitCampaign(req, one[1])];
+    const lu = p.match(/^\/client\/campaigns\/(cc_[a-z0-9]{12})\/logo$/);
+    if (lu && m === 'PUT') return [200, await saveLogo(req, lu[1], await readBody(LOGO_BODY))];
     return null;
   }
 

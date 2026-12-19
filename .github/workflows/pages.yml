@@ -7,9 +7,11 @@ permissions:
   contents: read
   pages: write
   id-token: write
+# Never cancel a deploy that has started: when several pull requests merge within seconds,
+# cancelling left staging on an older build. Queued runs still collapse to the newest one.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -24,6 +26,14 @@ jobs:
           cp -r web/. _site/
           cp -r mock-api _site/mock-api
           touch _site/.nojekyll
+      # With the repository variable STAGING_API_URL set (Settings, Secrets and variables, Actions,
+      # Variables), the four config v1 games talk to that API (server/ on Render). Without it they
+      # keep their in-page mock.
+      - name: Point the games at the staging API
+        if: ${{ vars.STAGING_API_URL != '' }}
+        env:
+          API_URL: ${{ vars.STAGING_API_URL }}
+        run: node scripts/set-api-url.mjs "$API_URL" _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -1,10 +1,18 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Promoable staging</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Promoable staging</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:24px 16px;color:#2D2440}h1{font-size:24px}ul{padding-inline-start:20px}li{margin:6px 0}.ar{font-family:system-ui,"Noto Sans Arabic",sans-serif}small{color:#6B6280}</style></head>
 <body>
 <h1>Promoable staging</h1>
-<p>Wave 0: Spin the Wheel, Soft Studio skin. Open <a href="./play/?campaign=demo-spin&lang=en">English</a> or <a href="./play/?campaign=demo-spin&lang=ar">Arabic (RTL)</a> once the engine is committed.</p>
-<p>Mock API: <a href="./mock-api/campaign-demo-spin.json">campaign config</a></p>
-<p>Marketing website preview (Next.js skeleton in apps/web): <a href="./site/">home</a>, <a href="./site/#/how-it-works">how it works</a>, <a href="./site/#/demo-games">demo games</a>.</p>
+<p>Demo campaigns for the config v1 games, Soft Studio skin. Staging only: not for players.</p>
+<ul>
+<li>Spin the Wheel: <a href="./play/spin-the-wheel/">English</a> · <a href="./play/spin-the-wheel/?locale=ar" class="ar" lang="ar">العربية</a> · <a href="./play/spin-the-wheel/?qa=1">QA</a></li>
+<li>Scratch Card: <a href="./play/scratch-card/">English</a> · <a href="./play/scratch-card/?locale=ar" class="ar" lang="ar">العربية</a> · <a href="./play/scratch-card/?qa=1">QA</a></li>
+<li>Card Flip: <a href="./play/card-flip/">English</a> · <a href="./play/card-flip/?locale=ar" class="ar" lang="ar">العربية</a> · <a href="./play/card-flip/?qa=1">QA</a></li>
+<li>Pick a Gift Box: <a href="./play/pick-a-gift-box/">English</a> · <a href="./play/pick-a-gift-box/?locale=ar" class="ar" lang="ar">العربية</a> · <a href="./play/pick-a-gift-box/?qa=1">QA</a></li>
+</ul>
+<p><small>QA opens the event log and the Reset demo button under the game. Players never see them. Add <code>?qa=1</code> to any game address, or <code>?locale=ar&amp;qa=1</code> for Arabic.</small></p>
+<p>Marketing website with Book a demo: <a href="https://promoable-web-staging.onrender.com/">promoable-web-staging.onrender.com</a></p>
+<p><small>Shared prize engine demo: <a href="./play/shared-engine/">shared-engine</a>. Mock API notes: <a href="./mock-api/README.md">mock-api/README.md</a>.</small></p>
 </body>
 </html>

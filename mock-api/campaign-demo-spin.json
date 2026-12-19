@@ -1,16 +1,23 @@
 {
+  "configVersion": "1",
   "campaignId": "demo-spin",
-  "game": "spin-the-wheel",
-  "language": ["en", "ar"],
-  "brand": { "name": "Demo Brand", "primaryColor": "#E4002B", "logo": "assets/demo-logo.png" },
-  "dates": { "start": "2026-12-30", "end": "2027-01-30" },
-  "playLimit": { "perPlayer": 1 },
+  "gameId": "spin-the-wheel",
+  "locale": "en",
+  "brand": { "name": "Soft Studio", "logoUrl": "", "primaryColor": "#6C5CE7", "secondaryColor": "#FF8FAB" },
+  "content": {
+    "title": { "en": "Spin the Wheel", "ar": "أدر العجلة" },
+    "intro": { "en": "Spin once for a chance to win coffee, discounts and more.", "ar": "لديك محاولة واحدة لتربح قهوة أو خصومات وأكثر." },
+    "thankYou": { "en": "Thanks for taking part.", "ar": "شكرًا لمشاركتك." }
+  },
+  "startDate": "2026-12-20T00:00:00+02:00",
+  "endDate": "2027-01-31T23:59:59+02:00",
+  "termsVersion": "terms_2026_12",
+  "leadForm": { "fields": ["name", "phone"], "consentText": { "en": "I agree to the terms and the privacy policy.", "ar": "أوافق على الشروط وسياسة الخصوصية." }, "consentRequired": true },
+  "noPrizeWeight": 200,
   "prizes": [
-    { "id": "p1", "label": "Free coffee", "odds": 30, "dailyCap": 50, "vouchers": ["DEMO-COF-0001", "DEMO-COF-0002", "DEMO-COF-0003"] },
-    { "id": "p2", "label": "10% discount", "odds": 25, "dailyCap": 100, "vouchers": ["DEMO-D10-0001", "DEMO-D10-0002", "DEMO-D10-0003"] },
-    { "id": "p3", "label": "Free delivery", "odds": 15, "dailyCap": 40, "vouchers": ["DEMO-DEL-0001", "DEMO-DEL-0002", "DEMO-DEL-0003"] },
-    { "id": "p4", "label": "EGP 200 voucher", "odds": 5, "dailyCap": 5, "vouchers": ["DEMO-200-0001", "DEMO-200-0002", "DEMO-200-0003"] },
-    { "id": "p5", "label": "Try again", "odds": 25, "dailyCap": null, "vouchers": [] }
-  ],
-  "_end": "END OF FIXTURE"
+    { "id": "p1", "label": { "en": "Free coffee", "ar": "قهوة مجانية" }, "weight": 300, "dailyCap": 50, "voucherPool": "pool_spn" },
+    { "id": "p2", "label": { "en": "10% off voucher", "ar": "قسيمة خصم 10%" }, "weight": 250, "dailyCap": 40, "voucherPool": "pool_spn" },
+    { "id": "p3", "label": { "en": "Free delivery", "ar": "توصيل مجاني" }, "weight": 200, "dailyCap": 30, "voucherPool": "pool_spn" },
+    { "id": "p4", "label": { "en": "EGP 100 voucher", "ar": "قسيمة 100 جنيه" }, "weight": 50, "dailyCap": 5, "voucherPool": "pool_spn" }
+  ]
 }

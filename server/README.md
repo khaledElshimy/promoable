@@ -1,0 +1,82 @@
+# Promoable API (Render)
+
+The server behind the games. It speaks the same contract as the staging mock built into each game page (`mock-api/README.md`), so a page only needs the API's address. Behind it:
+
+- **Leads** with terms consent (required) and marketing consent (separate, optional), in Postgres.
+- **One play per phone number per campaign.** Phone numbers are stored as `+201XXXXXXXXX`; Arabic-Indic digits are accepted. A returning player, on any device, gets their first result and voucher code back, never a second draw.
+- **Prize draws on the server**, by the shared engine `web/play/shared-engine/prize-engine.js` (the same file the pages use). The browser cannot choose its prize. Note: each page still carries its mock's copy of the campaign (weights and caps) in its source, even when it uses this API.
+- **Daily caps** counted per prize per Cairo calendar day; they reset at 00:00 Africa/Cairo (22:00 UTC in winter, 21:00 UTC in summer time).
+- **Voucher pools**: unique codes, each given out once. An empty pool gives "no prize" (capped), as config v1 says.
+- **Events** (event schema version 1: `schema_version` "1", `gameId`, integer `ts`) stored for reporting.
+
+Campaigns come from `config/*.json` (config format v1). Changing a campaign is a pull request; Render redeploys when `develop` changes.
+
+## Endpoints
+
+| Method and path | What |
+|---|---|
+| `POST /leads` | `{ schema_version: "1", campaignId, gameId, sessionId, ts, name, phone, consent: true, termsVersion, marketing }` |
+| `POST /events` | `{ type, schema_version: "1", gameId, campaignId, sessionId, ts, ... }` with type `start`, `score` (draws; answers `{ ok, prizeId or null, voucherCode or null, capped }`), `prize`, `finish` |
+| `GET /health` | `{ ok: true, campaigns: [...] }` (also checks the database) |
+| `GET /admin/leads.csv?campaignId=...` | All leads of a campaign with their prize and code. UTF-8 with BOM, so Excel shows Arabic names. Header `Authorization: Bearer <ADMIN_TOKEN>` |
+| `POST /admin/vouchers` | `{ poolId, codes: [...] }` adds codes to a pool (duplicates are skipped). Same header |
+
+Errors are `{ "error": "..." }` with 400 (bad request, the same messages as the mock), 401 (admin token), 403 (`campaign not active`: outside `startDate`/`endDate`), 404 or 500.
+
+Browsers may call the API only from the origins in `ALLOWED_ORIGINS`.
+
+## Deploy on Render (first time)
+
+1. Merge this into `develop`.
+2. In Render: **New > Blueprint**, connect the GitHub repo `khaledElshimy/promoable`, branch `develop`. Render reads `render.yaml` and proposes:
+   - `promoable-api-staging`: web service, Node, Frankfurt, plan Starter.
+   - `promoable-db-staging`: Postgres 16, Frankfurt, plan Basic 256 MB, no outside access.
+   Check the plans and their prices on the screen before you apply; they are billed to your Render account.
+3. Apply. When the deploy is green, open `https://<service>.onrender.com/health`.
+4. Copy `ADMIN_TOKEN` from the service's **Environment** tab. Keep it private.
+5. Point the staging games at the API: in GitHub, **Settings > Secrets and variables > Actions > Variables**, add `STAGING_API_URL` with the service address, for example `https://promoable-api-staging.onrender.com` (no slash at the end). Then run the `staging-pages` workflow (Actions tab, Run workflow) or merge anything into `develop`. The deploy writes the address into the four config v1 games with `scripts/set-api-url.mjs`; without the variable they keep their mock.
+
+Staging settings in `render.yaml`:
+- `STAGING_IGNORE_DATES=1`: plays are allowed outside campaign dates, so staging can be tested before 20 Dec. **Never set it on production.**
+- `SEED_DEMO_VOUCHERS=500`: at start, each empty voucher pool of a `demo-` campaign gets 500 made-up codes.
+
+## Real voucher codes (a brand's campaign)
+
+Put the brand's codes in a text file, one per line, then:
+
+```sh
+API=https://<service>.onrender.com ADMIN_TOKEN=... node server/scripts/upload-vouchers.js --pool <voucherPool id from the config> --file codes.txt
+```
+
+It prints how many codes were added and how many are unused. Upload enough codes for the campaign: when a pool runs out, winners of that prize get "no prize".
+
+## Export leads
+
+```sh
+curl -H "Authorization: Bearer $ADMIN_TOKEN" "https://<service>.onrender.com/admin/leads.csv?campaignId=demo-spin" -o leads.csv
+```
+
+Columns: `created_at_cairo, name, phone, terms_consent, terms_version, marketing_consent, prize_id, voucher_code`. Only send the brand leads whose `marketing_consent` is `true` for marketing use.
+
+## Run locally
+
+```sh
+cd server && npm install
+DATABASE_URL=postgres://localhost:5432/promoable STAGING_IGNORE_DATES=1 SEED_DEMO_VOUCHERS=100 ADMIN_TOKEN=dev node src/index.js
+```
+
+Tests need a Postgres database they can wipe:
+
+```sh
+TEST_DATABASE_URL=postgres://localhost:5432/promoable_test npm test
+```
+
+CI runs them on every pull request with a Postgres 16 container.
+
+## Not done yet
+
+- The page still decides "already played" per device first (its own check, before the API). A player on a second device plays through to the draw, and the API gives them their first result back.
+- Each page still carries its mock and the mock's copy of the campaign in its source. Taking it out of production pages needs a build step.
+- No rate limiting per IP. One play per phone number is the main guard; a phone number is not verified (no SMS code).
+- No dashboard: leads come out as CSV, and plays, prizes and events are in the database.
+- No production service yet: when needed, a second service and database without the staging settings.

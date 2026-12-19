@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pick a Gift Box</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* MODULE skin-pack/soft-studio.css v1.0.0 (Laila tokens) */
+:root{--primary:#6C5CE7;--on-primary:#fff;--secondary:#FF8FAB;--bg:#FFF8F3;--surface:#fff;--text:#2D2A32;--muted:#6B6675;--border:#ECE4F2;--success:#2EB67D;--error:#E5484D;--prize:#F5B841;--r-sm:8px;--r-md:14px;--r-lg:20px;--sh-card:0 4px 16px rgba(45,42,50,.08);--sh-btn:0 2px 6px rgba(108,92,231,.25);--fast:150ms;--base:250ms;--ease:cubic-bezier(.22,1,.36,1);--flip:400ms}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:Inter,system-ui,sans-serif;line-height:1.4;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center}
+html[lang=ar] body{font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;line-height:1.6}
+header{width:100%;max-width:480px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:16px}
+.logo{font-weight:700;color:var(--primary);font-size:20px}
+.pill{font-size:12px;background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:2px 8px;color:var(--muted);margin-inline-start:auto}
+.lang{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:6px 14px;font:inherit;font-size:14px;cursor:pointer;color:var(--text)}
+.lang:disabled{opacity:.5}
+main{width:100%;max-width:480px;padding:0 16px 24px}
+.card{background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--sh-card);padding:24px;text-align:center;animation:in var(--base) var(--ease)}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+h1{font-size:28px;margin:0 0 8px;outline:none}
+p{color:var(--muted);font-size:16px;margin:0 0 16px}
+.small{font-size:14px;margin:12px 0 0}
+.badge{font-size:48px;margin-block-end:8px}
+.btn{display:block;width:100%;border:0;border-radius:999px;background:var(--primary);color:var(--on-primary);font:inherit;font-weight:700;font-size:16px;padding:14px;cursor:pointer;box-shadow:var(--sh-btn);transition:opacity var(--fast)}
+.btn.ghost{background:var(--surface);color:var(--primary);border:1px solid var(--border);box-shadow:none;margin-block-start:12px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,.lang:focus-visible,input:focus-visible,.pick:focus-visible{outline:3px solid var(--secondary);outline-offset:2px}
+form{text-align:start}
+label.f{display:block;font-size:14px;font-weight:500;margin-block:12px 4px}
+input[type=text],input[type=tel]{width:100%;padding:12px;border:1px solid var(--border);border-radius:var(--r-sm);font:inherit;color:var(--text)}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin-block:12px}
+.chk input{margin-block-start:3px;width:18px;height:18px;flex:none;accent-color:var(--primary)}
+.err{color:var(--error);font-size:14px;min-height:20px;margin:8px 0}
+.code{font-family:Inter,monospace;font-size:24px;font-weight:700;letter-spacing:2px;border:2px dashed var(--prize);border-radius:var(--r-md);padding:12px;margin:8px 0 16px;direction:ltr;color:var(--text)}
+.won{color:var(--success)}
+.pick{font:inherit;border:0;padding:0;background:none;cursor:pointer;color:inherit}
+.qa{display:none;width:100%;max-width:480px;padding:0 16px 24px;font-size:12px;color:var(--muted)}
+.qa pre{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);padding:8px;max-height:200px;overflow:auto;white-space:pre-wrap;direction:ltr;text-align:start}
+.qa-on .qa{display:block}
+.legal a{color:inherit}
+.qa button{font:inherit;font-size:12px;border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:4px 10px;cursor:pointer}
+.boxes{display:flex;justify-content:center;gap:16px;margin:40px 0 20px}
+.pick.box{width:min(24vw,88px);aspect-ratio:1/0.93;border-radius:var(--r-sm);position:relative;transition:transform var(--base) var(--ease)}
+.box .lid{position:absolute;inset-inline:-6px;top:-18px;height:18px;border-radius:6px;background:inherit;filter:brightness(1.08);transition:transform var(--base) var(--ease)}
+.box .rib{position:absolute;inset-block:-18px 0;inset-inline-start:calc(50% - 5px);width:10px;background:var(--prize)}
+.box.on{transform:translateY(-6px);outline:3px solid var(--primary);outline-offset:4px}
+.box.open .lid{transform:translateY(-22px) rotate(-14deg)}
+.box.open .rib{opacity:.2}
+.box.dim{opacity:.45}
+.gift{min-height:32px;font-weight:700;color:var(--primary);font-size:20px;margin-block-end:8px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}.card{animation:fade 300ms linear}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+/* END MODULE skin-pack/soft-studio.css */
+</style>
+</head>
+<body>
+<header><span class="logo" id="brand"></span><span class="pill" id="pill"></span><button class="lang" id="lang" type="button"></button></header>
+<main id="app" aria-live="polite"></main>
+<details class="qa"><summary>QA event log</summary><pre id="log"></pre><button type="button" id="reset">Reset demo</button></details>
+<script>
+/* BEGIN shared-engine/prize-engine.js (config format v1) */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.PrizeEngine = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var TERMS_VERSION = 'terms_2026_12';
+  var TIMEZONE = 'Africa/Cairo';
+  var NONE = 'none';
+  var SCHEMA_VERSION = '1'; /* event schema version, sent as schema_version on every event */
+  var HEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+  var DAY_FMT = new Intl.DateTimeFormat('en-CA', { timeZone: TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
+
+  function isWhole(n) { return Number.isInteger(n) && n >= 0; }
+  function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+  function isText(s) { return typeof s === 'string' && s.trim() !== ''; }
+
+  /* Calendar day in Cairo, "YYYY-MM-DD". Daily caps reset when this changes (00:00 Africa/Cairo). */
+  function cairoDayKey(ms) { return DAY_FMT.format(new Date(ms == null ? Date.now() : ms)); }
+
+  function validateBrand(b, e) {
+    if (!isObj(b)) { e.push('brand is required'); return; }
+    if (!isText(b.name)) e.push('brand.name is required');
+    if (typeof b.primaryColor !== 'string' || !HEX.test(b.primaryColor)) e.push('brand.primaryColor must be a hex colour like #6C5CE7');
+    if (b.secondaryColor != null && (typeof b.secondaryColor !== 'string' || !HEX.test(b.secondaryColor))) e.push('brand.secondaryColor must be a hex colour or null');
+    if (b.logoUrl != null && b.logoUrl !== '' && (typeof b.logoUrl !== 'string' || !/^(https:\/\/|\.{0,2}\/|assets\/)/.test(b.logoUrl))) e.push('brand.logoUrl must be an https or relative URL');
+  }
+
+  /* Returns a list of problems in plain English. Empty list = valid config v1. */
+  function validateConfig(c) {
+    var e = [];
+    if (!isObj(c)) return ['config must be an object'];
+    if (c.configVersion !== '1') e.push('configVersion must be "1"');
+    if (!isText(c.campaignId)) e.push('campaignId is required');
+    if (!isText(c.gameId)) e.push('gameId is required');
+    if (c.locale != null && c.locale !== 'en' && c.locale !== 'ar') e.push('locale must be "en" or "ar"');
+    if (c.termsVersion !== TERMS_VERSION) e.push('termsVersion must be ' + TERMS_VERSION);
+    validateBrand(c.brand, e);
+    if (c.startDate && c.endDate && Date.parse(c.startDate) > Date.parse(c.endDate)) e.push('startDate is after endDate');
+    var npw = c.noPrizeWeight == null ? 0 : c.noPrizeWeight;
+    if (!isWhole(npw)) e.push('noPrizeWeight must be a whole number, 0 or more');
+    if (!Array.isArray(c.prizes) || !c.prizes.length) { e.push('prizes must be a non-empty list'); return e; }
+    var ids = {}, total = isWhole(npw) ? npw : 0, hasNone = false;
+    c.prizes.forEach(function (p, i) {
+      var at = 'prizes[' + i + '] ';
+      if (!isObj(p)) { e.push(at + 'is empty (null or not an object)'); return; }
+      if (!isText(p.id)) e.push(at + 'id is required');
+      else if (ids[p.id]) e.push(at + 'id "' + p.id + '" is repeated');
+      else ids[p.id] = true;
+      if ('odds' in p || 'probability' in p || 'chance' in p) e.push(at + 'use weight, not odds or percentages');
+      if (!isWhole(p.weight)) e.push(at + 'weight must be a whole number, 0 or more');
+      else total += p.weight;
+      if (!isWhole(p.dailyCap)) e.push(at + 'dailyCap must be a whole number (0 means unlimited)');
+      if (!isObj(p.label) || !isText(p.label.en) || !isText(p.label.ar)) e.push(at + 'label needs en and ar text');
+      if (p.voucherPool !== undefined && p.voucherPool !== null && !isText(p.voucherPool)) e.push(at + 'voucherPool must be a pool id or null');
+      if (p.id === NONE) {
+        hasNone = true;
+        if (p.voucherPool) e.push(at + 'the "none" entry cannot have a voucherPool');
+        if (p.dailyCap) e.push(at + 'the "none" entry cannot have a dailyCap');
+      }
+    });
+    if (hasNone && npw > 0) e.push('use noPrizeWeight or a prize with id "none", not both');
+    if (total <= 0) e.push('the sum of all weights must be more than 0');
+    return e;
+  }
+
+  /*
+   * Draw rule (config v1): pick one entry by weight. If that prize reached its
+   * dailyCap or its voucher pool is empty, the result is "no prize". No redraw.
+   * opts.rand: () => [0,1)   opts.now: () => epoch ms
+   * opts.store: object kept between plays, { day: "YYYY-MM-DD", counts: { prizeId: n } }
+   * opts.takeVoucher: (poolId, prize) => code or null when the pool is empty
+   */
+  function createPrizeEngine(cfg, opts) {
+    var problems = validateConfig(cfg);
+    if (problems.length) throw new Error('Invalid config v1: ' + problems.join('; '));
+    opts = opts || {};
+    var rand = opts.rand || Math.random;
+    var now = opts.now || Date.now;
+    var store = opts.store || {};
+    var npw = cfg.noPrizeWeight || 0;
+
+    function today() {
+      var k = cairoDayKey(now());
+      if (store.day !== k) { store.day = k; store.counts = {}; }
+      return store.counts;
+    }
+    function wonToday(id) { return today()[id] || 0; }
+    function noPrize(extra) {
+      var r = { prize: null, prizeId: NONE, capped: false, voucherCode: null };
+      for (var k in extra) r[k] = extra[k];
+      return r;
+    }
+    function draw() {
+      var counts = today();
+      var total = npw;
+      cfg.prizes.forEach(function (p) { total += p.weight; });
+      var x = rand();
+      if (!(x >= 0 && x < 1)) x = 0;
+      var r = Math.floor(x * total);
+      if (r < npw) return noPrize();
+      r -= npw;
+      for (var i = 0; i < cfg.prizes.length; i++) {
+        var p = cfg.prizes[i];
+        if (r < p.weight) {
+          if (p.id === NONE) return noPrize();
+          if (p.dailyCap > 0 && (counts[p.id] || 0) >= p.dailyCap) return noPrize({ capped: true, drawnId: p.id, reason: 'dailyCap' });
+          var code = null;
+          if (p.voucherPool && opts.takeVoucher) {
+            code = opts.takeVoucher(p.voucherPool, p);
+            if (code == null) return noPrize({ capped: true, drawnId: p.id, reason: 'poolEmpty' });
+          }
+          counts[p.id] = (counts[p.id] || 0) + 1;
+          return { prize: p, prizeId: p.id, capped: false, voucherCode: code };
+        }
+        r -= p.weight;
+      }
+      return noPrize();
+    }
+    return { draw: draw, wonToday: wonToday, dayKey: function () { return cairoDayKey(now()); } };
+  }
+
+  /* The "prize" event payload from config v1. */
+  function prizeEvent(base, result) {
+    return { type: 'prize', schema_version: SCHEMA_VERSION, gameId: base.gameId, campaignId: base.campaignId, sessionId: base.sessionId,
+      ts: Math.trunc(base.ts != null ? base.ts : Date.now()), prizeId: result.prizeId || NONE, capped: !!result.capped };
+  }
+
+  return { TERMS_VERSION: TERMS_VERSION, TIMEZONE: TIMEZONE, NONE: NONE, SCHEMA_VERSION: SCHEMA_VERSION, cairoDayKey: cairoDayKey,
+    validateConfig: validateConfig, createPrizeEngine: createPrizeEngine, prizeEvent: prizeEvent };
+});
+/* END shared-engine/prize-engine.js */
+</script>
+<script>
+/* MODULE 1 config/campaign-demo-gift-box.json public view (config format v1: no weights, no caps) */
+const CONFIG={"configVersion":"1","campaignId":"demo-gift-box","gameId":"pick-a-gift-box","skin":"soft-studio","locales":["en","ar"],"termsVersion":"terms_2026_12","api":"","brand":{"name":"Soft Studio","logoUrl":"","primaryColor":"#6C5CE7","secondaryColor":"#FF8FAB"},"prizes":[{"id":"p1","label":{"en":"Free coffee","ar":"قهوة مجانية"}},{"id":"p2","label":{"en":"20% off your next order","ar":"خصم 20% على طلبك القادم"}},{"id":"p3","label":{"en":"Free delivery","ar":"توصيل مجاني"}},{"id":"none","label":{"en":"No prize this time","ar":"لا جائزة هذه المرة"}}]};
+/* Public config check: brand and prizes must be complete before anything renders. */
+function validatePublic(c){
+const e=[],hex=/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+const b=c&&c.brand;
+if(!b||typeof b!=="object")e.push("brand is required");
+else{if(typeof b.name!=="string"||!b.name.trim())e.push("brand.name is required");
+if(typeof b.primaryColor!=="string"||!hex.test(b.primaryColor))e.push("brand.primaryColor must be a hex colour")}
+if(!c||c.configVersion!=="1")e.push('configVersion must be "1"');
+if(!c||!c.gameId)e.push("gameId is required");
+if(!c||!Array.isArray(c.prizes)||c.prizes.length<2)e.push("prizes must list at least 2 entries");
+else c.prizes.forEach((s,i)=>{
+if(!s||typeof s!=="object"){e.push("prizes["+i+"] is empty");return}
+if(typeof s.id!=="string"||!s.id)e.push("prizes["+i+"] id is required");
+if(!s.label||typeof s.label.en!=="string"||!s.label.en||typeof s.label.ar!=="string"||!s.label.ar)e.push("prizes["+i+"] label needs en and ar")});
+if(c&&Array.isArray(c.prizes)&&!c.prizes.some(s=>s&&s.id==="none"))e.push('prizes need a "none" entry for no-prize results');
+return e}
+const COMMON={
+en:{lang:"العربية",start:"Start",formTitle:"Your details",formSub:"We need these to send you your prize.",name:"Full name",phone:"Mobile number",terms:"I agree to the terms and the privacy policy.",termsLink:"Terms",privacyLink:"Privacy policy",marketing:"Send me offers and news (optional).",next:"Continue",errName:"Please enter your name.",errPhone:"Please enter a valid Egyptian mobile number.",errTerms:"Please accept the terms to play.",loading:"Getting your game ready…",won:"You won!",lost:"Not this time",code:"Your voucher code",copy:"Copy code",copied:"Copied",lostSub:"Thanks for playing. Better luck next time.",cont:"Continue",thanks:"Thank you!",thanksWon:"Your prize is saved. Show your voucher code at checkout.",thanksLost:"Thanks for taking part.",played:"You have already played this campaign on this device.",playedWon:"You have already played this campaign on this device. Here is your prize again.",errServer:"Something went wrong. Please try again.",retry:"Try again"},
+ar:{lang:"English",start:"ابدأ",formTitle:"بياناتك",formSub:"نحتاجها لنرسل لك جائزتك.",name:"الاسم الكامل",phone:"رقم الموبايل",terms:"أوافق على الشروط وسياسة الخصوصية.",termsLink:"الشروط",privacyLink:"سياسة الخصوصية",marketing:"أرسلوا لي العروض والأخبار (اختياري).",next:"متابعة",errName:"من فضلك اكتب اسمك.",errPhone:"من فضلك اكتب رقم موبايل مصري صحيح.",errTerms:"من فضلك وافق على الشروط لتلعب.",loading:"نجهز لعبتك…",won:"مبروك! لقد ربحت",lost:"ليس هذه المرة",code:"رمز القسيمة",copy:"انسخ الرمز",copied:"تم النسخ",lostSub:"شكرًا للعب. حظًا أوفر المرة القادمة.",cont:"متابعة",thanks:"شكرًا لك!",thanksWon:"تم حفظ جائزتك. اعرض رمز القسيمة عند الدفع.",thanksLost:"شكرًا لمشاركتك.",played:"لقد لعبت هذه الحملة من قبل على هذا الجهاز.",playedWon:"لقد لعبت هذه الحملة من قبل على هذا الجهاز. هذه جائزتك مرة أخرى.",errServer:"حدث خطأ. حاول مرة أخرى.",retry:"حاول مرة أخرى"}};
+const GAME_TEXT={"en":{"title":"Pick a Gift Box","pill":"Pick 1","intro":"Pick one of three gift boxes for a chance to win coffee, discounts and more.","oneplay":"One box per person.","playTitle":"Pick a Gift Box","playSub":"Three boxes. One is yours.","open":"Open this box","opening":"Opening…","pickFirst":"Tap a box to choose it.","box":"Gift box {n}"},"ar":{"title":"اختر هديتك","pill":"اختر 1","intro":"اختر صندوقًا من ثلاثة صناديق لتربح قهوة أو خصومات وأكثر.","oneplay":"صندوق واحد لكل شخص.","playTitle":"اختر هديتك","playSub":"ثلاثة صناديق. واحد منها لك.","open":"افتح هذا الصندوق","opening":"جارٍ الفتح…","pickFirst":"اضغط على صندوق لتختاره.","box":"صندوق الهدية {n}"}};
+const TEXT={en:Object.assign({},COMMON.en,GAME_TEXT.en),ar:Object.assign({},COMMON.ar,GAME_TEXT.ar)};
+/* END MODULE 1 */
+/* MODULE 2 mock-api/events.js (staging mock: installed only when CONFIG.api is empty; with an API address the page talks to the real API, see server/) */
+const MockAPI=(()=>{
+const SERVER_CONFIG={"configVersion":"1","campaignId":"demo-gift-box","gameId":"pick-a-gift-box","termsVersion":"terms_2026_12","brand":{"name":"Soft Studio","logoUrl":"","primaryColor":"#6C5CE7","secondaryColor":"#FF8FAB"},"prizes":[{"id":"p1","label":{"en":"Free coffee","ar":"قهوة مجانية"},"weight":15,"dailyCap":5,"voucherPool":"pool_gft"},{"id":"p2","label":{"en":"20% off your next order","ar":"خصم 20% على طلبك القادم"},"weight":20,"dailyCap":10,"voucherPool":"pool_gft"},{"id":"p3","label":{"en":"Free delivery","ar":"توصيل مجاني"},"weight":25,"dailyCap":20,"voucherPool":"pool_gft"},{"id":"none","label":{"en":"No prize this time","ar":"لا جائزة هذه المرة"},"weight":40,"dailyCap":0,"voucherPool":null}]};
+const issued=new Set(),sessions={},store=[],leads=[],capStore={};
+function voucher(){
+const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let c;
+do{c="GFT-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>A[b%32]).join("")}while(issued.has(c));
+issued.add(c);return c}
+const engine=PrizeEngine.createPrizeEngine(SERVER_CONFIG,{store:capStore,takeVoucher:voucher});
+const TYPES=["start","score","finish","prize"];
+function handleEvent(b){
+const bad=m=>({status:400,body:{error:m}});
+if(!b||b.campaignId!==SERVER_CONFIG.campaignId)return bad("unknown campaign");
+if(b.gameId!==SERVER_CONFIG.gameId)return bad("gameId is required");
+if(!TYPES.includes(b.type))return bad("unknown event type");
+if(b.schema_version!=="1")return bad("schema_version must be \"1\"");
+if(!b.sessionId||!Number.isInteger(b.ts))return bad("invalid envelope");
+const s=sessions[b.sessionId]=sessions[b.sessionId]||{};
+if(b.type==="score"){
+if(!Number.isInteger(b.value))return bad("score needs an integer value");
+if(!s.lead)return bad("lead required before play");
+if(!s.result){const r=engine.draw();s.result={prizeId:r.prize?r.prizeId:null,voucherCode:r.voucherCode,capped:r.capped}}
+store.push(b);return{status:200,body:Object.assign({ok:true},s.result)}}
+if(b.type==="prize"){
+if(!s.result||(s.result.prizeId||"none")!==b.prizeId||s.result.capped!==b.capped)return bad("prize mismatch")}
+store.push(b);return{status:200,body:{ok:true}}}
+function handleLead(b){
+if(!b||b.campaignId!==SERVER_CONFIG.campaignId||!b.sessionId)return{status:400,body:{error:"invalid lead"}};
+if(b.schema_version!=="1")return{status:400,body:{error:"schema_version must be \"1\""}};
+if(b.termsVersion!==SERVER_CONFIG.termsVersion||b.consent!==true)return{status:400,body:{error:"consent version"}};
+(sessions[b.sessionId]=sessions[b.sessionId]||{}).lead=true;leads.push(b);return{status:200,body:{ok:true}}}
+const realFetch=window.fetch.bind(window);
+if(!CONFIG.api)window.fetch=async(url,opt)=>{
+const u=String(url),h=u.endsWith("/events")?handleEvent:u.endsWith("/leads")?handleLead:null;
+if(h){
+await new Promise(r=>setTimeout(r,200));
+const res=h(JSON.parse(opt.body));
+return new Response(JSON.stringify(res.body),{status:res.status,headers:{"Content-Type":"application/json"}})}
+return realFetch(url,opt)};
+return{store,leads,engine,SERVER_CONFIG}})();
+/* END MODULE 2 */
+/* MODULE 3 engine/core.js (session, config v1 event envelope, one play) */
+const I18N={locale:"en"};
+/* QA panel (event log, Reset demo) for testers only: add ?qa=1 to the URL. */
+if(new URLSearchParams(location.search).get("qa")==="1")document.documentElement.classList.add("qa-on");
+const Store={get(k){try{return localStorage.getItem(k)}catch(_){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(_){}},del(k){try{localStorage.removeItem(k)}catch(_){}}};
+const QA={log(path,b){const c=JSON.parse(JSON.stringify(b));if(c.phone)c.phone="•••"+c.phone.slice(-2);
+const el=document.getElementById("log");el.textContent+=`${path} ${JSON.stringify(c)}\n`;el.scrollTop=el.scrollHeight}};
+const Engine=(()=>{
+const KEY="played:"+CONFIG.campaignId,RKEY="result:"+CONFIG.campaignId;
+let session=null;
+const newId=()=>crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
+async function post(path,body){
+QA.log(path,body);
+const r=await fetch(CONFIG.api+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+if(!r.ok)throw new Error("HTTP "+r.status);
+return r.json()}
+function send(type,extra){
+if(!session)throw new Error("no active session");
+return post("/events",Object.assign({type,schema_version:"1",gameId:CONFIG.gameId,campaignId:CONFIG.campaignId,sessionId:session.id,ts:Date.now(),locale:I18N.locale},extra||{}))}
+return{
+hasPlayed:()=>Store.get(KEY)==="1",
+/* The draw result kept on this device (prize id and voucher code, no personal data), so a player who reloads still sees a prize they won. */
+savedResult(){try{return JSON.parse(Store.get(RKEY)||"null")}catch(_){return null}},
+busy:()=>!!(session&&session.busy),
+setBusy(v){if(session)session.busy=v},
+async begin(){
+if(session)return;
+session={id:newId(),t0:Date.now(),draw:null,busy:false};
+try{await send("start")}catch(e){session=null;throw e}},
+lead(f){return post("/leads",{schema_version:"1",campaignId:CONFIG.campaignId,gameId:CONFIG.gameId,sessionId:session.id,ts:Date.now(),name:f.name,phone:f.phone,consent:true,termsVersion:CONFIG.termsVersion,marketing:!!f.marketing})},
+/* One draw per session. The server decides; the page only shows the result. */
+draw(){
+if(session.draw)return session.draw;
+/* Mark the device as played only once the server has drawn: a failed draw must not lock the player out. */
+session.draw=send("score",{value:1}).then(r=>{const res={prizeId:r.prizeId||null,voucherCode:r.voucherCode||null,capped:!!r.capped};Store.set(KEY,"1");Store.set(RKEY,JSON.stringify(res));return res})
+.catch(e=>{session.draw=null;throw e});
+return session.draw},
+async complete(res){
+if(session.completed)return;
+await send("prize",{prizeId:res.prizeId||"none",capped:res.capped});
+await send("finish",{durationMs:Date.now()-session.t0});
+session.completed=true},
+end(){session=null}}})();
+const labelOf=id=>{const p=CONFIG.prizes.find(s=>s.id===(id||"none"))||CONFIG.prizes.find(s=>s.id==="none");return p.label[I18N.locale]};
+const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+const wait=ms=>new Promise(r=>setTimeout(r,reduced()?Math.min(ms,50):ms));
+/* END MODULE 3 */
+/* MODULE 4 games/pick-a-gift-box (rules + mechanic; Soft Studio skin) */
+const GiftRules={boxes:3,colors:["#FF8FAB","#6C5CE7","#7FD1C7"],openMs:900};
+const Game={screen(card,ctx){
+const t=ctx.t;
+let html="";for(let i=0;i<GiftRules.boxes;i++)html+=`<button class="pick box" type="button" aria-pressed="false" aria-label="${t("box").replace("{n}",i+1)}" style="background:${GiftRules.colors[i%3]}"><span class="lid"></span><span class="rib"></span></button>`;
+const d=card(`<h1>${t("playTitle")}</h1><p>${t("playSub")}</p><div class="boxes">${html}</div><div class="gift" aria-live="polite"></div><button class="btn" id="open" type="button" disabled>${t("open")}</button><p class="small" id="hint">${t("pickFirst")}</p><p class="err" role="alert"></p>`);
+const boxes=[...d.querySelectorAll(".box")],btn=d.querySelector("#open"),er=d.querySelector(".err"),gift=d.querySelector(".gift"),hint=d.querySelector("#hint");
+let sel=-1,locked=false;
+boxes.forEach((b,i)=>b.onclick=()=>{if(locked)return;sel=i;boxes.forEach((x,j)=>{x.classList.toggle("on",j===i);x.setAttribute("aria-pressed",j===i?"true":"false")});btn.disabled=false;hint.textContent=""});
+btn.onclick=async()=>{
+if(sel<0||locked)return;locked=true;btn.disabled=true;btn.textContent=t("opening");er.textContent="";
+try{
+const r=await ctx.draw();
+boxes.forEach((x,j)=>{if(j!==sel)x.classList.add("dim")});
+boxes[sel].classList.add("open");gift.textContent=labelOf(r.prizeId);
+await wait(GiftRules.openMs);
+await ctx.finish(r)}
+catch(_){locked=false;btn.disabled=false;btn.textContent=t("open");er.textContent=t("errServer");ctx.fail()}};
+return d}};
+/* END MODULE 4 */
+/* MODULE 5 screens/shared.js (intro, lead form with consent, game, prize reveal, thank-you) */
+const UI=(()=>{
+const t=k=>TEXT[I18N.locale][k];
+let current="intro",state={form:{name:"",phone:"",terms:false,marketing:false}};
+const card=html=>{const d=document.createElement("div");d.className="card";d.innerHTML=html;return d};
+function show(name){
+current=name;const app=document.getElementById("app");app.innerHTML="";app.appendChild(S[name]());
+const h=app.querySelector("h1");if(h){h.tabIndex=-1;h.focus({preventScroll:true})}}
+const digits=s=>s.replace(/[٠-٩]/g,c=>"٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/[\s-]/g,"");
+const langBtn=()=>document.getElementById("lang");
+/* Runs the draw for the game module and moves on to the reveal when the game says it is done. */
+const ctx={t,
+draw(){Engine.setBusy(true);langBtn().disabled=true;return Engine.draw()},
+async finish(r){await Engine.complete(r);state.result=r;Engine.setBusy(false);langBtn().disabled=false;show("reveal")},
+fail(){Engine.setBusy(false);langBtn().disabled=false}};
+const S={
+intro(){
+if(Engine.hasPlayed()){
+const saved=Engine.savedResult();
+if(saved&&saved.prizeId&&saved.voucherCode){state.result=saved;return S.reveal(true)}
+return card(`<div class="badge">🎁</div><h1>${t("title")}</h1><p>${t("played")}</p>`)}
+const d=card(`<div class="badge">🎁</div><h1>${t("title")}</h1><p>${t("intro")}</p><button class="btn" id="go" type="button">${t("start")}</button><p class="err" role="alert"></p><p class="small">${t("oneplay")}</p>`);
+const b=d.querySelector("#go");
+b.onclick=async()=>{b.disabled=true;try{await Engine.begin();show("lead")}catch(_){b.disabled=false;d.querySelector(".err").textContent=t("errServer")}};
+return d},
+lead(){
+const f=state.form;
+const d=card(`<h1>${t("formTitle")}</h1><p>${t("formSub")}</p><form novalidate>
+<label class="f" for="nm">${t("name")}</label><input id="nm" type="text" autocomplete="name" required>
+<label class="f" for="ph">${t("phone")}</label><input id="ph" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="01xxxxxxxxx" required>
+<label class="chk"><input type="checkbox" id="tc"><span>${t("terms")}</span></label>
+<label class="chk"><input type="checkbox" id="mk"><span>${t("marketing")}</span></label>
+<p class="small legal" hidden></p>
+<p class="err" role="alert"></p><button class="btn" type="submit">${t("next")}</button></form>`);
+const $=s=>d.querySelector(s),nm=$("#nm"),ph=$("#ph"),tc=$("#tc"),mk=$("#mk"),er=$(".err");
+nm.value=f.name;ph.value=f.phone;tc.checked=f.terms;mk.checked=f.marketing;
+{const L=CONFIG.legal||{},lg=$(".legal");[["termsUrl","termsLink"],["privacyUrl","privacyLink"]].forEach(([k,label])=>{const u=L[k]&&L[k][I18N.locale];if(typeof u!=="string"||!/^https:\/\//.test(u))return;if(lg.childNodes.length)lg.append(" · ");const a=document.createElement("a");a.href=u;a.target="_blank";a.rel="noopener";a.textContent=t(label);lg.append(a);lg.hidden=false})}
+const sync=()=>{f.name=nm.value;f.phone=ph.value;f.terms=tc.checked;f.marketing=mk.checked};
+[nm,ph,tc,mk].forEach(i=>i.addEventListener("input",sync));
+$("form").onsubmit=async e=>{
+e.preventDefault();sync();
+const phone=digits(f.phone);
+if(f.name.trim().length<2){er.textContent=t("errName");return nm.focus()}
+if(!/^(\+?20|0)?1[0125]\d{8}$/.test(phone)){er.textContent=t("errPhone");return ph.focus()}
+if(!f.terms){er.textContent=t("errTerms");return tc.focus()}
+const btn=$("button");btn.disabled=true;er.textContent="";
+try{await Engine.lead({name:f.name.trim(),phone,marketing:f.marketing});show("play")}
+catch(_){btn.disabled=false;er.textContent=t("errServer")}};
+return d},
+play(){return Game.screen(card,ctx)},
+reveal(again){
+const r=state.result;
+if(!r.prizeId){const d=card(`<div class="badge">🙂</div><h1>${t("lost")}</h1><p>${t("lostSub")}</p><button class="btn" type="button">${t("cont")}</button>`);
+d.querySelector("button").onclick=()=>show("thanks");return d}
+const d=card(`<div class="badge">🎉</div>${again?`<div class="small" id="again">${t("playedWon")}</div>`:""}<h1 class="won">${t("won")}</h1><p style="color:var(--text);font-size:20px;font-weight:700"></p><p>${t("code")}</p><div class="code"></div><button class="btn ghost" id="cp" type="button">${t("copy")}</button><button class="btn" id="ct" type="button" style="margin-block-start:12px">${t("cont")}</button>`);
+d.querySelector("p").textContent=labelOf(r.prizeId);d.querySelector(".code").textContent=r.voucherCode;
+const cp=d.querySelector("#cp");
+cp.onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(r.voucherCode):Promise.reject()).then(()=>{cp.textContent=t("copied")}).catch(()=>{getSelection().selectAllChildren(d.querySelector(".code"))})};
+d.querySelector("#ct").onclick=()=>show("thanks");return d},
+thanks(){
+Engine.end();
+return card(`<div class="badge">💜</div><h1>${t("thanks")}</h1><p>${state.result&&state.result.prizeId?t("thanksWon"):t("thanksLost")}</p>`)}};
+return{show,rerender:()=>show(current),current:()=>current,t}})();
+/* END MODULE 5 */
+/* MODULE 6 boot.js (locale, right-to-left, QA reset) */
+function setLocale(l){
+I18N.locale=CONFIG.locales.includes(l)?l:"en";
+const h=document.documentElement;h.lang=I18N.locale;h.dir=I18N.locale==="ar"?"rtl":"ltr";
+document.title=TEXT[I18N.locale].title;
+document.getElementById("lang").textContent=TEXT[I18N.locale].lang;
+document.getElementById("pill").textContent=TEXT[I18N.locale].pill;
+const u=new URL(location.href);
+if(I18N.locale==="ar")u.searchParams.set("locale","ar");else u.searchParams.delete("locale");
+history.replaceState(null,"",u)}
+document.getElementById("lang").onclick=()=>{if(Engine.busy())return;setLocale(I18N.locale==="ar"?"en":"ar");UI.rerender()};
+document.getElementById("reset").onclick=()=>{Store.del("played:"+CONFIG.campaignId);Store.del("result:"+CONFIG.campaignId);location.reload()};
+setLocale(new URLSearchParams(location.search).get("locale")||"en");
+const cfgProblems=validatePublic(CONFIG);
+if(cfgProblems.length){
+const app=document.getElementById("app");app.innerHTML='<div class="card"><h1></h1><p class="err" role="alert"></p></div>';
+app.querySelector("h1").textContent=TEXT[I18N.locale].errServer;app.querySelector("p").textContent="Config problem: "+cfgProblems.join("; ");
+document.getElementById("lang").disabled=true}
+else{
+document.getElementById("brand").textContent=CONFIG.brand.name;
+document.documentElement.style.setProperty("--primary",CONFIG.brand.primaryColor);
+UI.show("intro")}
+/* END MODULE 6 */
+</script>
+</body>
+</html>

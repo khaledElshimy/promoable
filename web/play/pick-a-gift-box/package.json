@@ -1,0 +1,10 @@
+{
+  "name": "@promoable/game-pick-a-gift-box",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pick a Gift Box on the shared engine and config v1 (Soft Studio skin, English and Arabic)",
+  "scripts": {
+    "test": "node --test test/game.test.js",
+    "e2e": "node test/e2e.js"
+  }
+}

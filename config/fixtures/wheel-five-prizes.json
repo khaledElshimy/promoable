@@ -1,0 +1,24 @@
+{
+  "configVersion": "1",
+  "campaignId": "fixture-wheel-five-prizes",
+  "gameId": "spin-the-wheel",
+  "locale": "en",
+  "brand": { "name": "Fixture Brand", "logoUrl": "", "primaryColor": "#6C5CE7", "secondaryColor": "#FF8FAB" },
+  "content": {
+    "title": { "en": "Spin the Wheel", "ar": "أدر العجلة" },
+    "intro": { "en": "Spin once for a chance to win a voucher or a discount.", "ar": "لديك محاولة واحدة لتربح قسيمة أو خصمًا." },
+    "thankYou": { "en": "Thanks for taking part.", "ar": "شكرًا لمشاركتك." }
+  },
+  "startDate": "2026-12-20T00:00:00+02:00",
+  "endDate": "2027-01-31T23:59:59+02:00",
+  "termsVersion": "terms_2026_12",
+  "leadForm": { "fields": ["name", "phone"], "consentText": { "en": "I agree to the terms and the privacy policy.", "ar": "أوافق على الشروط وسياسة الخصوصية." }, "consentRequired": true },
+  "noPrizeWeight": 400,
+  "prizes": [
+    { "id": "disc10", "label": { "en": "10% discount", "ar": "خصم 10%" }, "weight": 250, "dailyCap": 60, "voucherPool": "pool_fx_disc10" },
+    { "id": "disc20", "label": { "en": "20% discount", "ar": "خصم 20%" }, "weight": 150, "dailyCap": 30, "voucherPool": "pool_fx_disc20" },
+    { "id": "voucher50", "label": { "en": "EGP 50 voucher", "ar": "قسيمة 50 جنيه" }, "weight": 100, "dailyCap": 20, "voucherPool": "pool_fx_v50" },
+    { "id": "voucher100", "label": { "en": "EGP 100 voucher", "ar": "قسيمة 100 جنيه" }, "weight": 70, "dailyCap": 10, "voucherPool": "pool_fx_v100" },
+    { "id": "disc50", "label": { "en": "50% discount", "ar": "خصم 50%" }, "weight": 30, "dailyCap": 3, "voucherPool": "pool_fx_disc50" }
+  ]
+}

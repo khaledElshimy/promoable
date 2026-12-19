@@ -1,0 +1,43 @@
+# Render Blueprint for the Promoable staging API and its database.
+# Render: New > Blueprint > pick this repo. Render reads this file from the branch you choose.
+# Staging only: STAGING_IGNORE_DATES and SEED_DEMO_VOUCHERS must not be set on a production service.
+services:
+  - type: web
+    name: promoable-api-staging
+    runtime: node
+    region: frankfurt            # closest Render region to Egypt
+    plan: starter                # always on; the free plan sleeps when idle (slow first play)
+    branch: develop
+    buildCommand: cd server && npm ci --omit=dev
+    startCommand: node server/src/index.js
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - server/**
+        - config/**
+        - web/play/shared-engine/prize-engine.js
+        - render.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: promoable-db-staging
+          property: connectionString
+      - key: ADMIN_TOKEN
+        generateValue: true      # read it in the Render dashboard, service > Environment
+      - key: ALLOWED_ORIGINS
+        value: https://khaledelshimy.github.io
+      - key: STAGING_IGNORE_DATES
+        value: "1"
+      - key: SEED_DEMO_VOUCHERS
+        value: "500"
+
+databases:
+  - name: promoable-db-staging
+    region: frankfurt
+    plan: basic-256mb
+    databaseName: promoable
+    user: promoable
+    postgresMajorVersion: "16"
+    ipAllowList: []              # no access from outside Render; the API uses the internal URL

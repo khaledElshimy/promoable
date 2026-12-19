@@ -1,0 +1,82 @@
+{
+  "configVersion": "1",
+  "campaignId": "demo-card-flip",
+  "gameId": "card-flip",
+  "locale": "en",
+  "brand": {
+    "name": "Soft Studio",
+    "logoUrl": "",
+    "primaryColor": "#6C5CE7",
+    "secondaryColor": "#FF8FAB"
+  },
+  "content": {
+    "title": {
+      "en": "Card Flip",
+      "ar": "اقلب البطاقة"
+    },
+    "intro": {
+      "en": "Flip one card for a chance to win coffee, discounts and more.",
+      "ar": "اقلب بطاقة واحدة لتربح قهوة أو خصومات وأكثر."
+    },
+    "thankYou": {
+      "en": "Thanks for taking part.",
+      "ar": "شكرًا لمشاركتك."
+    }
+  },
+  "startDate": "2026-12-20T00:00:00+02:00",
+  "endDate": "2027-01-31T23:59:59+02:00",
+  "termsVersion": "terms_2026_12",
+  "leadForm": {
+    "fields": [
+      "name",
+      "phone"
+    ],
+    "consentText": {
+      "en": "I agree to the terms and the privacy policy.",
+      "ar": "أوافق على الشروط وسياسة الخصوصية."
+    },
+    "consentRequired": true
+  },
+  "prizes": [
+    {
+      "id": "p1",
+      "label": {
+        "en": "Free coffee",
+        "ar": "قهوة مجانية"
+      },
+      "weight": 15,
+      "dailyCap": 5,
+      "voucherPool": "pool_flp"
+    },
+    {
+      "id": "p2",
+      "label": {
+        "en": "20% off your next order",
+        "ar": "خصم 20% على طلبك القادم"
+      },
+      "weight": 20,
+      "dailyCap": 10,
+      "voucherPool": "pool_flp"
+    },
+    {
+      "id": "p3",
+      "label": {
+        "en": "Free delivery",
+        "ar": "توصيل مجاني"
+      },
+      "weight": 25,
+      "dailyCap": 20,
+      "voucherPool": "pool_flp"
+    },
+    {
+      "id": "none",
+      "label": {
+        "en": "No prize this time",
+        "ar": "لا جائزة هذه المرة"
+      },
+      "weight": 40,
+      "dailyCap": 0,
+      "voucherPool": null
+    }
+  ]
+}

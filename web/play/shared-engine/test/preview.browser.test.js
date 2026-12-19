@@ -1,0 +1,179 @@
+// Preview of a client's campaign setup (?preview=<campaign id>), in the four config v1 games.
+// The page loads the setup from the API (GET /preview/:id), shows the client's brand, colour and
+// prizes, plays with its built-in mock and sends nothing else to the API. Pages are served with an
+// API address filled in (as the staging deploy does); the API is stubbed in the browser.
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+
+let pw = null;
+try { pw = require('playwright'); } catch { pw = null; }
+const skip = pw ? false : 'playwright is not installed (npm install --no-save playwright@1)';
+
+const PLAY = path.resolve(__dirname, '../..');
+const API = 'https://api.test';
+const ID = 'cc_abcdefghijkm';
+
+// How each game gets to its draw once the lead form is done.
+const GAMES = {
+  'spin-the-wheel': { demo: 'demo-spin', draw: async (p) => { await p.click('#spin'); } },
+  'scratch-card': { demo: 'demo-scratch', draw: async (p) => { await p.waitForSelector('#all:not([disabled])'); await p.click('#all'); } },
+  'pick-a-gift-box': { demo: 'demo-gift-box', draw: async (p) => { await p.locator('.box').nth(1).click(); await p.click('#open'); } },
+  'card-flip': { demo: 'demo-card-flip', draw: async (p) => { await p.locator('.cd').nth(2).click(); await p.click('#see'); } },
+};
+const BAR = {
+  en: 'Preview of your campaign. Prizes and codes are samples, and nothing is saved.',
+  ar: 'معاينة لحملتك. الجوائز والرموز للتجربة فقط، ولا يتم حفظ أي شيء.',
+};
+const setup = (gameId, extra = {}) => Object.assign({
+  id: ID, gameId, locales: ['en', 'ar'],
+  brand: { name: 'Café Nile', color: '#0B5D63', accent: '#F5B841' },
+  // 100% chance: every play wins it, so the reveal is known.
+  prizes: [{ id: 'p1', name: { en: 'Free karak', ar: 'كرك مجاني' }, chance: 100, dailyCap: 5 }],
+}, extra);
+
+let server, base, browser;
+test.before(async () => {
+  if (skip) return;
+  // Serves web/play with the API address filled in, like scripts/set-api-url.mjs on staging.
+  server = http.createServer(async (req, res) => {
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (p.endsWith('/')) p += 'index.html';
+    try {
+      let body = await fs.readFile(path.join(PLAY, p));
+      if (p.endsWith('.html')) body = body.toString('utf8').replace(/(\bapi|"api"):""/, `$1:"${API}"`);
+      res.writeHead(200, { 'content-type': p.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream' });
+      res.end(body);
+    } catch { res.writeHead(404); res.end(); }
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  base = 'http://127.0.0.1:' + server.address().port;
+  browser = await pw.chromium.launch();
+});
+test.after(async () => { if (browser) await browser.close(); if (server) server.close(); });
+
+// A page whose API answers GET /preview/:id with `answer` (an object, or a status number).
+async function open(game, query, answer) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  const page = await ctx.newPage();
+  const errors = [], calls = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  await page.route(API + '/**', (route) => {
+    const u = new URL(route.request().url());
+    calls.push(route.request().method() + ' ' + u.pathname);
+    const cors = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' };
+    if (u.pathname === '/preview/' + ID) {
+      const a = typeof answer === 'function' ? answer() : answer;
+      return typeof a === 'number' ? route.fulfill({ status: a, headers: cors, body: '{"error":"x"}' }) : route.fulfill({ status: 200, headers: cors, body: JSON.stringify(a) });
+    }
+    return route.fulfill({ status: 500, headers: cors, body: '{"error":"the preview must not call the API"}' });
+  });
+  await page.goto(`${base}/${game}/?preview=${ID}${query || ''}`);
+  return { ctx, page, errors, calls };
+}
+
+async function toDraw(page, game) {
+  await page.click('#go');
+  await page.fill('#nm', 'Test Player');
+  await page.fill('#ph', '01012345678');
+  await page.check('#tc');
+  await page.click('form button[type=submit]');
+  await page.waitForSelector('form', { state: 'detached' });
+  await GAMES[game].draw(page);
+}
+
+for (const game of Object.keys(GAMES)) {
+  for (const locale of ['en', 'ar']) {
+    test(`${game} (${locale}): the preview shows the client's brand and prizes, plays with the mock and saves nothing`, { skip }, async () => {
+      const { ctx, page, errors, calls } = await open(game, locale === 'ar' ? '&locale=ar' : '', setup(game));
+      try {
+        await page.waitForSelector('#go');
+        assert.equal((await page.textContent('#preview-bar span')).trim(), BAR[locale]);
+        assert.equal(await page.evaluate(() => document.documentElement.dir), locale === 'ar' ? 'rtl' : 'ltr');
+        assert.equal((await page.textContent('#brand')).trim(), 'Café Nile');
+        assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--primary').trim()), '#0B5D63');
+        await toDraw(page, game);
+        await page.waitForSelector('.code', { timeout: 15000 });
+        const reveal = await page.textContent('#app');
+        assert.ok(reveal.includes(locale === 'ar' ? 'كرك مجاني' : 'Free karak'), `the client's prize is revealed: ${reveal.slice(0, 200)}`);
+        assert.deepEqual(calls, [`GET /preview/${ID}`], 'only the preview is read from the API: no lead, no event');
+        const keys = await page.evaluate(() => Object.keys(localStorage));
+        assert.ok(!keys.some((k) => k.endsWith(GAMES[game].demo)), 'the real demo campaign is not marked as played');
+
+        // Play again starts over: no "already played" screen.
+        await page.click('#preview-bar button');
+        await page.waitForSelector('#go');
+        assert.equal(await page.locator('#showprize').count(), 0);
+        assert.deepEqual(errors, []);
+      } finally {
+        await ctx.close();
+      }
+    });
+  }
+}
+
+// The pages show names as text (the wheel escapes them; the other games use textContent), and the
+// preview also strips < > & " from the client's names. Either one keeps this test green.
+test('spin-the-wheel: the wheel shows the client\'s prizes; markup in a name is shown as text, never run', { skip }, async () => {
+  const s = setup('spin-the-wheel', {
+    prizes: [
+      { id: 'p1', name: { en: 'Free karak', ar: 'كرك مجاني' }, chance: 10, dailyCap: 5 },
+      { id: 'p2', name: { en: '<img/src=x/onerror=window.__x=1>Mug', ar: '' }, chance: 5, dailyCap: 5 },
+    ],
+  });
+  const { ctx, page, errors } = await open('spin-the-wheel', '', s);
+  try {
+    await page.click('#go');
+    await page.fill('#nm', 'Test Player');
+    await page.fill('#ph', '01012345678');
+    await page.check('#tc');
+    await page.click('form button[type=submit]');
+    await page.waitForSelector('#spin');
+    const labels = await page.locator('#app svg text').allTextContents();
+    const all = labels.join(' ');
+    assert.ok(all.includes('Free') && all.includes('karak'), all);
+    assert.ok(!all.includes('Free coffee'), 'no demo prize on the wheel');
+    assert.equal(await page.locator('svg image, svg img, #app img').count(), 0, 'no element made from the name');
+    assert.equal(await page.evaluate(() => window.__x), undefined);
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('an Arabic-only campaign opens in Arabic without the language button', { skip }, async () => {
+  const { ctx, page, errors } = await open('scratch-card', '', setup('scratch-card', { locales: ['ar'] }));
+  try {
+    await page.waitForSelector('#go');
+    assert.equal(await page.evaluate(() => document.documentElement.dir), 'rtl');
+    assert.equal(await page.isVisible('#lang'), false);
+    assert.equal((await page.textContent('#preview-bar span')).trim(), BAR.ar);
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('a link to another game opens the client\'s game; an unfinished setup says what is missing', { skip }, async () => {
+  const a = await open('scratch-card', '&locale=ar', setup('card-flip'));
+  try {
+    await a.page.waitForURL(new RegExp(`/card-flip/\\?preview=${ID}&locale=ar$`));
+    await a.page.waitForSelector('#go');
+    assert.equal((await a.page.textContent('#brand')).trim(), 'Café Nile');
+  } finally {
+    await a.ctx.close();
+  }
+  const b = await open('pick-a-gift-box', '', 409);
+  try {
+    await b.page.waitForSelector('.err');
+    assert.match(await b.page.textContent('.err'), /Choose a game and add a prize with a name and a chance/);
+    assert.equal(await b.page.locator('#go').count(), 0);
+    assert.deepEqual(b.errors, []);
+  } finally {
+    await b.ctx.close();
+  }
+});

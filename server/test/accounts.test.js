@@ -260,3 +260,37 @@ test('the website may send a sign-in token and save with PUT (CORS)', { skip }, 
   const other = await fetch(base + '/me', { method: 'OPTIONS', headers: { Origin: 'https://evil.example' } });
   assert.equal(other.headers.get('access-control-allow-origin'), null);
 });
+
+test('preview: public brand, game and prizes of a draft, without the client\'s details or notes', { skip }, async () => {
+  const token = await signedIn();
+  const id = (await call('POST', '/client/campaigns', { setup: { brand: { name: '' } } }, { token })).body.id;
+  const early = await call('GET', `/preview/${id}`);
+  assert.equal(early.status, 409, 'no game or prize yet');
+  assert.equal(early.body.error, 'choose a game and add a prize with a name and a chance to preview it');
+
+  const setup = JSON.parse(JSON.stringify(SETUP));
+  setup.brand = { name: '' };
+  setup.prizes.push({ name: { en: 'No chance yet' } });
+  await call('PUT', `/client/campaigns/${id}`, { setup }, { token });
+  const r = await call('GET', `/preview/${id}`);
+  assert.equal(r.status, 200, 'no sign-in needed');
+  assert.deepEqual(r.body, {
+    id, gameId: 'scratch-card', locales: ['en', 'ar'],
+    brand: { name: 'Brand Co', color: '#FF7A6B', accent: '#2B2340' },
+    prizes: [
+      { id: 'p1', name: { en: 'Free coffee', ar: 'قهوة مجانية' }, chance: 10, dailyCap: 50 },
+      { id: 'p2', name: { en: '20% off', ar: 'خصم ٢٠٪' }, chance: 25.5, dailyCap: 200 },
+    ],
+  }, 'company name and default colours fill in; a prize without a chance is left out; no notes or email');
+  assert.equal((await call('GET', '/preview/cc_aaaaaaaaaaaa')).status, 404);
+  assert.equal((await call('GET', '/preview/cc_SHORT')).status, 404, 'malformed id');
+});
+
+test('names cannot carry markup: < and > are refused in the brand and prize names', { skip }, async () => {
+  const token = await signedIn();
+  const id = (await call('POST', '/client/campaigns', {}, { token })).body.id;
+  const a = await call('PUT', `/client/campaigns/${id}`, { setup: { brand: { name: '<b>Brand</b>' } } }, { token });
+  assert.equal(a.body.error, 'brand name cannot contain < or >');
+  const b = await call('PUT', `/client/campaigns/${id}`, { setup: { prizes: [{ name: { ar: '<img src=x onerror=alert(1)>' } }] } }, { token });
+  assert.equal(b.body.error, 'prize 1 name cannot contain < or >');
+});

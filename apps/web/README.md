@@ -27,7 +27,9 @@ password, terms consent, optional news consent) or signs in, then lands on `/acc
 4. **Dates**: start and end, and notes for the team.
 5. **Review**: check and **Send for review**.
 
-Each step saves a draft. The campaign then shows its status: With our team, Changes requested (with the team's note;
+Each step saves a draft. **Preview in English / Preview in Arabic** (shown once there is a game and a prize with a
+name and a chance) saves, then opens the game page with `?preview=<campaign id>`: the client's brand, colours and
+prizes, played with the page's mock, nothing saved. The campaign then shows its status: With our team, Changes requested (with the team's note;
 the client edits and sends again) or Live (with the game's link). The API side is `server/src/accounts.js`.
 The sign-in token is kept in the browser's localStorage. The calendar booking was removed on 19 Dec 2026.
 
@@ -63,7 +65,8 @@ Render builds this app from `develop` as the static site `promoable-web-staging`
 
 ## Not done yet
 
-- Preview link of the branded game, logo upload, password reset and an admin screen for the team's review.
+- Logo upload, password reset and an admin screen for the team's review.
+- In the preview, the intro text and the wheel's slice colours are still the demo's.
 - A results dashboard for clients (plays, leads, CSV).
 - English only; the Arabic version of the website is not built.
 - Terms and Privacy pages are linked but not built.

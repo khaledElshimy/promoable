@@ -287,7 +287,7 @@ export default function Account() {
                   </label>
                   {open.logo && <button type="button" className="link" onClick={removeLogo} disabled={busy}>Remove logo</button>}
                 </div>
-                <p className="note">PNG, JPEG or WebP, up to 300 KB. A wide logo on a transparent background works best; it shows at the top of the game next to your brand name.</p>
+                <p className="note">PNG, JPEG or WebP, up to 300 KB. A wide logo on a transparent background works best; it shows at the top of the game in place of your brand name.</p>
               </fieldset>
             )}
 

@@ -61,7 +61,7 @@ Staging settings in `render.yaml`:
 
 `draft` → `submitted` → `live`, or `submitted` → `changes_requested` → `submitted` again. The client cannot edit while it is `submitted` or `live`.
 
-**Preview link.** At any status the client can open their game with their brand, colours and prizes: `<play page>/<game>/?preview=<campaign id>` (add `&locale=ar` for Arabic). The game page reads `GET /preview/:id`, plays with its built-in mock and sends nothing else: no lead, no event, no real voucher. Anyone with the link can open it, so the client can share it with their team; campaign ids are random. Brand names, prize names and the intro text (`setup.intro`: a title of up to 40 characters and a line of up to 160, per language, both optional) cannot contain `<` or `>`. The preview shows the intro text instead of the game's own, and the logo before the brand name.
+**Preview link.** At any status the client can open their game with their brand, colours and prizes: `<play page>/<game>/?preview=<campaign id>` (add `&locale=ar` for Arabic). The game page reads `GET /preview/:id`, plays with its built-in mock and sends nothing else: no lead, no event, no real voucher. Anyone with the link can open it, so the client can share it with their team; campaign ids are random. Brand names, prize names and the intro text (`setup.intro`: a title of up to 40 characters and a line of up to 160, per language, both optional) cannot contain `<` or `>`. The preview shows the intro text instead of the game's own, and the logo in place of the brand name in the top bar (the name becomes its alt text, and comes back if the logo cannot load).
 
 The team's side, with the admin token, until there is an admin screen:
 

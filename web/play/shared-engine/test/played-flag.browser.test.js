@@ -92,6 +92,12 @@ for (const game of Object.keys(GAMES)) {
   });
 }
 
+const PLAYED = {
+  en: 'You have already played this campaign on this device.',
+  ar: 'لقد لعبت هذه الحملة من قبل على هذا الجهاز.',
+};
+const SHOW = { en: 'Show my prize', ar: 'اعرض جائزتي' };
+
 const AGAIN = {
   en: 'You have already played this campaign on this device. Here is your prize again.',
   ar: 'لقد لعبت هذه الحملة من قبل على هذا الجهاز. هذه جائزتك مرة أخرى.',
@@ -120,6 +126,12 @@ for (const game of Object.keys(GAMES)) {
       assert.equal(await played(page, id), '1');
 
       await page.reload();
+      // The page opens on an "already played" screen, not on the prize.
+      await page.waitForSelector('#showprize');
+      assert.equal((await page.textContent('.card p')).trim(), PLAYED[locale]);
+      assert.equal(await page.locator('.code').count(), 0, 'prize not shown before the button');
+      assert.equal((await page.textContent('#showprize')).trim(), SHOW[locale]);
+      await page.click('#showprize');
       await page.waitForSelector('#again');
       assert.equal(await page.evaluate(() => document.documentElement.dir), locale === 'ar' ? 'rtl' : 'ltr');
       assert.equal((await page.textContent('#again')).trim(), AGAIN[locale]);

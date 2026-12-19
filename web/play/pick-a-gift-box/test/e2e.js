@@ -74,6 +74,12 @@ async function play(page) {
     await page.waitForSelector('#app .card');
     if (await page.locator('#go').count()) fail('replay not blocked: Start button shown');
     if (won) {
+      // A winner first sees "already played" with a Show my prize button, then the same code.
+      const first = await page.locator('.card p').first().textContent();
+      if (!/already|من قبل/.test(first)) fail('no already-played screen: ' + first);
+      if (await page.locator('.code').count()) fail('prize shown before Show my prize');
+      await page.click('#showprize');
+      await page.waitForSelector('.code');
       const codeAgain = await page.locator('.code').textContent().catch(() => null);
       if (codeAgain !== code) fail('prize not shown again after reload: ' + codeAgain);
     } else {

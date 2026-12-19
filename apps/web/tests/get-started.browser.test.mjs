@@ -110,6 +110,8 @@ async function alertText(page) {
   await m.waitFor();
   return m.textContent();
 }
+// A 1x1 PNG.
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4f70000000049454e44ae426082', 'hex');
 const next = (page) => page.getByRole('button', { name: 'Save and continue' }).click();
 const noSideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
@@ -119,6 +121,9 @@ async function setUp(page) {
   await page.getByLabel('Main color code').fill('#0B5D63');
   await next(page);
   await page.getByRole('radio', { name: /Scratch Card/ }).check();
+  await page.getByLabel('Title in English', { exact: true }).fill('Win with Café Nile');
+  await page.getByLabel('Title in Arabic', { exact: true }).fill('اكسب مع كافيه النيل');
+  await page.getByLabel('Line under the title in Arabic').fill('محاولة واحدة لمشروب مجاني.');
   await next(page);
   await page.getByRole('button', { name: 'Add a prize' }).click();
   await page.getByLabel('Name in English').fill('Free coffee');
@@ -154,11 +159,24 @@ for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop',
       assert.equal(await page.locator('.banner .status').textContent(), 'Draft');
       assert.ok((await noSideways(page)) <= 0, 'no sideways scrolling on the brand step');
       assert.ok(await page.getByRole('button', { name: 'Preview in English' }).isDisabled(), 'no preview before a game and a prize');
+
+      // Logo: the wrong kind or size is explained; a PNG is saved straight away and shown.
+      const file = page.locator('input[type=file]');
+      await file.setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') });
+      assert.equal(await alertText(page), 'Please choose a PNG, JPEG or WebP image. SVG files are not accepted.');
+      await file.setInputFiles({ name: 'big.png', mimeType: 'image/png', buffer: Buffer.concat([PNG, Buffer.alloc(310 * 1024)]) });
+      assert.match(await page.locator('p.msg[role=alert]').textContent(), /^Your logo is 3\d\d KB\. Please choose one of 300 KB or smaller\.$/);
+      await file.setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG });
+      const shown = page.getByRole('img', { name: 'Logo of Brand Co' });
+      await shown.waitFor();
+      assert.ok(await shown.evaluate((i) => i.complete && i.naturalWidth > 0), 'the uploaded logo shows');
+      assert.equal(await page.getByRole('button', { name: 'Remove logo' }).count(), 1);
       await setUp(page);
 
       await page.getByRole('heading', { name: 'Check and send' }).waitFor();
       const review = await page.locator('.review dl').textContent();
-      for (const s of ['Café Nile', 'Scratch Card', 'English, Arabic', 'قهوة مجانية', '10% chance, up to 50 a day', '2026-12-30 to 2027-01-15']) assert.ok(review.includes(s), `review shows ${s}`);
+      assert.equal(await page.locator('.review img.logo-img').count(), 1, 'review shows the logo');
+      for (const s of ['Win with Café Nile', 'اكسب مع كافيه النيل محاولة واحدة لمشروب مجاني.', 'Café Nile', 'Scratch Card', 'English, Arabic', 'قهوة مجانية', '10% chance, up to 50 a day', '2026-12-30 to 2027-01-15']) assert.ok(review.includes(s), `review shows ${s}`);
       assert.ok((await noSideways(page)) <= 0, 'no sideways scrolling on the review');
 
       // Preview: saves, then opens the game page with the campaign id, in each language.
@@ -171,6 +189,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop',
       const preview = await (await fetch(apiBase + '/preview/' + id)).json();
       assert.equal(preview.brand.name, 'Café Nile', 'what the preview shows was saved first');
       assert.deepEqual(preview.prizes.map((p) => p.name.ar), ['قهوة مجانية', 'خصم ٢٠٪']);
+      assert.deepEqual(preview.intro, { title: { en: 'Win with Café Nile', ar: 'اكسب مع كافيه النيل' }, text: { en: '', ar: 'محاولة واحدة لمشروب مجاني.' } });
+      assert.ok(Buffer.from(await (await fetch(apiBase + preview.logo)).arrayBuffer()).equals(PNG), 'the preview links the uploaded logo');
 
       await page.getByRole('button', { name: 'Send for review' }).click();
       await page.locator('.banner .status', { hasText: 'With our team' }).waitFor();

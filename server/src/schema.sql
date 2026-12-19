@@ -127,3 +127,7 @@ CREATE TABLE IF NOT EXISTS client_campaigns (
   reviewed_at  timestamptz
 );
 CREATE INDEX IF NOT EXISTS client_campaigns_client ON client_campaigns (client_id);
+-- Client logo (PNG, JPEG or WebP, at most 300 KB), served by GET /logo/:id.
+ALTER TABLE client_campaigns ADD COLUMN IF NOT EXISTS logo bytea;
+ALTER TABLE client_campaigns ADD COLUMN IF NOT EXISTS logo_type text;
+ALTER TABLE client_campaigns ADD COLUMN IF NOT EXISTS logo_at timestamptz;

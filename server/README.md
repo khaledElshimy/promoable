@@ -29,8 +29,10 @@ Campaigns come from `config/*.json` (config format v1). Changing a campaign is a
 | `GET /me` | `{ client, campaigns: [...] }`. Header `Authorization: Bearer <token from signup or login>` |
 | `POST /client/campaigns` | New draft `{ setup? }`. Same header |
 | `GET`, `PUT /client/campaigns/:id` | Read, or save `{ setup }` (only while `draft` or `changes_requested`; 409 otherwise) |
+| `PUT /client/campaigns/:id/logo` | `{ dataUrl: "data:image/png;base64,..." }` (PNG, JPEG or WebP, up to 300 KB; the bytes are checked, SVG is refused), or `{ dataUrl: null }` to remove it. Same rules as saving. The campaign then has `logo: "/logo/:id?v=..."` |
+| `GET /logo/:id` | Public: the logo image, with its real type, cached 5 minutes, never run as a page |
 | `POST /client/campaigns/:id/submit` | Sends it to the team (status `submitted`); 400 with what is missing |
-| `GET /preview/:id` | Public, no sign-in: `{ id, gameId, locales, brand: { name, color, accent }, prizes: [{ id, name: { en, ar }, chance, dailyCap }] }` for the preview link; 409 until the setup has a game and a prize with a name and a chance. Never the client's details or notes |
+| `GET /preview/:id` | Public, no sign-in: `{ id, gameId, locales, brand: { name, color, accent }, prizes: [{ id, name: { en, ar }, chance, dailyCap }], intro: { title: { en, ar }, text: { en, ar } }, logo }` for the preview link; 409 until the setup has a game and a prize with a name and a chance. Never the client's details or notes |
 | `GET /admin/client-campaigns?status=submitted` | Campaigns for the team to check, with the client's details. Admin header |
 | `POST /admin/client-campaigns/:id/review` | `{ decision: "live", link: "https://..." }` or `{ decision: "changes_requested", note }`. Admin header |
 
@@ -59,7 +61,7 @@ Staging settings in `render.yaml`:
 
 `draft` → `submitted` → `live`, or `submitted` → `changes_requested` → `submitted` again. The client cannot edit while it is `submitted` or `live`.
 
-**Preview link.** At any status the client can open their game with their brand, colours and prizes: `<play page>/<game>/?preview=<campaign id>` (add `&locale=ar` for Arabic). The game page reads `GET /preview/:id`, plays with its built-in mock and sends nothing else: no lead, no event, no real voucher. Anyone with the link can open it, so the client can share it with their team; campaign ids are random. Brand and prize names cannot contain `<` or `>`.
+**Preview link.** At any status the client can open their game with their brand, colours and prizes: `<play page>/<game>/?preview=<campaign id>` (add `&locale=ar` for Arabic). The game page reads `GET /preview/:id`, plays with its built-in mock and sends nothing else: no lead, no event, no real voucher. Anyone with the link can open it, so the client can share it with their team; campaign ids are random. Brand names, prize names and the intro text (`setup.intro`: a title of up to 40 characters and a line of up to 160, per language, both optional) cannot contain `<` or `>`. The preview shows the intro text instead of the game's own, and the logo before the brand name.
 
 The team's side, with the admin token, until there is an admin screen:
 

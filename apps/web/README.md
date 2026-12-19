@@ -21,15 +21,15 @@ Copy lives in `lib/content.js`. Prices are placeholders and "Promoable" is the w
 Every call to action leads to `/start/`. A client creates an account (name, company, work email, optional phone,
 password, terms consent, optional news consent) or signs in, then lands on `/account/`:
 
-1. **Brand**: name and two colors (logo upload is not built yet).
-2. **Game**: one of the four games, and English and/or Arabic.
+1. **Brand**: name, two colors and an optional logo (PNG, JPEG or WebP, up to 300 KB, saved as soon as it is chosen).
+2. **Game**: one of the four games, English and/or Arabic, and optional intro text (a title and a line per language).
 3. **Prizes**: up to 8, each with its name per language, chance to win (%) and prizes per day.
 4. **Dates**: start and end, and notes for the team.
 5. **Review**: check and **Send for review**.
 
 Each step saves a draft. **Preview in English / Preview in Arabic** (shown once there is a game and a prize with a
 name and a chance) saves, then opens the game page with `?preview=<campaign id>`: the client's brand, colours and
-prizes, played with the page's mock, nothing saved. The campaign then shows its status: With our team, Changes requested (with the team's note;
+prizes, intro text and logo, played with the page's mock, nothing saved. The campaign then shows its status: With our team, Changes requested (with the team's note;
 the client edits and sends again) or Live (with the game's link). The API side is `server/src/accounts.js`.
 The sign-in token is kept in the browser's localStorage. The calendar booking was removed on 19 Dec 2026.
 
@@ -65,8 +65,9 @@ Render builds this app from `develop` as the static site `promoable-web-staging`
 
 ## Not done yet
 
-- Logo upload, password reset and an admin screen for the team's review.
-- In the preview, the intro text and the wheel's slice colours are still the demo's.
+- Password reset and an admin screen for the team's review.
+- In the preview, the wheel's slice colours are still the demo's.
+- Live games do not read the intro text or logo yet: the team copies them into the game's settings by hand.
 - A results dashboard for clients (plays, leads, CSV).
 - English only; the Arabic version of the website is not built.
 - Terms and Privacy pages are linked but not built.

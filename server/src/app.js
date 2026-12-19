@@ -209,10 +209,10 @@ function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignore
     return { ok: true, added: r.rowCount, duplicates: codes.length - r.rowCount, free };
   }
 
-  function readBody(req) {
+  function readBody(req, max = MAX_BODY) {
     return new Promise((resolve, reject) => {
       let size = 0; const parts = [];
-      req.on('data', (d) => { size += d.length; if (size > MAX_BODY) { reject(new HttpError(413, 'body too large')); req.destroy(); } else parts.push(d); });
+      req.on('data', (d) => { size += d.length; if (size > max) { reject(new HttpError(413, 'body too large')); req.destroy(); } else parts.push(d); });
       req.on('end', () => {
         try {
           const v = JSON.parse(Buffer.concat(parts).toString('utf8') || 'null');
@@ -252,7 +252,12 @@ function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignore
         limitBookings(req);
         return send(201, await demo.book(body));
       }
-      const mine = await accounts.route(req, url, () => readBody(req), clientIp(req));
+      const mine = await accounts.route(req, url, (max) => readBody(req, max), clientIp(req));
+      if (mine && mine[2]) {
+        // A logo: public, cached for 5 minutes (the URL changes when the logo does), never run as a page.
+        Object.assign(headers, { 'Cache-Control': 'public, max-age=300', 'Content-Security-Policy': "default-src 'none'", 'Cross-Origin-Resource-Policy': 'cross-origin' });
+        return send(mine[0], mine[1], mine[2]);
+      }
       if (mine) return send(mine[0], mine[1]);
       if (url.pathname.startsWith('/admin/')) {
         if (!isAdmin(req)) throw new HttpError(401, 'admin token required');

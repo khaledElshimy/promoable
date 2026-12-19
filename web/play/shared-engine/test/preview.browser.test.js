@@ -35,6 +35,13 @@ const setup = (gameId, extra = {}) => Object.assign({
   prizes: [{ id: 'p1', name: { en: 'Free karak', ar: 'كرك مجاني' }, chance: 100, dailyCap: 5 }],
 }, extra);
 
+// A 1x1 PNG, as GET /logo/:id serves it.
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4f70000000049454e44ae426082', 'hex');
+const INTRO = {
+  title: { en: 'Win with Café Nile', ar: 'اكسب مع كافيه النيل' },
+  text: { en: 'One try for a free drink.', ar: 'محاولة واحدة لمشروب مجاني.' },
+};
+
 let server, base, browser;
 test.before(async () => {
   if (skip) return;
@@ -66,6 +73,7 @@ async function open(game, query, answer) {
     const u = new URL(route.request().url());
     calls.push(route.request().method() + ' ' + u.pathname);
     const cors = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' };
+    if (u.pathname === '/logo/' + ID) return route.fulfill({ status: 200, headers: { 'Content-Type': 'image/png' }, body: PNG });
     if (u.pathname === '/preview/' + ID) {
       const a = typeof answer === 'function' ? answer() : answer;
       return typeof a === 'number' ? route.fulfill({ status: a, headers: cors, body: '{"error":"x"}' }) : route.fulfill({ status: 200, headers: cors, body: JSON.stringify(a) });
@@ -176,4 +184,32 @@ test('a link to another game opens the client\'s game; an unfinished setup says 
   } finally {
     await b.ctx.close();
   }
+});
+
+for (const game of Object.keys(GAMES)) {
+  test(`${game}: the campaign's intro text and logo show in English and Arabic`, { skip }, async () => {
+    for (const locale of ['en', 'ar']) {
+      const { ctx, page, errors, calls } = await open(game, locale === 'ar' ? '&locale=ar' : '', setup(game, { intro: INTRO, logo: `/logo/${ID}?v=1766140000000` }));
+      await page.waitForSelector('#go');
+      assert.equal((await page.textContent('#app h1')).trim(), INTRO.title[locale]);
+      assert.ok((await page.textContent('#app')).includes(INTRO.text[locale]), 'the line under the title');
+      const logo = page.locator('#brand #brand-logo');
+      await logo.waitFor();
+      assert.equal(await logo.getAttribute('src'), `${API}/logo/${ID}?v=1766140000000`);
+      assert.ok(await logo.evaluate((i) => i.complete && i.naturalWidth > 0), 'the logo loaded');
+      assert.equal((await page.textContent('#brand')).trim(), 'Café Nile', 'the brand name stays next to the logo');
+      assert.ok(calls.includes(`GET /logo/${ID}`));
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
+  });
+}
+
+test('without intro text or logo the game keeps its own title and shows no logo', { skip }, async () => {
+  const { ctx, page, errors } = await open('scratch-card', '', setup('scratch-card', { intro: { title: { en: '', ar: '' }, text: { en: '', ar: '' } }, logo: null }));
+  await page.waitForSelector('#go');
+  assert.equal((await page.textContent('#app h1')).trim(), 'Scratch Card');
+  assert.equal(await page.locator('#brand-logo').count(), 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
 });

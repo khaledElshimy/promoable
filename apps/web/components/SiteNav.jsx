@@ -15,9 +15,12 @@ export default function SiteNav() {
           </li>
         ))}
       </ul>
-      <Link className="btn pri" href="/#book">
-        Book a demo
-      </Link>
+      <div className="row nav-cta">
+        <Link className="link-plain" href="/account/">Sign in</Link>
+        <Link className="btn pri" href="/start/">
+          Get started
+        </Link>
+      </div>
     </nav>
   );
 }

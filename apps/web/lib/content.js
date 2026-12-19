@@ -50,8 +50,8 @@ export const GAMES = [
 ];
 
 export const STEPS = [
-  { n: 1, bg: '#FFE9E3', color: 'var(--coral)', title: 'Book a demo', text: 'Tell us your campaign goal, your dates and your prizes.' },
-  { n: 2, bg: '#FFF3D6', title: 'We build your game', text: 'Your colors, logo and content, with your prize odds and daily caps.' },
+  { n: 1, bg: '#FFE9E3', color: 'var(--coral)', title: 'Set up your campaign', text: 'Create an account, then add your brand colors, a game, your prizes and your dates.' },
+  { n: 2, bg: '#FFF3D6', title: 'We check and launch', text: 'Our team checks your prizes, odds and terms, then puts your game live.' },
   { n: 3, bg: '#E4F7F1', title: 'Share it anywhere', text: 'You get a hosted link and a QR code for social, SMS, in-store and malls.' },
   { n: 4, bg: '#EDE7FF', title: 'Track results', text: 'See plays, leads and prizes won in your dashboard. Export to CSV.' },
 ];
@@ -67,19 +67,7 @@ export const SECTORS = ['Telecoms', 'Banks', 'Food delivery', 'Quick commerce', 
 
 // PLACEHOLDER PRICES: not approved. Do not publish real numbers until the founder confirms.
 export const PLANS = [
-  { name: 'Single campaign', amount: 'EGP X,XXX', per: 'per campaign', items: ['1 branded game', 'Hosted link and QR code', 'Prizes and unique vouchers', 'Dashboard and CSV export'], cta: 'Book a demo' },
-  { name: 'Brand subscription', amount: 'EGP XX,XXX', per: 'per month', items: ['Unlimited campaigns', 'Full game library', 'Priority setup', 'Monthly results review'], cta: 'Book a demo', hot: true },
-  { name: 'Agency', amount: "Let's talk", per: 'for many brands', items: ['Several brands under one plan', 'Volume pricing', 'Dedicated contact', 'White-label options (coming soon)'], cta: 'Talk to us' },
+  { name: 'Single campaign', amount: 'EGP X,XXX', per: 'per campaign', items: ['1 branded game', 'Hosted link and QR code', 'Prizes and unique vouchers', 'Dashboard and CSV export'], cta: 'Get started' },
+  { name: 'Brand subscription', amount: 'EGP XX,XXX', per: 'per month', items: ['Unlimited campaigns', 'Full game library', 'Priority setup', 'Monthly results review'], cta: 'Get started', hot: true },
+  { name: 'Agency', amount: "Let's talk", per: 'for many brands', items: ['Several brands under one plan', 'Volume pricing', 'Dedicated contact', 'White-label options (coming soon)'], cta: 'Get started' },
 ];
-
-// Book a demo: what the client sees for each API error (server/src/demo.js messages).
-export const BOOK = {
-  errors: {
-    'terms consent is required': 'Please accept the Terms and Privacy Policy.',
-    'name is required': 'Please enter your full name.',
-    'a valid work email is required': 'Please enter a valid work email.',
-    'company is required': 'Please enter your company or agency.',
-    'phone must be 7 to 15 digits': 'Please check your phone number, or leave it empty.',
-    'brief is too long': 'Please keep the campaign note under 1,000 characters.',
-  },
-};

@@ -38,7 +38,7 @@ services:
       - key: NOTIFY_EMAIL
         sync: false
 
-  # Marketing website (apps/web, Next.js static export) with Book a demo. Static sites are on Render's free tier.
+  # Marketing website (apps/web, Next.js static export) with Get started (client accounts). Static sites are on Render's free tier.
   - type: web
     name: promoable-web-staging
     runtime: static

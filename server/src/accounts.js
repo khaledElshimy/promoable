@@ -1,0 +1,334 @@
+'use strict';
+// Client accounts and campaign setup, for "Get started" on the website.
+//
+//   POST /auth/signup                          create an account, returns a sign-in token
+//   POST /auth/login                           email + password, returns a sign-in token
+//   POST /auth/logout                          ends this sign-in
+//   GET  /me                                   the client and their campaigns
+//   POST /client/campaigns                     new draft campaign
+//   GET  /client/campaigns/:id                 one campaign
+//   PUT  /client/campaigns/:id                 save the setup (draft or changes requested only)
+//   POST /client/campaigns/:id/submit          send for review (the setup must be complete)
+//   GET  /admin/client-campaigns               ?status=submitted   (Authorization: Bearer ADMIN_TOKEN)
+//   POST /admin/client-campaigns/:id/review    { decision: "live" | "changes_requested", note, link }
+//
+// Status: draft -> submitted -> live, or submitted -> changes_requested -> submitted again.
+// The team approves every campaign before players can reach it (beta rule, 19 Dec 2026).
+//
+// Sign-in for the beta: email and password, stored as scrypt hashes. The website sends the token
+// it gets back as "Authorization: Bearer <token>" (not a cookie: the website and the API are on
+// different onrender.com sites). Keycloak is planned for January 2027: it would replace signup,
+// login and tokens, and only clientOf() below would change (check a Keycloak access token).
+
+const crypto = require('node:crypto');
+const { promisify } = require('node:util');
+const { TERMS_VERSION } = require('./demo');
+
+const scrypt = promisify(crypto.scrypt);
+const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 64 };
+const TOKEN_DAYS = 30;
+const MAX_CAMPAIGNS = 20;
+const GAMES = ['spin-the-wheel', 'scratch-card', 'card-flip', 'pick-a-gift-box'];
+const LOCALES = ['en', 'ar'];
+const DIGITS = { '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9' };
+const ID_CHARS = 'abcdefghijkmnpqrstuvwxyz23456789';
+
+function fail(status, message) { const e = new Error(message); e.status = status; return e; }
+const bad = (m) => fail(400, m);
+
+async function hashPassword(password) {
+  const salt = crypto.randomBytes(16);
+  const hash = await scrypt(password, salt, SCRYPT.keylen, { N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p });
+  return ['scrypt', SCRYPT.N, SCRYPT.r, SCRYPT.p, salt.toString('base64'), hash.toString('base64')].join('$');
+}
+
+async function verifyPassword(password, stored) {
+  const [kind, N, r, p, salt, hash] = String(stored).split('$');
+  if (kind !== 'scrypt') return false;
+  const want = Buffer.from(hash, 'base64');
+  const got = await scrypt(password, Buffer.from(salt, 'base64'), want.length, { N: +N, r: +r, p: +p });
+  return crypto.timingSafeEqual(got, want);
+}
+
+const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
+const newId = () => 'cc_' + Array.from(crypto.randomBytes(12), (b) => ID_CHARS[b % 32]).join('');
+
+function text(v, min, max, message) {
+  const s = typeof v === 'string' ? v.trim() : '';
+  if (s.length < min || s.length > max) throw bad(message);
+  return s;
+}
+
+function email(v) {
+  const e = text(v, 3, 200, 'a valid work email is required').toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) throw bad('a valid work email is required');
+  return e;
+}
+
+// Today's date in Cairo, as YYYY-MM-DD.
+const cairoDate = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(t));
+
+// The campaign setup the client fills in. Drafts may be partial; complete = true is the check
+// before review. Returns a clean copy with only the known fields.
+function cleanSetup(s, { complete = false, today = null } = {}) {
+  if (s == null) s = {};
+  if (typeof s !== 'object' || Array.isArray(s)) throw bad('setup must be an object');
+  const out = {};
+  const need = (cond, m) => { if (complete && !cond) throw bad(m); };
+  const opt = (v, max, m) => {
+    if (v == null || v === '') return '';
+    if (typeof v !== 'string' || v.trim().length > max) throw bad(m);
+    return v.trim();
+  };
+  const color = (v, m) => {
+    if (v == null || v === '') return '';
+    if (typeof v !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(v)) throw bad(m);
+    return v.toUpperCase();
+  };
+
+  const b = s.brand && typeof s.brand === 'object' ? s.brand : {};
+  out.brand = {
+    name: opt(b.name, 60, 'brand name must be up to 60 characters'),
+    color: color(b.color, 'brand color must look like #FF7A6B'),
+    accent: color(b.accent, 'accent color must look like #FF7A6B'),
+  };
+  need(out.brand.name.length >= 2, 'brand name is required');
+  need(out.brand.color, 'brand color is required');
+
+  if (s.game != null && s.game !== '' && !GAMES.includes(s.game)) throw bad('unknown game');
+  out.game = s.game || '';
+  need(out.game, 'choose a game');
+
+  const locales = Array.isArray(s.locales) ? s.locales : [];
+  if (!locales.every((l) => LOCALES.includes(l))) throw bad('languages must be en and/or ar');
+  out.locales = LOCALES.filter((l) => locales.includes(l));
+  need(out.locales.length, 'choose at least one language');
+
+  const prizes = s.prizes == null ? [] : s.prizes;
+  if (!Array.isArray(prizes) || prizes.length > 8) throw bad('up to 8 prizes');
+  out.prizes = prizes.map((p, i) => {
+    if (!p || typeof p !== 'object') throw bad(`prize ${i + 1} is not valid`);
+    const n = p.name && typeof p.name === 'object' ? p.name : {};
+    const name = { en: opt(n.en, 60, `prize ${i + 1} name must be up to 60 characters`), ar: opt(n.ar, 60, `prize ${i + 1} name must be up to 60 characters`) };
+    const chance = p.chance === '' || p.chance == null ? null : Number(p.chance);
+    if (chance != null && !(Number.isFinite(chance) && chance > 0 && chance <= 100)) throw bad(`prize ${i + 1}: chance must be more than 0 and at most 100`);
+    const dailyCap = p.dailyCap === '' || p.dailyCap == null ? null : Number(p.dailyCap);
+    if (dailyCap != null && !(Number.isInteger(dailyCap) && dailyCap >= 1 && dailyCap <= 100000)) throw bad(`prize ${i + 1}: prizes per day must be a whole number from 1 to 100000`);
+    for (const l of out.locales) need(name[l].length >= 2, `prize ${i + 1} needs a name in ${l === 'ar' ? 'Arabic' : 'English'}`);
+    need(chance != null, `prize ${i + 1} needs a chance`);
+    need(dailyCap != null, `prize ${i + 1} needs prizes per day`);
+    return { name, chance, dailyCap };
+  });
+  need(out.prizes.length, 'add at least one prize');
+  const total = out.prizes.reduce((a, p) => a + (p.chance || 0), 0);
+  if (total > 100 + 1e-9) throw bad('the chances add up to more than 100%');
+
+  const date = (v, m) => {
+    if (v == null || v === '') return '';
+    if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v + 'T00:00:00Z'))) throw bad(m);
+    return v;
+  };
+  out.startDate = date(s.startDate, 'start date must be YYYY-MM-DD');
+  out.endDate = date(s.endDate, 'end date must be YYYY-MM-DD');
+  need(out.startDate && out.endDate, 'choose the start and end dates');
+  if (out.startDate && out.endDate && out.endDate < out.startDate) throw bad('the end date is before the start date');
+  if (complete && today && out.endDate < today) throw bad('the end date has already passed');
+
+  out.notes = opt(s.notes, 1000, 'notes must be up to 1000 characters');
+  return out;
+}
+
+function createAccounts({ db, now = Date.now, log = () => {} }) {
+  let dummyHash = null; // checked for unknown emails too, so a wrong email takes as long as a wrong password
+  const attempts = new Map(); // key -> times (ms)
+
+  // At most max entries per key in windowMs. record = false only checks, for counting failures alone.
+  function limit(key, max, windowMs, record = true) {
+    const t = now();
+    const list = (attempts.get(key) || []).filter((x) => t - x < windowMs);
+    if (list.length >= max) throw fail(429, 'too many attempts, try again later');
+    if (record) list.push(t);
+    attempts.set(key, list);
+    if (attempts.size > 20000) attempts.clear();
+  }
+
+  const publicClient = (c) => ({ email: c.email, name: c.name, company: c.company });
+  const publicCampaign = (c) => ({
+    id: c.id, status: c.status, setup: c.setup, reviewNote: c.review_note || null, link: c.live_url || null,
+    createdAt: c.created_at, updatedAt: c.updated_at, submittedAt: c.submitted_at, reviewedAt: c.reviewed_at,
+  });
+
+  async function issueToken(clientId) {
+    const token = crypto.randomBytes(32).toString('base64url');
+    await db.query('INSERT INTO client_tokens (token_hash, client_id, expires_at) VALUES ($1, $2, $3)',
+      [sha256(token), clientId, new Date(now() + TOKEN_DAYS * 864e5)]);
+    return token;
+  }
+
+  // The signed-in client, from "Authorization: Bearer <token>". This is the one place Keycloak changes.
+  async function clientOf(req) {
+    const h = String(req.headers.authorization || '');
+    if (!h.startsWith('Bearer ') || h.length > 200) throw fail(401, 'sign in required');
+    const r = await db.query(
+      `SELECT c.* FROM client_tokens t JOIN clients c ON c.id = t.client_id WHERE t.token_hash = $1 AND t.expires_at > $2`,
+      [sha256(h.slice(7)), new Date(now())]);
+    if (!r.rows[0]) throw fail(401, 'sign in required');
+    return r.rows[0];
+  }
+
+  async function signup(body, ip) {
+    limit('ip:' + ip, 20, 3600e3);
+    if (body.consent !== true || body.termsVersion !== TERMS_VERSION) throw bad('terms consent is required');
+    const name = text(body.name, 2, 100, 'name is required');
+    const mail = email(body.email);
+    const company = text(body.company, 2, 120, 'company is required');
+    let phone = null;
+    if (body.phone != null && String(body.phone).trim() !== '') {
+      phone = String(body.phone).replace(/[٠-٩]/g, (c) => DIGITS[c]).replace(/[\s\-()]/g, '');
+      if (!/^\+?[0-9]{7,15}$/.test(phone)) throw bad('phone must be 7 to 15 digits');
+    }
+    const password = typeof body.password === 'string' ? body.password : '';
+    if (password.length < 10 || password.length > 200) throw bad('password must be at least 10 characters');
+    const hash = await hashPassword(password);
+    const r = await db.query(
+      `INSERT INTO clients (email, name, company, phone, password_hash, terms_version, marketing)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (email) DO NOTHING RETURNING *`,
+      [mail, name, company, phone, hash, TERMS_VERSION, body.marketing === true]);
+    if (!r.rows[0]) throw fail(409, 'an account with this email already exists');
+    log(`signup ${r.rows[0].id}`);
+    return { token: await issueToken(r.rows[0].id), client: publicClient(r.rows[0]) };
+  }
+
+  async function login(body, ip) {
+    limit('ip:' + ip, 30, 3600e3);
+    const mail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    if (mail) limit('email:' + mail, 10, 900e3, false); // 10 failed tries per email in 15 minutes
+    const c = mail ? (await db.query('SELECT * FROM clients WHERE email = $1', [mail])).rows[0] : null;
+    if (!dummyHash) dummyHash = await hashPassword(crypto.randomBytes(16).toString('hex'));
+    const ok = await verifyPassword(password.slice(0, 200), c ? c.password_hash : dummyHash);
+    if (!c || !ok) {
+      if (mail) limit('email:' + mail, Infinity, 900e3);
+      throw fail(401, 'wrong email or password');
+    }
+    return { token: await issueToken(c.id), client: publicClient(c) };
+  }
+
+  async function logout(req) {
+    const h = String(req.headers.authorization || '');
+    if (h.startsWith('Bearer ')) await db.query('DELETE FROM client_tokens WHERE token_hash = $1', [sha256(h.slice(7))]);
+    return { ok: true };
+  }
+
+  async function me(req) {
+    const c = await clientOf(req);
+    const rows = (await db.query('SELECT * FROM client_campaigns WHERE client_id = $1 ORDER BY created_at DESC, id', [c.id])).rows;
+    return { client: publicClient(c), campaigns: rows.map(publicCampaign) };
+  }
+
+  async function own(c, id) {
+    const r = (await db.query('SELECT * FROM client_campaigns WHERE id = $1 AND client_id = $2', [id, c.id])).rows[0];
+    if (!r) throw fail(404, 'campaign not found');
+    return r;
+  }
+
+  async function newCampaign(req, body) {
+    const c = await clientOf(req);
+    const n = (await db.query('SELECT count(*)::int AS n FROM client_campaigns WHERE client_id = $1', [c.id])).rows[0].n;
+    if (n >= MAX_CAMPAIGNS) throw fail(409, `up to ${MAX_CAMPAIGNS} campaigns per account`);
+    const setup = cleanSetup(body.setup);
+    const t = new Date(now());
+    const r = await db.query(
+      'INSERT INTO client_campaigns (id, client_id, setup, created_at, updated_at) VALUES ($1, $2, $3, $4, $4) RETURNING *',
+      [newId(), c.id, setup, t]);
+    return publicCampaign(r.rows[0]);
+  }
+
+  async function getCampaign(req, id) {
+    return publicCampaign(await own(await clientOf(req), id));
+  }
+
+  async function saveCampaign(req, id, body) {
+    const c = await clientOf(req);
+    const setup = cleanSetup(body.setup);
+    const r = await db.query(
+      `UPDATE client_campaigns SET setup = $3, updated_at = $4
+       WHERE id = $1 AND client_id = $2 AND status IN ('draft', 'changes_requested') RETURNING *`,
+      [id, c.id, setup, new Date(now())]);
+    if (r.rows[0]) return publicCampaign(r.rows[0]);
+    await own(c, id); // 404 if it is not theirs
+    throw fail(409, 'this campaign is with our team and cannot be changed now');
+  }
+
+  async function submitCampaign(req, id) {
+    const c = await clientOf(req);
+    const cur = await own(c, id);
+    if (!['draft', 'changes_requested'].includes(cur.status)) throw fail(409, 'this campaign was already sent for review');
+    cleanSetup(cur.setup, { complete: true, today: cairoDate(now()) });
+    const t = new Date(now());
+    const r = await db.query(
+      `UPDATE client_campaigns SET status = 'submitted', submitted_at = $3, updated_at = $3
+       WHERE id = $1 AND client_id = $2 AND status IN ('draft', 'changes_requested') RETURNING *`, [id, c.id, t]);
+    if (!r.rows[0]) throw fail(409, 'this campaign was already sent for review');
+    log(`campaign submitted ${id}`);
+    return publicCampaign(r.rows[0]);
+  }
+
+  async function adminList(status) {
+    if (status && !['draft', 'submitted', 'changes_requested', 'live'].includes(status)) throw bad('unknown status');
+    const rows = (await db.query(
+      `SELECT cc.*, c.email, c.name, c.company, c.phone FROM client_campaigns cc JOIN clients c ON c.id = cc.client_id
+       WHERE ($1::text IS NULL OR cc.status = $1) ORDER BY cc.submitted_at NULLS LAST, cc.created_at`, [status || null])).rows;
+    return { campaigns: rows.map((r) => Object.assign(publicCampaign(r), { client: { email: r.email, name: r.name, company: r.company, phone: r.phone } })) };
+  }
+
+  async function adminReview(id, body) {
+    const decision = body.decision;
+    if (!['live', 'changes_requested'].includes(decision)) throw bad('decision must be "live" or "changes_requested"');
+    const note = body.note == null || body.note === '' ? null : text(body.note, 1, 1000, 'note must be up to 1000 characters');
+    if (decision === 'changes_requested' && !note) throw bad('say what to change in the note');
+    let link = null;
+    if (decision === 'live') {
+      link = typeof body.link === 'string' ? body.link.trim() : '';
+      if (!/^https:\/\/\S{4,500}$/.test(link)) throw bad('link must be the https address of the live game');
+    }
+    const t = new Date(now());
+    const r = await db.query(
+      `UPDATE client_campaigns SET status = $2, review_note = $3, live_url = COALESCE($4, live_url), reviewed_at = $5, updated_at = $5
+       WHERE id = $1 AND status = 'submitted' RETURNING *`, [id, decision, note, link, t]);
+    if (!r.rows[0]) {
+      const exists = (await db.query('SELECT status FROM client_campaigns WHERE id = $1', [id])).rows[0];
+      if (!exists) throw fail(404, 'campaign not found');
+      throw fail(409, `campaign is ${exists.status}, not submitted`);
+    }
+    log(`campaign reviewed ${id} ${decision}`);
+    return publicCampaign(r.rows[0]);
+  }
+
+  // Routes for /auth/*, /me and /client/*. Returns null when the path is not one of them.
+  async function route(req, url, readBody, ip) {
+    const p = url.pathname, m = req.method;
+    if (m === 'POST' && p === '/auth/signup') return [201, await signup(await readBody(), ip)];
+    if (m === 'POST' && p === '/auth/login') return [200, await login(await readBody(), ip)];
+    if (m === 'POST' && p === '/auth/logout') return [200, await logout(req)];
+    if (m === 'GET' && p === '/me') return [200, await me(req)];
+    if (m === 'POST' && p === '/client/campaigns') return [201, await newCampaign(req, await readBody())];
+    const one = p.match(/^\/client\/campaigns\/(cc_[a-z0-9]{12})(\/submit)?$/);
+    if (one && !one[2] && m === 'GET') return [200, await getCampaign(req, one[1])];
+    if (one && !one[2] && m === 'PUT') return [200, await saveCampaign(req, one[1], await readBody())];
+    if (one && one[2] && m === 'POST') return [200, await submitCampaign(req, one[1])];
+    return null;
+  }
+
+  async function adminRoute(req, url, readBody) {
+    const p = url.pathname, m = req.method;
+    if (m === 'GET' && p === '/admin/client-campaigns') return [200, await adminList(url.searchParams.get('status'))];
+    const one = p.match(/^\/admin\/client-campaigns\/(cc_[a-z0-9]{12})\/review$/);
+    if (one && m === 'POST') return [200, await adminReview(one[1], await readBody())];
+    return null;
+  }
+
+  return { route, adminRoute, clientOf };
+}
+
+module.exports = { createAccounts, cleanSetup, hashPassword, verifyPassword, GAMES, TERMS_VERSION };

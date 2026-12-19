@@ -25,7 +25,7 @@ export default function DemoGamesPage() {
       <section className="cta">
         <h2>Want one of these for your brand?</h2>
         <div className="row">
-          <Link className="btn pri" href="/#book">Book a demo</Link>
+          <Link className="btn pri" href="/start/">Get started</Link>
           <Link className="btn sec" href="/how-it-works/">How it works</Link>
         </div>
       </section>

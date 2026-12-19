@@ -6,7 +6,7 @@ export const metadata = { title: 'How it works' };
 
 const DETAILS = [
   { q: 'What do you need from us?', a: 'Your logo, brand colors, the campaign text, your prizes with how many of each, and the start and end dates.' },
-  { q: 'How long does setup take?', a: 'During the beta our team sets up each campaign for you from our internal config screen.' },
+  { q: 'How long does setup take?', a: 'A few minutes to fill in. Our team then checks your campaign and puts it live, and we aim to do that within one working day.' },
   { q: 'How do players reach the game?', a: 'Every campaign gets its own hosted link and QR code. Share it on social, by SMS, in-store or in malls.' },
   { q: 'What do we get back?', a: 'A simple dashboard with plays, leads and prizes won, and a CSV export of your leads.' },
 ];
@@ -15,9 +15,9 @@ export default function HowItWorksPage() {
   return (
     <>
       <section className="page-head">
-        <span className="tag">Done for you during the beta</span>
+        <span className="tag">Checked by our team before launch</span>
         <h1>How it works</h1>
-        <p className="lead">You send the brief, and we launch the game. Four steps from idea to results.</p>
+        <p className="lead">You set up the campaign, and we check it and launch it. Four steps from idea to results.</p>
       </section>
 
       <section aria-label="Steps">
@@ -41,7 +41,7 @@ export default function HowItWorksPage() {
       <section className="cta">
         <h2>Ready to plan your campaign?</h2>
         <div className="row">
-          <Link className="btn pri" href="/#book">Book a demo</Link>
+          <Link className="btn pri" href="/start/">Get started</Link>
           <Link className="btn sec" href="/demo-games/">Play the demo games</Link>
         </div>
       </section>

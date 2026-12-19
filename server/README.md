@@ -23,8 +23,17 @@ Campaigns come from `config/*.json` (config format v1). Changing a campaign is a
 | `GET /demo/slots` | Open demo times: `{ timeZone, meetingMinutes, days: [{ date, slots: [ISO times] }] }` |
 | `POST /demo/bookings` | `{ slot, name, email, company, phone?, brief?, consent: true, marketing? }` answers 201 `{ ref, slot, meetingMinutes }`; 409 if the time is taken or the email already has an upcoming demo; 429 after 5 tries an hour from one address |
 | `GET /admin/demo-bookings.csv` | Every demo booking, times in Cairo time. Same header as the other admin routes |
+| `POST /auth/signup` | `{ name, email, company, phone?, password, consent: true, termsVersion, marketing? }` answers 201 `{ token, client }`; 409 if the email has an account |
+| `POST /auth/login` | `{ email, password }` answers `{ token, client }`; 401 `wrong email or password`; 429 after 10 failed tries for one email in 15 minutes |
+| `POST /auth/logout` | Ends the sign-in of the token sent |
+| `GET /me` | `{ client, campaigns: [...] }`. Header `Authorization: Bearer <token from signup or login>` |
+| `POST /client/campaigns` | New draft `{ setup? }`. Same header |
+| `GET`, `PUT /client/campaigns/:id` | Read, or save `{ setup }` (only while `draft` or `changes_requested`; 409 otherwise) |
+| `POST /client/campaigns/:id/submit` | Sends it to the team (status `submitted`); 400 with what is missing |
+| `GET /admin/client-campaigns?status=submitted` | Campaigns for the team to check, with the client's details. Admin header |
+| `POST /admin/client-campaigns/:id/review` | `{ decision: "live", link: "https://..." }` or `{ decision: "changes_requested", note }`. Admin header |
 
-Errors are `{ "error": "..." }` with 400 (bad request, the same messages as the mock), 401 (admin token), 403 (`campaign not active`: outside `startDate`/`endDate`), 404 or 500.
+Errors are `{ "error": "..." }` with 400 (bad request, the same messages as the mock), 401 (admin token or sign-in), 403 (`campaign not active`: outside `startDate`/`endDate`), 404 or 500.
 
 Browsers may call the API only from the origins in `ALLOWED_ORIGINS`.
 
@@ -43,9 +52,30 @@ Staging settings in `render.yaml`:
 - `STAGING_IGNORE_DATES=1`: plays are allowed outside campaign dates, so staging can be tested before 20 Dec. **Never set it on production.**
 - `SEED_DEMO_VOUCHERS=500`: at start, each empty voucher pool of a `demo-` campaign gets 500 made-up codes.
 
-## Demo bookings (the website's Book a demo)
+## Client accounts and campaign setup (the website's Get started)
 
-The website (`apps/web`) shows open times from `GET /demo/slots` and books with `POST /demo/bookings`. The rules live at the top of `server/src/demo.js` (`HOURS`); they are a first guess, so change them there:
+`server/src/accounts.js`. A client creates an account on the website (`/start/`), sets up a campaign (brand, game, languages, prizes with chance and prizes per day, dates, notes) and sends it for review. Every campaign is checked by the team before players can reach it:
+
+`draft` → `submitted` → `live`, or `submitted` → `changes_requested` → `submitted` again. The client cannot edit while it is `submitted` or `live`.
+
+The team's side, with the admin token, until there is an admin screen:
+
+```sh
+# Campaigns waiting for a check
+curl -H "Authorization: Bearer $ADMIN_TOKEN" "https://<service>.onrender.com/admin/client-campaigns?status=submitted"
+# Ask for changes (the client sees the note)
+curl -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" -d '{"decision":"changes_requested","note":"Please lower the coffee chance to 5%."}' "https://<service>.onrender.com/admin/client-campaigns/<id>/review"
+# Put it live, with the address of the game you set up for it
+curl -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" -d '{"decision":"live","link":"https://..."}' "https://<service>.onrender.com/admin/client-campaigns/<id>/review"
+```
+
+"Live" records the link and shows it to the client. It does not build the game yet: the team still makes the campaign config (`config/*.json`) from the setup by hand.
+
+Sign-in for the beta: passwords are stored as scrypt hashes; the website keeps a token (valid 30 days, only its SHA-256 is stored) and sends it as `Authorization: Bearer`. There is no password reset yet: the team sets a new password in the database. Keycloak is planned for January 2027 and would replace sign-up, sign-in and tokens; only `clientOf()` in `accounts.js` would change.
+
+## Demo bookings (no longer on the website)
+
+The calendar booking was taken off the website on 19 Dec 2026 (replaced by Get started). The routes below still work and keep the bookings made so far. The website used to show open times from `GET /demo/slots` and books with `POST /demo/bookings`. The rules live at the top of `server/src/demo.js` (`HOURS`); they are a first guess, so change them there:
 
 - Sunday to Thursday, first meeting 11:00, last 16:30, Cairo time (Egypt's summer time is handled), every 30 minutes, 20-minute demos.
 - Bookable from 12 hours ahead up to 14 days ahead. Public holidays are not blocked yet.

@@ -2,7 +2,6 @@ import Link from 'next/link';
 import GameGrid from '../components/GameGrid';
 import HowSteps from '../components/HowSteps';
 import ArabicPreview from '../components/ArabicPreview';
-import BookDemo from '../components/BookDemo';
 import { SECTORS, PLANS } from '../lib/content';
 
 function HeroWheel() {
@@ -47,8 +46,8 @@ export default function HomePage() {
             with consent, and share with a single link or QR code. No developers needed.
           </p>
           <div className="row">
-            <Link className="btn pri" href="/#book">
-              Book a demo
+            <Link className="btn pri" href="/start/">
+              Get started
             </Link>
             <Link className="btn sec" href="/demo-games/">
               Play the demo games
@@ -78,7 +77,7 @@ export default function HomePage() {
 
       <section id="how">
         <h2>How it works</h2>
-        <p className="sub">During our beta we set up each campaign for you. You send the brief, and we launch the game.</p>
+        <p className="sub">Set up your campaign yourself in a few minutes. Our team checks every campaign before it goes live.</p>
         <HowSteps withFeatures={false} />
         <p className="more">
           <Link href="/how-it-works/">More about how it works</Link>
@@ -102,7 +101,7 @@ export default function HomePage() {
                   <li key={i}>{i}</li>
                 ))}
               </ul>
-              <Link className={'btn ' + (p.hot ? 'pri' : 'sec')} href="/#book">
+              <Link className={'btn ' + (p.hot ? 'pri' : 'sec')} href="/start/">
                 {p.cta}
               </Link>
             </div>
@@ -111,7 +110,15 @@ export default function HomePage() {
       </section>
 
       <ArabicPreview />
-      <BookDemo />
+
+      <section className="cta" id="start">
+        <h2>Start your first campaign</h2>
+        <p className="sub">Create your account, add your brand, game, prizes and dates, and send it to our team. We check it and put it live.</p>
+        <div className="row">
+          <Link className="btn pri" href="/start/">Get started</Link>
+          <Link className="btn sec" href="/demo-games/">Play the demo games</Link>
+        </div>
+      </section>
     </>
   );
 }

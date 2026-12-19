@@ -7,12 +7,14 @@
 //   GET  /health           for Render's health check
 //   GET  /admin/leads.csv  ?campaignId=...   (Authorization: Bearer ADMIN_TOKEN)
 //   POST /admin/vouchers   { poolId, codes: [...] }   (Authorization: Bearer ADMIN_TOKEN)
-//   GET  /demo/slots, POST /demo/bookings, GET /admin/demo-bookings.csv   (book a demo, see demo.js)
+//   GET  /demo/slots, POST /demo/bookings, GET /admin/demo-bookings.csv   (book a demo, see demo.js; no longer on the website)
+//   /auth/*, /me, /client/*, /admin/client-campaigns   (client accounts and campaign setup, see accounts.js)
 
 const crypto = require('node:crypto');
 const PE = require('../../web/play/shared-engine/prize-engine.js');
 const { normalizeEgyptMobile } = require('./phone');
 const { createDemo } = require('./demo');
+const { createAccounts } = require('./accounts');
 
 const SCHEMA_VERSION = '1';
 const EVENT_TYPES = ['start', 'score', 'prize', 'finish'];
@@ -30,10 +32,12 @@ const BOOKINGS_PER_HOUR = 5;
 function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignoreDates = false, now = Date.now, rand = Math.random, log = () => {}, notifyDemo }) {
   const origins = new Set(allowedOrigins);
   const demo = createDemo({ db, now, notify: notifyDemo, log });
+  const accounts = createAccounts({ db, now, log });
   const recent = new Map(); // client address -> booking attempt times (ms)
+  // Render's proxy appends the real client address last; earlier entries can be faked by the client.
+  const clientIp = (req) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim();
   function limitBookings(req) {
-    // Render's proxy appends the real client address last; earlier entries can be faked by the client.
-    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim();
+    const ip = clientIp(req);
     const t = now();
     const list = (recent.get(ip) || []).filter((x) => t - x < 3600e3);
     if (list.length >= BOOKINGS_PER_HOUR) throw new HttpError(429, 'too many bookings, try again later');
@@ -233,7 +237,7 @@ function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignore
     };
     try {
       if (req.method === 'OPTIONS') {
-        Object.assign(headers, { 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600' });
+        Object.assign(headers, { 'Access-Control-Allow-Methods': 'POST, GET, PUT, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '600' });
         res.writeHead(204, headers); res.end(); return;
       }
       if (req.method === 'GET' && url.pathname === '/health') {
@@ -248,8 +252,12 @@ function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignore
         limitBookings(req);
         return send(201, await demo.book(body));
       }
+      const mine = await accounts.route(req, url, () => readBody(req), clientIp(req));
+      if (mine) return send(mine[0], mine[1]);
       if (url.pathname.startsWith('/admin/')) {
         if (!isAdmin(req)) throw new HttpError(401, 'admin token required');
+        const review = await accounts.adminRoute(req, url, () => readBody(req));
+        if (review) return send(review[0], review[1]);
         if (req.method === 'GET' && url.pathname === '/admin/leads.csv') {
           const id = url.searchParams.get('campaignId');
           headers['Content-Disposition'] = `attachment; filename="leads-${String(id).replace(/[^A-Za-z0-9_\-]/g, '')}.csv"`;

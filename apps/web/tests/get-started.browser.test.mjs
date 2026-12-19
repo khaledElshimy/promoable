@@ -1,0 +1,274 @@
+// "Get started" in a browser: the exported website (out/) talking to the real API (server/src)
+// and Postgres. A client creates an account, sets up a campaign in five steps, sends it for review;
+// the team asks for changes or puts it live. Needs TEST_DATABASE_URL (wiped), Playwright with
+// Chromium, the server's dependencies (cd server && npm ci), and a build made by `npm test`
+// (API address https://api.invalid, which this test sends to the local API).
+import { test, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, extname, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const OUT = join(HERE, '..', 'out');
+const SERVER = join(HERE, '..', '..', '..', 'server', 'src');
+const FAKE_API = 'https://api.invalid';
+const ADMIN = 'test-admin';
+const require_ = createRequire(import.meta.url);
+
+function builtForTest() {
+  const dir = join(OUT, '_next', 'static', 'chunks');
+  if (!existsSync(dir)) return false;
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).some((e) => (e.isDirectory() ? walk(join(d, e.name)) : e.name.endsWith('.js') && readFileSync(join(d, e.name), 'utf8').includes(FAKE_API)));
+  return walk(dir);
+}
+let pw = null, server = null;
+try { pw = require_('playwright'); } catch { /* skipped below */ }
+try { server = { db: require_(join(SERVER, 'db.js')), app: require_(join(SERVER, 'app.js')), campaigns: require_(join(SERVER, 'campaigns.js')) }; } catch { /* skipped below */ }
+const skip = !process.env.TEST_DATABASE_URL ? 'TEST_DATABASE_URL is not set'
+  : !pw ? 'playwright is not installed'
+  : !server ? 'server dependencies are not installed (cd server && npm ci)'
+  : !builtForTest() ? `out/ was not built with NEXT_PUBLIC_API_URL=${FAKE_API} (run npm test)` : false;
+
+// Saturday 19 Dec 2026, 12:00 Cairo.
+const NOW = Date.parse('2026-12-19T10:00:00Z');
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain', '.json': 'application/json', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+const LIVE_LINK = 'https://khaledelshimy.github.io/promoable/play/scratch-card/';
+
+let db, site, api, siteBase, apiBase, browser, client = 0;
+
+before(async () => {
+  if (skip) return;
+  db = server.db.createDb(process.env.TEST_DATABASE_URL, { max: 5 });
+  site = http.createServer(async (req, res) => {
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (p.endsWith('/')) p += 'index.html';
+    try { const b = await readFile(join(OUT, p)); res.writeHead(200, { 'content-type': MIME[extname(p)] || 'application/octet-stream' }); res.end(b); }
+    catch { res.writeHead(404); res.end('not found'); }
+  });
+  await new Promise((r) => site.listen(0, '127.0.0.1', r));
+  siteBase = 'http://127.0.0.1:' + site.address().port;
+  api = http.createServer(server.app.createApp({
+    db, campaigns: server.campaigns.loadCampaigns().campaigns, adminToken: ADMIN, allowedOrigins: [siteBase], now: () => NOW,
+  }));
+  await new Promise((r) => api.listen(0, '127.0.0.1', r));
+  apiBase = 'http://127.0.0.1:' + api.address().port;
+  browser = await pw.chromium.launch();
+});
+after(async () => {
+  if (browser) await browser.close();
+  if (site) site.close();
+  if (api) api.close();
+  if (db) await db.end();
+});
+beforeEach(async () => {
+  if (skip) return;
+  await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  await db.migrate();
+});
+
+// A page whose API calls go to the local API. down = true makes the API unreachable.
+async function open(path, { width = 390, height = 844, down = false } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, timezoneId: 'Africa/Cairo', reducedMotion: 'reduce' });
+  const page = await ctx.newPage();
+  const errors = [];
+  const ip = `10.8.0.${++client}`;
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  await page.route(FAKE_API + '/**', async (route) => {
+    if (down) return route.abort('connectionrefused');
+    const headers = Object.assign({}, route.request().headers(), { 'x-forwarded-for': ip });
+    const response = await route.fetch({ url: route.request().url().replace(FAKE_API, apiBase), headers });
+    return route.fulfill({ response });
+  });
+  await page.goto(siteBase + path);
+  return { ctx, page, errors };
+}
+
+async function admin(method, path, body) {
+  const r = await fetch(apiBase + path, { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + ADMIN }, body: body && JSON.stringify(body) });
+  return { status: r.status, body: await r.json() };
+}
+
+async function signUp(page, extra = {}) {
+  const v = Object.assign({ name: 'Mona Client', company: 'Brand Co', email: 'mona@brand.example', phone: '01001234567', password: 'correct horse battery' }, extra);
+  await page.getByLabel('Full name').fill(v.name);
+  await page.getByLabel('Company or agency').fill(v.company);
+  await page.getByLabel('Work email').fill(v.email);
+  await page.getByLabel('Mobile or WhatsApp (optional)').fill(v.phone);
+  await page.getByLabel(/^Password/).fill(v.password);
+  await page.getByLabel(/I agree to the/).check();
+  await page.getByRole('button', { name: 'Create my account' }).click();
+}
+
+// The form's message (not Next's own route announcer, which is also role="alert"), once it shows.
+async function alertText(page) {
+  const m = page.locator('p.msg[role=alert]');
+  await m.waitFor();
+  return m.textContent();
+}
+const next = (page) => page.getByRole('button', { name: 'Save and continue' }).click();
+const noSideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+// Brand, game, prizes and dates, filled in from the brand step.
+async function setUp(page) {
+  await page.getByLabel('Brand name, as players will see it').fill('Café Nile');
+  await page.getByLabel('Main color code').fill('#0B5D63');
+  await next(page);
+  await page.getByRole('radio', { name: /Scratch Card/ }).check();
+  await next(page);
+  await page.getByRole('button', { name: 'Add a prize' }).click();
+  await page.getByLabel('Name in English').fill('Free coffee');
+  await page.getByLabel('Name in Arabic').fill('قهوة مجانية');
+  await page.getByLabel('Chance to win (%)').fill('10');
+  await page.getByLabel('Prizes per day').fill('50');
+  await page.getByRole('button', { name: 'Add a prize' }).click();
+  await page.getByLabel('Name in English').nth(1).fill('20% off');
+  await page.getByLabel('Name in Arabic').nth(1).fill('خصم ٢٠٪');
+  await page.getByLabel('Chance to win (%)').nth(1).fill('25');
+  await page.getByLabel('Prizes per day').nth(1).fill('200');
+  assert.match(await page.locator('.total').textContent(), /Chance of any prize: 35%\. No prize: 65%\./);
+  await next(page);
+  await page.getByLabel('Start date').fill('2026-12-30');
+  await page.getByLabel('End date').fill('2027-01-15');
+  await next(page);
+}
+
+for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop', width: 1280, height: 900 }]) {
+  test(`${vp.name}: Get started, create an account, set up a campaign in five steps and send it; the team puts it live`, { skip }, async () => {
+    const { ctx, page, errors } = await open('/', vp);
+    try {
+      await page.locator('nav.top').getByRole('link', { name: 'Get started' }).click();
+      await page.waitForURL(/\/start\/$/);
+      await signUp(page);
+      await page.waitForURL(/\/account\/$/);
+      await page.getByRole('heading', { name: 'Your campaigns' }).waitFor();
+      assert.match(await page.locator('.acct-head .note').textContent(), /Mona Client, Brand Co \(mona@brand\.example\)/);
+
+      await page.getByRole('button', { name: 'New campaign' }).click();
+      await page.getByLabel('Brand name, as players will see it').waitFor();
+      assert.equal(await page.getByLabel('Brand name, as players will see it').inputValue(), 'Brand Co', 'starts from the company name');
+      assert.equal(await page.locator('.banner .status').textContent(), 'Draft');
+      assert.ok((await noSideways(page)) <= 0, 'no sideways scrolling on the brand step');
+      await setUp(page);
+
+      await page.getByRole('heading', { name: 'Check and send' }).waitFor();
+      const review = await page.locator('.review dl').textContent();
+      for (const s of ['Café Nile', 'Scratch Card', 'English, Arabic', 'قهوة مجانية', '10% chance, up to 50 a day', '2026-12-30 to 2027-01-15']) assert.ok(review.includes(s), `review shows ${s}`);
+      assert.ok((await noSideways(page)) <= 0, 'no sideways scrolling on the review');
+      await page.getByRole('button', { name: 'Send for review' }).click();
+      await page.locator('.banner .status', { hasText: 'With our team' }).waitFor();
+      assert.match(await page.locator('.banner').textContent(), /within one working day/);
+      assert.equal(await page.getByRole('button', { name: /Save and continue|Send for review/ }).count(), 0, 'nothing to edit while the team checks it');
+
+      const row = (await db.query('SELECT * FROM client_campaigns')).rows[0];
+      assert.equal(row.status, 'submitted');
+      assert.equal(row.setup.brand.color, '#0B5D63');
+      assert.equal(row.setup.game, 'scratch-card');
+      assert.deepEqual(row.setup.prizes.map((p) => [p.name.ar, p.chance, p.dailyCap]), [['قهوة مجانية', 10, 50], ['خصم ٢٠٪', 25, 200]]);
+
+      // The team puts it live; the client sees the status and the link after a reload.
+      assert.equal((await admin('POST', `/admin/client-campaigns/${row.id}/review`, { decision: 'live', link: LIVE_LINK })).status, 200);
+      await page.reload();
+      await page.locator('.banner .status', { hasText: 'Live' }).waitFor();
+      assert.equal(await page.getByRole('link', { name: 'Open your game' }).getAttribute('href'), LIVE_LINK);
+      await page.getByRole('button', { name: 'All campaigns' }).click();
+      assert.match(await page.locator('.camps').textContent(), /Café Nile.*Scratch Card, 2026-12-30 to 2027-01-15.*Live/s);
+      assert.ok((await noSideways(page)) <= 0);
+      assert.deepEqual(errors, []);
+    } finally {
+      await ctx.close();
+    }
+  });
+}
+
+test('changes requested: the client sees the team\'s note, edits the campaign and sends it again', { skip }, async () => {
+  const { ctx, page, errors } = await open('/start/');
+  try {
+    await signUp(page);
+    await page.getByRole('button', { name: 'New campaign' }).click();
+    await setUp(page);
+    await page.getByRole('button', { name: 'Send for review' }).click();
+    await page.locator('.banner .status', { hasText: 'With our team' }).waitFor();
+    const id = (await db.query('SELECT id FROM client_campaigns')).rows[0].id;
+    await admin('POST', `/admin/client-campaigns/${id}/review`, { decision: 'changes_requested', note: 'Please lower the coffee chance to 5%.' });
+
+    await page.reload();
+    await page.locator('.banner .status', { hasText: 'Changes requested' }).waitFor();
+    assert.match(await page.locator('.review-note').textContent(), /From our team: Please lower the coffee chance to 5%\./);
+    await page.getByRole('button', { name: /3 Prizes/ }).click();
+    await page.getByLabel('Chance to win (%)').first().fill('5');
+    await next(page);
+    await page.getByRole('button', { name: /5 Review/ }).click();
+    await page.getByRole('button', { name: 'Send for review' }).click();
+    await page.locator('.banner .status', { hasText: 'With our team' }).waitFor();
+    const row = (await db.query('SELECT status, setup FROM client_campaigns')).rows[0];
+    assert.equal(row.status, 'submitted');
+    assert.equal(row.setup.prizes[0].chance, 5);
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('mistakes are explained: chances over 100%, a missing game, an existing email, a wrong password', { skip }, async () => {
+  const { ctx, page, errors } = await open('/start/');
+  try {
+    await signUp(page);
+    await page.getByRole('button', { name: 'New campaign' }).click();
+    await page.getByRole('button', { name: /5 Review/ }).click();
+    await page.getByRole('button', { name: 'Send for review' }).click();
+    assert.equal(await alertText(page), 'Choose a game.');
+
+    await page.getByRole('button', { name: /3 Prizes/ }).click();
+    await page.getByRole('button', { name: 'Add a prize' }).click();
+    await page.getByLabel('Chance to win (%)').fill('70');
+    await page.getByRole('button', { name: 'Add a prize' }).click();
+    await page.getByLabel('Chance to win (%)').nth(1).fill('40');
+    assert.equal(await page.locator('.total.over').count(), 1, 'the total turns red');
+    await next(page);
+    assert.equal(await alertText(page), 'The chances add up to more than 100%.');
+    assert.equal(await page.getByRole('heading', { name: 'Your prizes' }).count(), 1, 'stays on the prizes step');
+
+    // Signed out, the same email cannot sign up again; the page switches to Sign in.
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await page.waitForURL(/\/start\/#signin$/);
+    await page.getByRole('tab', { name: 'Create account' }).click();
+    await signUp(page);
+    assert.equal(await alertText(page), 'An account with this email already exists. Sign in instead.');
+    assert.equal(await page.getByRole('tab', { name: 'Sign in' }).getAttribute('aria-selected'), 'true');
+    await page.getByLabel('Work email').fill('mona@brand.example');
+    await page.getByLabel('Password').fill('wrong password');
+    await page.getByRole('button', { name: 'Sign in' }).last().click();
+    assert.equal(await alertText(page), 'Wrong email or password.');
+    await page.getByLabel('Password').fill('correct horse battery');
+    await page.getByRole('button', { name: 'Sign in' }).last().click();
+    await page.waitForURL(/\/account\/$/);
+    await page.getByRole('button', { name: 'Continue setup' }).waitFor();
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('signed out, the account page asks to sign in; with the API down, sign-up says so', { skip }, async () => {
+  const a = await open('/account/');
+  try {
+    await a.page.getByRole('heading', { name: 'Please sign in' }).waitFor();
+    assert.deepEqual(a.errors, []);
+  } finally {
+    await a.ctx.close();
+  }
+  const b = await open('/start/', { down: true });
+  try {
+    await signUp(b.page);
+    assert.equal(await alertText(b.page), 'We could not reach Promoable. Check your connection and try again.');
+    assert.equal(await b.page.getByRole('button', { name: 'Create my account' }).isEnabled(), true, 'the client can try again');
+    assert.deepEqual(b.errors, []);
+  } finally {
+    await b.ctx.close();
+  }
+});

@@ -8,25 +8,34 @@ Pages (skeletons):
 
 | Route | File |
 | --- | --- |
-| `/` home: hero, demo games, how it works, pricing (placeholder prices), Arabic preview, book a demo | `app/page.jsx` |
+| `/` home: hero, demo games, how it works, pricing (placeholder prices), Arabic preview, Get started | `app/page.jsx` |
 | `/how-it-works/` | `app/how-it-works/page.jsx` |
 | `/demo-games/` | `app/demo-games/page.jsx` |
+| `/start/` create an account or sign in | `app/start/page.jsx`, `components/StartForm.jsx` |
+| `/account/` the client's campaigns and the five-step setup | `app/account/page.jsx`, `components/Account.jsx` |
 
 Copy lives in `lib/content.js`. Prices are placeholders and "Promoable" is the working name.
 
-## Book a demo
+## Get started
 
-The home page's Book a demo section (`components/BookDemo.jsx`) works end to end with the API (`server/src/demo.js`):
-pick a day, pick a time (Cairo time, plus the client's own time when they are elsewhere), leave name, work email,
-company, optional phone and campaign note, accept the terms, then see the confirmation with a booking reference and
-"Add to Google Calendar" / "Add to Apple or Outlook". If someone takes the time first, the client is told and picks
-another. If the API cannot be reached, the client sees a message and a Try again button.
+Every call to action leads to `/start/`. A client creates an account (name, company, work email, optional phone,
+password, terms consent, optional news consent) or signs in, then lands on `/account/`:
+
+1. **Brand**: name and two colors (logo upload is not built yet).
+2. **Game**: one of the four games, and English and/or Arabic.
+3. **Prizes**: up to 8, each with its name per language, chance to win (%) and prizes per day.
+4. **Dates**: start and end, and notes for the team.
+5. **Review**: check and **Send for review**.
+
+Each step saves a draft. The campaign then shows its status: With our team, Changes requested (with the team's note;
+the client edits and sends again) or Live (with the game's link). The API side is `server/src/accounts.js`.
+The sign-in token is kept in the browser's localStorage. The calendar booking was removed on 19 Dec 2026.
 
 Build settings (set in `render.yaml` for staging):
 
-- `NEXT_PUBLIC_API_URL`: the API address. Without it the section says booking is not available.
+- `NEXT_PUBLIC_API_URL`: the API address. Without it, sign-up says it is not connected.
 - `NEXT_PUBLIC_PLAY_BASE`: where the demo games live (staging: GitHub Pages).
-- `NEXT_PUBLIC_WHATSAPP`: optional business number (international digits); shows a WhatsApp button.
+- `NEXT_PUBLIC_WHATSAPP`: not used since the booking section was removed.
 
 ## Run
 
@@ -34,7 +43,7 @@ Build settings (set in `render.yaml` for staging):
 cd apps/web
 npm install
 npm run dev        # http://localhost:3000
-npm test           # next build (static export to out/) + page checks + the Book a demo journey in a browser
+npm test           # next build (static export to out/) + page checks + the Get started journey in a browser
                    # (the journey test needs TEST_DATABASE_URL, Playwright and `cd ../../server && npm ci`; it skips otherwise)
 node tests/browser-check.mjs   # optional: opens every page in headless Chromium (needs Playwright)
 ```
@@ -50,11 +59,12 @@ node tests/browser-check.mjs   # optional: opens every page in headless Chromium
 
 Render builds this app from `develop` as the static site `promoable-web-staging`
 (https://promoable-web-staging.onrender.com), set up in `render.yaml`. The demo games stay on GitHub Pages.
-`web/site/index.html` is an older standalone preview of the same pages, without booking; the real site is the Render one.
+`web/site/index.html` is an older standalone preview of the same pages, without sign-up; the real site is the Render one.
 
 ## Not done yet
 
-- WhatsApp button: hidden until `NEXT_PUBLIC_WHATSAPP` is set.
+- Preview link of the branded game, logo upload, password reset and an admin screen for the team's review.
+- A results dashboard for clients (plays, leads, CSV).
 - English only; the Arabic version of the website is not built.
 - Terms and Privacy pages are linked but not built.
 - Colors are Laila's proposed values; check against `soft-studio.tokens.json` when found.

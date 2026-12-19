@@ -90,3 +90,40 @@ CREATE TABLE IF NOT EXISTS demo_bookings (
   created_at    timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS demo_bookings_slot ON demo_bookings (slot_start) WHERE status = 'booked';
+
+-- Client accounts from "Get started" on the website (server/src/accounts.js).
+CREATE TABLE IF NOT EXISTS clients (
+  id            bigserial PRIMARY KEY,
+  email         text NOT NULL UNIQUE,          -- lower case
+  name          text NOT NULL,
+  company       text NOT NULL,
+  phone         text,
+  password_hash text NOT NULL,                 -- scrypt
+  terms_version text NOT NULL,
+  marketing     boolean NOT NULL,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+
+-- Sign-in tokens: only their SHA-256 is stored.
+CREATE TABLE IF NOT EXISTS client_tokens (
+  token_hash text PRIMARY KEY,
+  client_id  bigint NOT NULL REFERENCES clients (id) ON DELETE CASCADE,
+  expires_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS client_tokens_client ON client_tokens (client_id);
+
+-- A client's campaign setup. Status: draft, submitted, changes_requested, live.
+CREATE TABLE IF NOT EXISTS client_campaigns (
+  id           text PRIMARY KEY,
+  client_id    bigint NOT NULL REFERENCES clients (id) ON DELETE CASCADE,
+  status       text NOT NULL DEFAULT 'draft',
+  setup        jsonb NOT NULL DEFAULT '{}',
+  review_note  text,
+  live_url     text,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  updated_at   timestamptz NOT NULL DEFAULT now(),
+  submitted_at timestamptz,
+  reviewed_at  timestamptz
+);
+CREATE INDEX IF NOT EXISTS client_campaigns_client ON client_campaigns (client_id);

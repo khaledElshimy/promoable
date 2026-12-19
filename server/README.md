@@ -30,6 +30,7 @@ Campaigns come from `config/*.json` (config format v1). Changing a campaign is a
 | `POST /client/campaigns` | New draft `{ setup? }`. Same header |
 | `GET`, `PUT /client/campaigns/:id` | Read, or save `{ setup }` (only while `draft` or `changes_requested`; 409 otherwise) |
 | `POST /client/campaigns/:id/submit` | Sends it to the team (status `submitted`); 400 with what is missing |
+| `GET /preview/:id` | Public, no sign-in: `{ id, gameId, locales, brand: { name, color, accent }, prizes: [{ id, name: { en, ar }, chance, dailyCap }] }` for the preview link; 409 until the setup has a game and a prize with a name and a chance. Never the client's details or notes |
 | `GET /admin/client-campaigns?status=submitted` | Campaigns for the team to check, with the client's details. Admin header |
 | `POST /admin/client-campaigns/:id/review` | `{ decision: "live", link: "https://..." }` or `{ decision: "changes_requested", note }`. Admin header |
 
@@ -57,6 +58,8 @@ Staging settings in `render.yaml`:
 `server/src/accounts.js`. A client creates an account on the website (`/start/`), sets up a campaign (brand, game, languages, prizes with chance and prizes per day, dates, notes) and sends it for review. Every campaign is checked by the team before players can reach it:
 
 `draft` → `submitted` → `live`, or `submitted` → `changes_requested` → `submitted` again. The client cannot edit while it is `submitted` or `live`.
+
+**Preview link.** At any status the client can open their game with their brand, colours and prizes: `<play page>/<game>/?preview=<campaign id>` (add `&locale=ar` for Arabic). The game page reads `GET /preview/:id`, plays with its built-in mock and sends nothing else: no lead, no event, no real voucher. Anyone with the link can open it, so the client can share it with their team; campaign ids are random. Brand and prize names cannot contain `<` or `>`.
 
 The team's side, with the admin token, until there is an admin screen:
 

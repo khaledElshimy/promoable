@@ -199,6 +199,11 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border:1px solid var(--
 <script>
 /* MODULE 1 config/campaign-demo-gift-box.json public view (config format v1: no weights, no caps) */
 const CONFIG={"configVersion":"1","campaignId":"demo-gift-box","gameId":"pick-a-gift-box","skin":"soft-studio","locales":["en","ar"],"termsVersion":"terms_2026_12","api":"","brand":{"name":"Promoable Demo","logoUrl":"","primaryColor":"#6C5CE7","secondaryColor":"#FF8FAB"},"prizes":[{"id":"p1","label":{"en":"Free coffee","ar":"قهوة مجانية"}},{"id":"p2","label":{"en":"20% off your next order","ar":"خصم 20% على طلبك القادم"}},{"id":"p3","label":{"en":"Free delivery","ar":"توصيل مجاني"}},{"id":"none","label":{"en":"No prize this time","ar":"لا جائزة هذه المرة"}}]};
+/* Preview of a client's campaign setup (?preview=<campaign id>, from the website's account page):
+   the client's brand, colours and prizes, drawn by the built-in mock. Nothing is saved and no real
+   voucher is given (server/src/accounts.js, GET /preview/:id). */
+const PREVIEW=(p=>/^cc_[a-z0-9]{12}$/.test(p)?p:"")(new URLSearchParams(location.search).get("preview")||"");
+if(PREVIEW)CONFIG.campaignId="preview-"+PREVIEW;
 /* Public config check: brand and prizes must be complete before anything renders. */
 function validatePublic(c){
 const e=[],hex=/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
@@ -229,7 +234,7 @@ function voucher(){
 const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let c;
 do{c="GFT-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>A[b%32]).join("")}while(issued.has(c));
 issued.add(c);return c}
-const engine=PrizeEngine.createPrizeEngine(SERVER_CONFIG,{store:capStore,takeVoucher:voucher});
+let engine=PrizeEngine.createPrizeEngine(SERVER_CONFIG,{store:capStore,takeVoucher:voucher});
 const TYPES=["start","score","finish","prize"];
 function handleEvent(b){
 const bad=m=>({status:400,body:{error:m}});
@@ -253,14 +258,16 @@ if(b.schema_version!=="1")return{status:400,body:{error:"schema_version must be 
 if(b.termsVersion!==SERVER_CONFIG.termsVersion||b.consent!==true)return{status:400,body:{error:"consent version"}};
 (sessions[b.sessionId]=sessions[b.sessionId]||{}).lead=true;leads.push(b);return{status:200,body:{ok:true}}}
 const realFetch=window.fetch.bind(window);
-if(!CONFIG.api)window.fetch=async(url,opt)=>{
+if(!CONFIG.api||PREVIEW)window.fetch=async(url,opt)=>{
 const u=String(url),h=u.endsWith("/events")?handleEvent:u.endsWith("/leads")?handleLead:null;
 if(h){
 await new Promise(r=>setTimeout(r,200));
 const res=h(JSON.parse(opt.body));
 return new Response(JSON.stringify(res.body),{status:res.status,headers:{"Content-Type":"application/json"}})}
 return realFetch(url,opt)};
-return{store,leads,engine,SERVER_CONFIG}})();
+return{store,leads,engine,SERVER_CONFIG,
+/* Preview: the client's prizes replace the demo's in this page only. */
+usePreview(c){for(const k of Object.keys(SERVER_CONFIG))delete SERVER_CONFIG[k];Object.assign(SERVER_CONFIG,c);engine=PrizeEngine.createPrizeEngine(SERVER_CONFIG,{store:capStore,takeVoucher:voucher})}}})();
 /* END MODULE 2 */
 /* MODULE 3 engine/core.js (session, config v1 event envelope, one play) */
 const I18N={locale:"en"};
@@ -404,7 +411,55 @@ document.getElementById("lang").textContent=TEXT[I18N.locale].lang;
 document.getElementById("pill").textContent=TEXT[I18N.locale].pill;
 const u=new URL(location.href);
 if(I18N.locale==="ar")u.searchParams.set("locale","ar");else u.searchParams.delete("locale");
-history.replaceState(null,"",u)}
+history.replaceState(null,"",u);
+if(PREVIEW)paintPreviewBar()}
+const PREVIEW_TEXT={
+en:{bar:"Preview of your campaign. Prizes and codes are samples, and nothing is saved.",again:"Play again",loading:"Loading your preview…",fail:"This preview is not available yet. Choose a game and add a prize with a name and a chance, then open it again."},
+ar:{bar:"معاينة لحملتك. الجوائز والرموز للتجربة فقط، ولا يتم حفظ أي شيء.",again:"العب مرة أخرى",loading:"جارٍ تحميل المعاينة…",fail:"هذه المعاينة غير متاحة بعد. اختر لعبة وأضف جائزة لها اسم ونسبة فوز، ثم افتحها مرة أخرى."}};
+const forgetPreview=()=>{try{localStorage.removeItem("played:"+CONFIG.campaignId);localStorage.removeItem("result:"+CONFIG.campaignId)}catch(_){}};
+function paintPreviewBar(){
+let bar=document.getElementById("preview-bar");
+if(!bar){bar=document.createElement("div");bar.id="preview-bar";bar.setAttribute("role","note");
+bar.style.cssText="background:#2D2A32;color:#fff;padding:10px 16px;font-size:14px;line-height:1.4;display:flex;gap:10px 14px;align-items:center;justify-content:space-between;flex-wrap:wrap";
+bar.innerHTML='<span></span><button type="button" style="background:#fff;color:#2D2A32;border:0;border-radius:999px;padding:6px 14px;font:inherit;font-weight:700;cursor:pointer"></button>';
+bar.querySelector("button").onclick=()=>{forgetPreview();location.reload()};
+document.body.prepend(bar)}
+const tx=PREVIEW_TEXT[I18N.locale];
+bar.querySelector("span").textContent=tx.bar;bar.querySelector("button").textContent=tx.again}
+/* Loads the client's setup, puts it in place of the demo campaign, then starts the game. */
+async function startPreview(){
+const app=document.getElementById("app");
+forgetPreview();
+app.innerHTML='<div class="card"><p role="status"></p></div>';app.querySelector("p").textContent=PREVIEW_TEXT[I18N.locale].loading;
+try{
+if(!CONFIG.api)throw new Error("no API address");
+const r=await fetch(CONFIG.api+"/preview/"+PREVIEW,{signal:AbortSignal.timeout(15000)});
+if(!r.ok)throw new Error("HTTP "+r.status);
+const p=await r.json();
+if(p.gameId!==CONFIG.gameId){if(/^[a-z-]{3,40}$/.test(p.gameId))location.replace(new URL("../"+p.gameId+"/"+location.search,location.href));return}
+const clean=v=>String(v||"").replace(/[<>&"]/g,"").slice(0,60);
+const lab=n=>({en:clean(n.en||n.ar),ar:clean(n.ar||n.en)});
+const hex=v=>/^#[0-9a-fA-F]{6}$/.test(v)?v:null;
+const locales=["en","ar"].filter(l=>(p.locales||[]).includes(l));
+CONFIG.locales=locales.length?locales:["en"];
+CONFIG.brand.name=clean(p.brand.name)||CONFIG.brand.name;
+CONFIG.brand.primaryColor=hex(p.brand.color)||CONFIG.brand.primaryColor;
+CONFIG.brand.secondaryColor=hex(p.brand.accent)||CONFIG.brand.secondaryColor;
+const prizes=p.prizes.slice(0,8).map(x=>({id:clean(x.id),label:lab(x.name),weight:Math.max(1,Math.round(Number(x.chance)*100)),dailyCap:Number.isInteger(x.dailyCap)&&x.dailyCap>0?x.dailyCap:1000,voucherPool:"pool_preview"}));
+const key=CONFIG.segments?"segments":"prizes";
+CONFIG[key]=prizes.map(x=>({id:x.id,label:x.label})).concat(CONFIG[key].filter(s=>s.id==="none"));
+/* Chances are percentages; the engine takes whole weights, so 1% = 100 out of 10000. */
+MockAPI.usePreview({configVersion:"1",campaignId:CONFIG.campaignId,gameId:CONFIG.gameId,termsVersion:CONFIG.termsVersion,
+brand:{name:CONFIG.brand.name,logoUrl:"",primaryColor:CONFIG.brand.primaryColor,secondaryColor:CONFIG.brand.secondaryColor},
+noPrizeWeight:Math.max(0,10000-prizes.reduce((a,x)=>a+x.weight,0)),prizes});
+const problems=validatePublic(CONFIG);if(problems.length)throw new Error(problems.join("; "));
+document.getElementById("lang").hidden=CONFIG.locales.length<2;
+setLocale(CONFIG.locales.includes(I18N.locale)?I18N.locale:CONFIG.locales[0]);
+document.getElementById("brand").textContent=CONFIG.brand.name;
+document.documentElement.style.setProperty("--primary",CONFIG.brand.primaryColor);
+document.documentElement.style.setProperty("--secondary",CONFIG.brand.secondaryColor);
+UI.show("intro")}
+catch(_){app.innerHTML='<div class="card"><p class="err" role="alert"></p></div>';app.querySelector("p").textContent=PREVIEW_TEXT[I18N.locale].fail;document.getElementById("lang").disabled=true}}
 document.getElementById("lang").onclick=()=>{if(Engine.busy())return;setLocale(I18N.locale==="ar"?"en":"ar");UI.rerender()};
 document.getElementById("reset").onclick=()=>{Store.del("played:"+CONFIG.campaignId);Store.del("result:"+CONFIG.campaignId);location.reload()};
 setLocale(new URLSearchParams(location.search).get("locale")||"en");
@@ -413,6 +468,7 @@ if(cfgProblems.length){
 const app=document.getElementById("app");app.innerHTML='<div class="card"><h1></h1><p class="err" role="alert"></p></div>';
 app.querySelector("h1").textContent=TEXT[I18N.locale].errServer;app.querySelector("p").textContent="Config problem: "+cfgProblems.join("; ");
 document.getElementById("lang").disabled=true}
+else if(PREVIEW)startPreview();
 else{
 document.getElementById("brand").textContent=CONFIG.brand.name;
 document.documentElement.style.setProperty("--primary",CONFIG.brand.primaryColor);

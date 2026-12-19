@@ -9,6 +9,7 @@
 //   GET  /client/campaigns/:id                 one campaign
 //   PUT  /client/campaigns/:id                 save the setup (draft or changes requested only)
 //   POST /client/campaigns/:id/submit          send for review (the setup must be complete)
+//   GET  /preview/:id                          public: brand, game and prizes for the preview link (no sign-in)
 //   GET  /admin/client-campaigns               ?status=submitted   (Authorization: Bearer ADMIN_TOKEN)
 //   POST /admin/client-campaigns/:id/review    { decision: "live" | "changes_requested", note, link }
 //
@@ -92,6 +93,7 @@ function cleanSetup(s, { complete = false, today = null } = {}) {
     color: color(b.color, 'brand color must look like #FF7A6B'),
     accent: color(b.accent, 'accent color must look like #FF7A6B'),
   };
+  if (/[<>]/.test(out.brand.name)) throw bad('brand name cannot contain < or >');
   need(out.brand.name.length >= 2, 'brand name is required');
   need(out.brand.color, 'brand color is required');
 
@@ -110,6 +112,7 @@ function cleanSetup(s, { complete = false, today = null } = {}) {
     if (!p || typeof p !== 'object') throw bad(`prize ${i + 1} is not valid`);
     const n = p.name && typeof p.name === 'object' ? p.name : {};
     const name = { en: opt(n.en, 60, `prize ${i + 1} name must be up to 60 characters`), ar: opt(n.ar, 60, `prize ${i + 1} name must be up to 60 characters`) };
+    if (/[<>]/.test(name.en + name.ar)) throw bad(`prize ${i + 1} name cannot contain < or >`);
     const chance = p.chance === '' || p.chance == null ? null : Number(p.chance);
     if (chance != null && !(Number.isFinite(chance) && chance > 0 && chance <= 100)) throw bad(`prize ${i + 1}: chance must be more than 0 and at most 100`);
     const dailyCap = p.dailyCap === '' || p.dailyCap == null ? null : Number(p.dailyCap);
@@ -274,6 +277,27 @@ function createAccounts({ db, now = Date.now, log = () => {} }) {
     return publicCampaign(r.rows[0]);
   }
 
+  // What the preview link shows: the setup as it is now (draft or not), never the client's details
+  // or notes. Anyone with the link can open it; campaign ids are random (60 bits).
+  // Prizes without a name or a chance are left out; at least one prize and a game are needed.
+  async function preview(id) {
+    const r = (await db.query(
+      'SELECT cc.setup, c.company FROM client_campaigns cc JOIN clients c ON c.id = cc.client_id WHERE cc.id = $1', [id])).rows[0];
+    if (!r) throw fail(404, 'campaign not found');
+    const s = r.setup || {};
+    const b = s.brand || {};
+    const locales = Array.isArray(s.locales) && s.locales.length ? s.locales : ['en'];
+    const prizes = (Array.isArray(s.prizes) ? s.prizes : [])
+      .filter((p) => p && p.name && (p.name.en || p.name.ar) && p.chance > 0)
+      .map((p, i) => ({ id: 'p' + (i + 1), name: { en: p.name.en || '', ar: p.name.ar || '' }, chance: p.chance, dailyCap: p.dailyCap || 1000 }));
+    if (!GAMES.includes(s.game) || !prizes.length) throw fail(409, 'choose a game and add a prize with a name and a chance to preview it');
+    return {
+      id, gameId: s.game, locales,
+      brand: { name: b.name || r.company.slice(0, 60).replace(/[<>]/g, ''), color: b.color || '#FF7A6B', accent: b.accent || '#2B2340' },
+      prizes,
+    };
+  }
+
   async function adminList(status) {
     if (status && !['draft', 'submitted', 'changes_requested', 'live'].includes(status)) throw bad('unknown status');
     const rows = (await db.query(
@@ -312,6 +336,8 @@ function createAccounts({ db, now = Date.now, log = () => {} }) {
     if (m === 'POST' && p === '/auth/login') return [200, await login(await readBody(), ip)];
     if (m === 'POST' && p === '/auth/logout') return [200, await logout(req)];
     if (m === 'GET' && p === '/me') return [200, await me(req)];
+    const pv = p.match(/^\/preview\/(cc_[a-z0-9]{12})$/);
+    if (pv && m === 'GET') return [200, await preview(pv[1])];
     if (m === 'POST' && p === '/client/campaigns') return [201, await newCampaign(req, await readBody())];
     const one = p.match(/^\/client\/campaigns\/(cc_[a-z0-9]{12})(\/submit)?$/);
     if (one && !one[2] && m === 'GET') return [200, await getCampaign(req, one[1])];

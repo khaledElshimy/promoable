@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, setToken, getToken } from '../lib/api';
-import { GAMES } from '../lib/content';
+import { GAMES, PLAY_BASE } from '../lib/content';
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH || '';
 const STEPS = ['Brand', 'Game', 'Prizes', 'Dates', 'Review'];
@@ -18,6 +18,12 @@ const STATUS = {
 const EMPTY = { brand: { name: '', color: '#FF7A6B', accent: '#2B2340' }, game: '', locales: ['en', 'ar'], prizes: [], startDate: '', endDate: '', notes: '' };
 const gameName = (slug) => (GAMES.find((g) => g.slug === slug) || { name: slug || '—' }).name;
 const editable = (c) => c && (c.status === 'draft' || c.status === 'changes_requested');
+// The preview needs a game and at least one prize with a name and a chance (server/src/accounts.js, GET /preview/:id).
+const canPreview = (v) => !!v.game && v.prizes.some((p) => (p.name.en.trim() || p.name.ar.trim()) && Number(p.chance) > 0);
+function previewUrl(id, v, locale) {
+  const g = GAMES.find((x) => x.slug === v.game);
+  return `${PLAY_BASE}${g ? g.path : '/' + v.game + '/'}?preview=${id}${locale === 'ar' ? '&locale=ar' : ''}`;
+}
 
 function withDefaults(s) {
   const v = Object.assign({}, EMPTY, s || {});
@@ -110,6 +116,23 @@ export default function Account() {
     setBusy(false);
   }
 
+  // Saves first (when the campaign can still change), so the preview shows what is on screen.
+  // The tab opens straight away, before the save, so the browser does not block it as a pop-up.
+  async function openPreview(locale) {
+    const url = previewUrl(open.id, form, locale);
+    if (!editable(open)) { window.open(url, '_blank', 'noopener'); return; }
+    const w = window.open('', '_blank');
+    setBusy(true); setMessage('');
+    try {
+      update(await api('PUT', `/client/campaigns/${open.id}`, { setup: toApi(form) }));
+      if (w) { w.opener = null; w.location.href = url; } else window.location.assign(url);
+    } catch (e) {
+      if (w) w.close();
+      setMessage(e.message);
+    }
+    setBusy(false);
+  }
+
   async function submit() {
     setBusy(true); setMessage('');
     try {
@@ -199,6 +222,22 @@ export default function Account() {
               ))}
             </ol>
           )}
+
+          <div className="card preview-box">
+            <div>
+              <h3>Preview your game</h3>
+              <p>{canPreview(form)
+                ? 'See your game with your brand and prizes, as players will. Prizes and codes are samples and nothing is saved. You can share the link with your team.'
+                : 'Choose a game and add a prize with a name and a chance, then preview it here.'}</p>
+            </div>
+            <div className="row">
+              {(form.locales.length ? form.locales : ['en']).map((l) => (
+                <button type="button" key={l} className="btn sec" disabled={busy || !canPreview(form)} onClick={() => openPreview(l)}>
+                  {l === 'ar' ? 'Preview in Arabic' : 'Preview in English'}
+                </button>
+              ))}
+            </div>
+          </div>
 
           <div className="card">
             {!locked && step === 0 && (

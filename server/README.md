@@ -30,6 +30,7 @@ Campaigns come from `config/*.json` (config format v1). Changing a campaign is a
 | `POST /client/campaigns` | New draft `{ setup? }`. Same header |
 | `GET`, `PUT /client/campaigns/:id` | Read, or save `{ setup }` (only while `draft` or `changes_requested`; 409 otherwise) |
 | `PUT /client/campaigns/:id/logo` | `{ dataUrl: "data:image/png;base64,..." }` (PNG, JPEG or WebP, up to 300 KB; the bytes are checked, SVG is refused), or `{ dataUrl: null }` to remove it. Same rules as saving. The campaign then has `logo: "/logo/:id?v=..."` |
+| `GET /campaign/:id` | Public: what a live game loads (the embed link). Like the preview but prize names only, plus `termsVersion`, `startDate`, `endDate` and `state` (`upcoming`, `active` or `ended`, by Cairo days). 409 `not live` until the team puts it live |
 | `GET /logo/:id` | Public: the logo image, with its real type, cached 5 minutes, never run as a page |
 | `POST /client/campaigns/:id/submit` | Sends it to the team (status `submitted`); 400 with what is missing |
 | `GET /preview/:id` | Public, no sign-in: `{ id, gameId, locales, brand: { name, color, accent }, prizes: [{ id, name: { en, ar }, chance, dailyCap }], intro: { title: { en, ar }, text: { en, ar } }, logo }` for the preview link; 409 until the setup has a game and a prize with a name and a chance. Never the client's details or notes |
@@ -70,11 +71,11 @@ The team's side, with the admin token, until there is an admin screen:
 curl -H "Authorization: Bearer $ADMIN_TOKEN" "https://<service>.onrender.com/admin/client-campaigns?status=submitted"
 # Ask for changes (the client sees the note)
 curl -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" -d '{"decision":"changes_requested","note":"Please lower the coffee chance to 5%."}' "https://<service>.onrender.com/admin/client-campaigns/<id>/review"
-# Put it live, with the address of the game you set up for it
-curl -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" -d '{"decision":"live","link":"https://..."}' "https://<service>.onrender.com/admin/client-campaigns/<id>/review"
+# Put it live: it plays at the embed link straight away
+curl -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" -d '{"decision":"live"}' "https://<service>.onrender.com/admin/client-campaigns/<id>/review"
 ```
 
-"Live" records the link and shows it to the client. It does not build the game yet: the team still makes the campaign config (`config/*.json`) from the setup by hand.
+"Live" makes the campaign playable straight away, with nothing to copy by hand. The API builds its config v1 from the client's setup each time a player plays (`liveConfig` in `accounts.js`): each chance becomes a weight out of 10000, the rest is "no prize", daily caps as set, and dates are whole Cairo days. Each win gets a new unique code such as `CAFE-7KQ2M9XP` (up to 4 letters of the brand name, then 8 characters without look-alikes), kept in `vouchers` under pool `gen:<campaign id>`. The client's website account shows the embed link `<play page>/embed/?c=<campaign id>` and an iframe code. A `link` in the review is optional; when given, it replaces the embed link (for a game hosted somewhere else). `GET /admin/leads.csv?campaignId=<campaign id>` works for live client campaigns.
 
 Sign-in for the beta: passwords are stored as scrypt hashes; the website keeps a token (valid 30 days, only its SHA-256 is stored) and sends it as `Authorization: Bearer`. There is no password reset yet: the team sets a new password in the database. Keycloak is planned for January 2027 and would replace sign-up, sign-in and tokens; only `clientOf()` in `accounts.js` would change.
 

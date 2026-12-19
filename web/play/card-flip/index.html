@@ -205,6 +205,9 @@ const CONFIG={"configVersion":"1","campaignId":"demo-card-flip","gameId":"card-f
    voucher is given (server/src/accounts.js, GET /preview/:id). */
 const PREVIEW=(p=>/^cc_[a-z0-9]{12}$/.test(p)?p:"")(new URLSearchParams(location.search).get("preview")||"");
 if(PREVIEW)CONFIG.campaignId="preview-"+PREVIEW;
+/* A live campaign (?c=<campaign id>, the embed link), loaded from the API; see startLive(). */
+const LIVE=PREVIEW?"":(p=>/^cc_[a-z0-9]{12}$/.test(p)?p:"")(new URLSearchParams(location.search).get("c")||"");
+if(LIVE)CONFIG.campaignId=LIVE;
 /* Public config check: brand and prizes must be complete before anything renders. */
 function validatePublic(c){
 const e=[],hex=/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
@@ -429,16 +432,9 @@ document.body.prepend(bar)}
 const tx=PREVIEW_TEXT[I18N.locale];
 bar.querySelector("span").textContent=tx.bar;bar.querySelector("button").textContent=tx.again}
 /* Loads the client's setup, puts it in place of the demo campaign, then starts the game. */
-async function startPreview(){
-const app=document.getElementById("app");
-forgetPreview();
-app.innerHTML='<div class="card"><p role="status"></p></div>';app.querySelector("p").textContent=PREVIEW_TEXT[I18N.locale].loading;
-try{
-if(!CONFIG.api)throw new Error("no API address");
-const r=await fetch(CONFIG.api+"/preview/"+PREVIEW,{signal:AbortSignal.timeout(15000)});
-if(!r.ok)throw new Error("HTTP "+r.status);
-const p=await r.json();
-if(p.gameId!==CONFIG.gameId){if(/^[a-z-]{3,40}$/.test(p.gameId))location.replace(new URL("../"+p.gameId+"/"+location.search,location.href));return}
+/* Applies a client's setup (GET /preview/:id or GET /campaign/:id) to this page: languages, brand,
+   colours, intro text, logo and prize names. Returns the prizes, with their chances for the preview. */
+function applySetup(p){
 const clean=v=>String(v||"").replace(/[<>&"]/g,"").slice(0,60);
 const lab=n=>({en:clean(n.en||n.ar),ar:clean(n.ar||n.en)});
 const hex=v=>/^#[0-9a-fA-F]{6}$/.test(v)?v:null;
@@ -447,13 +443,9 @@ CONFIG.locales=locales.length?locales:["en"];
 CONFIG.brand.name=clean(p.brand.name)||CONFIG.brand.name;
 CONFIG.brand.primaryColor=hex(p.brand.color)||CONFIG.brand.primaryColor;
 CONFIG.brand.secondaryColor=hex(p.brand.accent)||CONFIG.brand.secondaryColor;
-const prizes=p.prizes.slice(0,8).map(x=>({id:clean(x.id),label:lab(x.name),weight:Math.max(1,Math.round(Number(x.chance)*100)),dailyCap:Number.isInteger(x.dailyCap)&&x.dailyCap>0?x.dailyCap:1000,voucherPool:"pool_preview"}));
+const prizes=p.prizes.slice(0,8).map(x=>({id:clean(x.id),label:lab(x.name),chance:Number(x.chance),dailyCap:x.dailyCap}));
 const key=CONFIG.segments?"segments":"prizes";
 CONFIG[key]=prizes.map(x=>({id:x.id,label:x.label})).concat(CONFIG[key].filter(s=>s.id==="none"));
-/* Chances are percentages; the engine takes whole weights, so 1% = 100 out of 10000. */
-MockAPI.usePreview({configVersion:"1",campaignId:CONFIG.campaignId,gameId:CONFIG.gameId,termsVersion:CONFIG.termsVersion,
-brand:{name:CONFIG.brand.name,logoUrl:"",primaryColor:CONFIG.brand.primaryColor,secondaryColor:CONFIG.brand.secondaryColor},
-noPrizeWeight:Math.max(0,10000-prizes.reduce((a,x)=>a+x.weight,0)),prizes});
 const problems=validatePublic(CONFIG);if(problems.length)throw new Error(problems.join("; "));
 document.getElementById("lang").hidden=CONFIG.locales.length<2;
 setLocale(CONFIG.locales.includes(I18N.locale)?I18N.locale:CONFIG.locales[0]);
@@ -465,8 +457,48 @@ const intro=p.intro||{};
 for(const l of ["en","ar"]){const ti=String((intro.title||{})[l]||"").replace(/[<>&"]/g,"").slice(0,40).trim(),tx=String((intro.text||{})[l]||"").replace(/[<>&"]/g,"").slice(0,160).trim();if(ti)TEXT[l].title=ti;if(tx)TEXT[l].intro=tx}
 /* The logo, from the API, in place of the brand name (which becomes its alt text); the name comes back if the logo fails. */
 if(typeof p.logo==="string"&&/^\/logo\/cc_[a-z0-9]{12}\?v=\d+$/.test(p.logo)){const b=document.getElementById("brand"),img=document.createElement("img");img.src=CONFIG.api+p.logo;img.alt=CONFIG.brand.name;img.id="brand-logo";img.style.cssText="display:block;height:32px;max-width:160px;object-fit:contain;object-position:inline-start";img.onerror=()=>{img.remove();b.textContent=CONFIG.brand.name};b.textContent="";b.append(img)}
+return prizes}
+/* Another game's campaign: open that game with the same link. */
+function otherGame(id){if(/^[a-z-]{3,40}$/.test(id))location.replace(new URL("../"+id+"/"+location.search,location.href))}
+async function startPreview(){
+const app=document.getElementById("app");
+forgetPreview();
+app.innerHTML='<div class="card"><p role="status"></p></div>';app.querySelector("p").textContent=PREVIEW_TEXT[I18N.locale].loading;
+try{
+if(!CONFIG.api)throw new Error("no API address");
+const r=await fetch(CONFIG.api+"/preview/"+PREVIEW,{signal:AbortSignal.timeout(15000)});
+if(!r.ok)throw new Error("HTTP "+r.status);
+const p=await r.json();
+if(p.gameId!==CONFIG.gameId){otherGame(p.gameId);return}
+/* Chances are percentages; the engine takes whole weights, so 1% = 100 out of 10000. */
+const prizes=applySetup(p).map(x=>({id:x.id,label:x.label,weight:Math.max(1,Math.round(x.chance*100)),dailyCap:Number.isInteger(x.dailyCap)&&x.dailyCap>0?x.dailyCap:1000,voucherPool:"pool_preview"}));
+MockAPI.usePreview({configVersion:"1",campaignId:CONFIG.campaignId,gameId:CONFIG.gameId,termsVersion:CONFIG.termsVersion,
+brand:{name:CONFIG.brand.name,logoUrl:"",primaryColor:CONFIG.brand.primaryColor,secondaryColor:CONFIG.brand.secondaryColor},
+noPrizeWeight:Math.max(0,10000-prizes.reduce((a,x)=>a+x.weight,0)),prizes});
 UI.show("intro")}
 catch(_){app.innerHTML='<div class="card"><p class="err" role="alert"></p></div>';app.querySelector("p").textContent=PREVIEW_TEXT[I18N.locale].fail;document.getElementById("lang").disabled=true}}
+const LIVE_TEXT={
+en:{loading:"Loading the game…",notLive:"This game is not available yet. Please check back soon.",upcoming:"This game starts on {d}. Please come back then.",ended:"This game has ended. Thank you for your interest.",fail:"We could not load the game. Please check your connection and try again."},
+ar:{loading:"جارٍ تحميل اللعبة…",notLive:"هذه اللعبة غير متاحة بعد. يرجى العودة قريبًا.",upcoming:"تبدأ هذه اللعبة يوم {d}. يرجى العودة حينها.",ended:"انتهت هذه اللعبة. شكرًا لاهتمامك.",fail:"تعذّر تحميل اللعبة. تحقّق من اتصالك وحاول مرة أخرى."}};
+function liveMessage(k,d,stop){const app=document.getElementById("app");app.innerHTML='<div class="card"><p></p></div>';const el=app.querySelector("p");el.setAttribute("role",k==="fail"?"alert":"status");if(k==="fail")el.className="err";el.textContent=LIVE_TEXT[I18N.locale][k].replace("{d}",d||"");if(stop)document.getElementById("lang").disabled=true}
+/* A live campaign (?c=<campaign id>): its setup from GET /campaign/:id, played against the real API,
+   which draws the prize and gives a unique code. Only campaigns the team put live load. */
+async function startLive(){
+liveMessage("loading");
+try{
+if(!CONFIG.api)throw new Error("no API address");
+const r=await fetch(CONFIG.api+"/campaign/"+LIVE,{signal:AbortSignal.timeout(15000)});
+if(r.status===404||r.status===409){liveMessage("notLive","",true);return}
+if(!r.ok)throw new Error("HTTP "+r.status);
+const p=await r.json();
+if(p.gameId!==CONFIG.gameId){otherGame(p.gameId);return}
+if(/^terms_[0-9_]{4,20}$/.test(p.termsVersion||""))CONFIG.termsVersion=p.termsVersion;
+applySetup(p);
+if(p.state==="upcoming"||p.state==="ended"){
+const d=p.state==="upcoming"&&/^\d{4}-\d{2}-\d{2}$/.test(p.startDate||"")?new Intl.DateTimeFormat(I18N.locale==="ar"?"ar-EG":"en-GB",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(p.startDate+"T00:00:00Z")):"";
+liveMessage(p.state,d,true);return}
+UI.show("intro")}
+catch(_){liveMessage("fail","",true)}}
 document.getElementById("lang").onclick=()=>{if(Engine.busy())return;setLocale(I18N.locale==="ar"?"en":"ar");UI.rerender()};
 document.getElementById("reset").onclick=()=>{Store.del("played:"+CONFIG.campaignId);Store.del("result:"+CONFIG.campaignId);location.reload()};
 setLocale(new URLSearchParams(location.search).get("locale")||"en");
@@ -476,10 +508,18 @@ const app=document.getElementById("app");app.innerHTML='<div class="card"><h1></
 app.querySelector("h1").textContent=TEXT[I18N.locale].errServer;app.querySelector("p").textContent="Config problem: "+cfgProblems.join("; ");
 document.getElementById("lang").disabled=true}
 else if(PREVIEW)startPreview();
+else if(LIVE)startLive();
 else{
 document.getElementById("brand").textContent=CONFIG.brand.name;
 document.documentElement.style.setProperty("--primary",CONFIG.brand.primaryColor);
 UI.show("intro")}
+/* In an iframe (the embed code on the website), tell the host page how tall the game is, so the frame
+   fits it without a scrollbar. Measured from the content, not the window, so it never grows by itself. */
+if(window.parent!==window&&"ResizeObserver"in window){
+let last=0;const app=document.getElementById("app");
+const report=()=>{const h=Math.ceil(Math.max(...[...document.body.children].filter(e=>e.tagName!=="SCRIPT"&&getComputedStyle(e).display!=="none").map(e=>e.getBoundingClientRect().bottom+scrollY)))+24;
+if(h>0&&Math.abs(h-last)>1){last=h;parent.postMessage({type:"promoable:height",campaignId:CONFIG.campaignId,height:h},"*")}};
+const ro=new ResizeObserver(report);ro.observe(app);ro.observe(document.querySelector("header"));report()}
 /* END MODULE 6 */
 </script>
 </body>

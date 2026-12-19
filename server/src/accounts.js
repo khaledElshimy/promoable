@@ -24,6 +24,7 @@
 const crypto = require('node:crypto');
 const { promisify } = require('node:util');
 const { TERMS_VERSION } = require('./demo');
+const PE = require('../../web/play/shared-engine/prize-engine.js');
 
 const scrypt = promisify(crypto.scrypt);
 const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 64 };
@@ -162,7 +163,16 @@ function sniffImage(b) {
   return null;
 }
 
-function createAccounts({ db, now = Date.now, log = () => {} }) {
+// Winning codes for live client campaigns: up to 4 letters from the brand name, a dash and 8
+// characters without look-alikes (no 0/O, 1/I/L), e.g. NILE-7KQ2M9XP.
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function codePrefix(name) {
+  const p = String(name || '').normalize('NFKD').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+  return p.length >= 2 ? p : 'WIN';
+}
+const newCode = (prefix) => prefix + '-' + Array.from({ length: 8 }, () => CODE_CHARS[crypto.randomInt(CODE_CHARS.length)]).join('');
+
+function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = false }) {
   let dummyHash = null; // checked for unknown emails too, so a wrong email takes as long as a wrong password
   const attempts = new Map(); // key -> times (ms)
 
@@ -330,27 +340,85 @@ function createAccounts({ db, now = Date.now, log = () => {} }) {
     return { bytes: r.logo, type: r.logo_type };
   }
 
-  // What the preview link shows: the setup as it is now (draft or not), never the client's details
-  // or notes. Anyone with the link can open it; campaign ids are random (60 bits).
-  // Prizes without a name or a chance are left out; at least one prize and a game are needed.
-  async function preview(id) {
-    const r = (await db.query(
-      `SELECT ${CC}, c.company FROM client_campaigns cc JOIN clients c ON c.id = cc.client_id WHERE cc.id = $1`, [id])).rows[0];
-    if (!r) throw fail(404, 'campaign not found');
+  // The public part of a setup, as the preview and live links show it: never the client's details
+  // or notes. Prizes without a name or a chance are left out. null when there is no game or prize.
+  function shape(r) {
     const s = r.setup || {};
     const b = s.brand || {};
     const locales = Array.isArray(s.locales) && s.locales.length ? s.locales : ['en'];
     const prizes = (Array.isArray(s.prizes) ? s.prizes : [])
       .filter((p) => p && p.name && (p.name.en || p.name.ar) && p.chance > 0)
       .map((p, i) => ({ id: 'p' + (i + 1), name: { en: p.name.en || '', ar: p.name.ar || '' }, chance: p.chance, dailyCap: p.dailyCap || 1000 }));
-    if (!GAMES.includes(s.game) || !prizes.length) throw fail(409, 'choose a game and add a prize with a name and a chance to preview it');
+    if (!GAMES.includes(s.game) || !prizes.length) return null;
     return {
-      id, gameId: s.game, locales,
+      id: r.id, gameId: s.game, locales,
       brand: { name: b.name || r.company.slice(0, 60).replace(/[<>]/g, ''), color: b.color || '#FF7A6B', accent: b.accent || '#2B2340' },
       prizes,
       intro: s.intro || { title: { en: '', ar: '' }, text: { en: '', ar: '' } },
       logo: logoPath(r),
     };
+  }
+
+  // upcoming, active or ended, by the campaign's Cairo dates.
+  function stateOf(setup) {
+    if (ignoreDates) return 'active';
+    const day = cairoDate(now());
+    if (setup.startDate && day < setup.startDate) return 'upcoming';
+    if (setup.endDate && day > setup.endDate) return 'ended';
+    return 'active';
+  }
+
+  async function liveRow(id) {
+    if (!/^cc_[a-z0-9]{12}$/.test(String(id))) return null;
+    return (await db.query(
+      `SELECT ${CC}, c.company FROM client_campaigns cc JOIN clients c ON c.id = cc.client_id WHERE cc.id = $1`, [id])).rows[0] || null;
+  }
+
+  // GET /campaign/:id, what a live game page loads (the embed link). 404 for an unknown id;
+  // 409 "not live" until the team puts it live. Prize names only: the server draws.
+  async function campaignInfo(id) {
+    const r = await liveRow(id);
+    if (!r) throw fail(404, 'campaign not found');
+    if (r.status !== 'live') throw fail(409, 'not live');
+    const p = shape(r);
+    if (!p) throw fail(409, 'not live');
+    return Object.assign(p, {
+      prizes: p.prizes.map((x) => ({ id: x.id, name: x.name })),
+      termsVersion: PE.TERMS_VERSION, startDate: r.setup.startDate, endDate: r.setup.endDate, state: stateOf(r.setup),
+    });
+  }
+
+  // The config v1 the API plays a live client campaign with, built from its setup each time, so
+  // nothing is copied by hand. Chances are percentages: 1% = weight 100 out of 10000. Codes are
+  // generated (pool "gen"). null unless the campaign is live.
+  async function liveConfig(id) {
+    const r = await liveRow(id);
+    if (!r || r.status !== 'live') return null;
+    const p = shape(r);
+    if (!p) return null;
+    const prizes = p.prizes.map((x) => ({
+      id: x.id, label: { en: x.name.en || x.name.ar, ar: x.name.ar || x.name.en }, weight: Math.round(x.chance * 100), dailyCap: x.dailyCap, voucherPool: 'gen',
+    }));
+    const cfg = {
+      configVersion: '1', campaignId: id, gameId: p.gameId, termsVersion: PE.TERMS_VERSION,
+      brand: { name: p.brand.name, logoUrl: '', primaryColor: p.brand.color, secondaryColor: p.brand.accent },
+      noPrizeWeight: Math.max(0, 10000 - prizes.reduce((a, x) => a + x.weight, 0)), prizes,
+      startDay: r.setup.startDate, endDay: r.setup.endDate, codePrefix: codePrefix(p.brand.name), clientId: r.client_id,
+    };
+    const problems = PE.validateConfig(cfg);
+    if (problems.length) { log(`live campaign ${id} has a config problem: ${problems.join('; ')}`); return null; }
+    return cfg;
+  }
+
+  // What the preview link shows: the setup as it is now (draft or not), never the client's details
+  // or notes. Anyone with the link can open it; campaign ids are random (60 bits).
+  // Prizes without a name or a chance are left out; at least one prize and a game are needed.
+  async function preview(id) {
+    const r = await liveRow(id);
+    if (!r) throw fail(404, 'campaign not found');
+    const p = shape(r);
+    if (!p) throw fail(409, 'choose a game and add a prize with a name and a chance to preview it');
+    return p;
   }
 
   async function adminList(status) {
@@ -367,7 +435,9 @@ function createAccounts({ db, now = Date.now, log = () => {} }) {
     const note = body.note == null || body.note === '' ? null : text(body.note, 1, 1000, 'note must be up to 1000 characters');
     if (decision === 'changes_requested' && !note) throw bad('say what to change in the note');
     let link = null;
-    if (decision === 'live') {
+    // The website shows the embed link (<play>/embed/?c=<id>) for a live campaign. A link given
+    // here replaces it, for a game the team hosts somewhere else.
+    if (decision === 'live' && body.link != null && body.link !== '') {
       link = typeof body.link === 'string' ? body.link.trim() : '';
       if (!/^https:\/\/\S{4,500}$/.test(link)) throw bad('link must be the https address of the live game');
     }
@@ -393,6 +463,8 @@ function createAccounts({ db, now = Date.now, log = () => {} }) {
     if (m === 'GET' && p === '/me') return [200, await me(req)];
     const pv = p.match(/^\/preview\/(cc_[a-z0-9]{12})$/);
     if (pv && m === 'GET') return [200, await preview(pv[1])];
+    const cp = p.match(/^\/campaign\/(cc_[a-z0-9]{12})$/);
+    if (cp && m === 'GET') return [200, await campaignInfo(cp[1])];
     const lg = p.match(/^\/logo\/(cc_[a-z0-9]{12})$/);
     if (lg && m === 'GET') { const l = await logo(lg[1]); return [200, l.bytes, l.type]; }
     if (m === 'POST' && p === '/client/campaigns') return [201, await newCampaign(req, await readBody())];
@@ -413,7 +485,7 @@ function createAccounts({ db, now = Date.now, log = () => {} }) {
     return null;
   }
 
-  return { route, adminRoute, clientOf };
+  return { route, adminRoute, clientOf, liveConfig, newCode };
 }
 
 module.exports = { createAccounts, cleanSetup, hashPassword, verifyPassword, GAMES, TERMS_VERSION };

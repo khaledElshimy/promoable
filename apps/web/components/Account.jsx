@@ -13,7 +13,7 @@ const STATUS = {
   draft: { label: 'Draft', text: 'Finish the setup and send it to our team.' },
   submitted: { label: 'With our team', text: 'We are checking your campaign. We aim to reply within one working day.' },
   changes_requested: { label: 'Changes requested', text: 'Our team asked for a few changes. Edit the campaign and send it again.' },
-  live: { label: 'Live', text: 'Your game is live. Share the link with your players.' },
+  live: { label: 'Live', text: 'Your game is live. Share the link or embed it in your site.' },
 };
 const EMPTY = { brand: { name: '', color: '#FF7A6B', accent: '#2B2340' }, game: '', locales: ['en', 'ar'], prizes: [], startDate: '', endDate: '', notes: '', intro: { title: { en: '', ar: '' }, text: { en: '', ar: '' } } };
 const LOGO_MAX = 300 * 1024; // the API's limit (server/src/accounts.js)
@@ -45,6 +45,46 @@ function toApi(v) {
     brand: v.brand, game: v.game, locales: v.locales, startDate: v.startDate, endDate: v.endDate, notes: v.notes, intro: v.intro,
     prizes: v.prizes.map((p) => ({ name: p.name, chance: p.chance === '' ? null : Number(p.chance), dailyCap: p.dailyCap === '' ? null : Number(p.dailyCap) })),
   };
+}
+
+// The link players use and the code a client pastes into their site, once the campaign is live.
+// The embed link (<play>/embed/?c=<id>) opens whichever game the campaign uses. The small script
+// lets the game set the frame's height, so it fits without a scrollbar.
+function liveLinks(c, brand) {
+  const base = new URL(PLAY_BASE.replace(/\/?$/, '/'), window.location.href).href;
+  const link = c.link || `${base}embed/?c=${c.id}`;
+  const origin = new URL(link).origin;
+  const title = (brand || 'Game').replace(/[<>"&]/g, '') + ' game';
+  const code = `<iframe src="${link}" title="${title}" style="width:100%;max-width:480px;height:640px;border:0" allow="clipboard-write"></iframe>\n`
+    + `<script>addEventListener("message",function(e){if(e.origin!=="${origin}"||!e.data||e.data.type!=="promoable:height")return;`
+    + `document.querySelectorAll("iframe").forEach(function(f){if(f.contentWindow===e.source)f.style.height=e.data.height+"px"})});</script>`;
+  return { link, linkAr: c.link ? null : link + '&locale=ar', code };
+}
+
+function LiveBox({ c, brand }) {
+  const [copied, setCopied] = useState('');
+  const { link, linkAr, code } = liveLinks(c, brand);
+  async function copy(what, text, id) {
+    try { await navigator.clipboard.writeText(text); setCopied(what); } catch {
+      const el = document.getElementById(id); if (el) { el.focus(); el.select(); }
+      setCopied('select');
+    }
+  }
+  return (
+    <div className="card live-box">
+      <h3>Your game is live</h3>
+      <p>Share the link, or paste the embed code into your website or app. Each player can play once with their phone number; you get each winner&apos;s code.</p>
+      <label className="f"><span>Game link</span><input id="live-link" readOnly value={link} onFocus={(e) => e.target.select()} /></label>
+      <div className="row">
+        <a className="btn pri" href={link} target="_blank" rel="noopener noreferrer">Open your game</a>
+        {linkAr && <a className="btn sec" href={linkAr} target="_blank" rel="noopener noreferrer">Open in Arabic</a>}
+        <button type="button" className="btn sec" onClick={() => copy('link', link, 'live-link')}>Copy link</button>
+      </div>
+      <label className="f"><span>Embed code</span><textarea id="live-code" readOnly rows={5} value={code} onFocus={(e) => e.target.select()} dir="ltr" /></label>
+      <div className="row"><button type="button" className="btn sec" onClick={() => copy('code', code, 'live-code')}>Copy embed code</button></div>
+      <p className="note" role="status">{copied === 'link' ? 'Link copied.' : copied === 'code' ? 'Embed code copied.' : copied === 'select' ? 'Selected: press Ctrl+C or ⌘C to copy.' : ''}</p>
+    </div>
+  );
 }
 
 function Badge({ status }) {
@@ -235,8 +275,9 @@ export default function Account() {
             <Badge status={open.status} />
             <p>{STATUS[open.status].text}</p>
             {open.status === 'changes_requested' && open.reviewNote && <p className="review-note"><strong>From our team:</strong> {open.reviewNote}</p>}
-            {open.status === 'live' && open.link && <p><a className="btn pri" href={open.link} target="_blank" rel="noopener noreferrer">Open your game</a> <span className="ref">{open.link}</span></p>}
           </div>
+
+          {open.status === 'live' && <LiveBox c={open} brand={form.brand.name} />}
 
           {!locked && (
             <ol className="wizard" aria-label="Setup steps">

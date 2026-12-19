@@ -72,3 +72,21 @@ CREATE TABLE IF NOT EXISTS events (
   received_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS events_campaign_type ON events (campaign_id, type);
+
+-- Demo bookings from the marketing website. One booking per slot (one demo team).
+CREATE TABLE IF NOT EXISTS demo_bookings (
+  id            bigserial PRIMARY KEY,
+  ref           text NOT NULL UNIQUE,
+  slot_start    timestamptz NOT NULL,
+  name          text NOT NULL,
+  email         text NOT NULL,
+  company       text NOT NULL,
+  phone         text,
+  brief         text,
+  locale        text NOT NULL,
+  terms_version text NOT NULL,
+  marketing     boolean NOT NULL,
+  status        text NOT NULL DEFAULT 'booked',   -- booked or cancelled
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS demo_bookings_slot ON demo_bookings (slot_start) WHERE status = 'booked';

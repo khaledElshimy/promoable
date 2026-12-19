@@ -20,6 +20,9 @@ Campaigns come from `config/*.json` (config format v1). Changing a campaign is a
 | `GET /health` | `{ ok: true, campaigns: [...] }` (also checks the database) |
 | `GET /admin/leads.csv?campaignId=...` | All leads of a campaign with their prize and code. UTF-8 with BOM, so Excel shows Arabic names. Header `Authorization: Bearer <ADMIN_TOKEN>` |
 | `POST /admin/vouchers` | `{ poolId, codes: [...] }` adds codes to a pool (duplicates are skipped). Same header |
+| `GET /demo/slots` | Open demo times: `{ timeZone, meetingMinutes, days: [{ date, slots: [ISO times] }] }` |
+| `POST /demo/bookings` | `{ slot, name, email, company, phone?, brief?, consent: true, marketing? }` answers 201 `{ ref, slot, meetingMinutes }`; 409 if the time is taken or the email already has an upcoming demo; 429 after 5 tries an hour from one address |
+| `GET /admin/demo-bookings.csv` | Every demo booking, times in Cairo time. Same header as the other admin routes |
 
 Errors are `{ "error": "..." }` with 400 (bad request, the same messages as the mock), 401 (admin token), 403 (`campaign not active`: outside `startDate`/`endDate`), 404 or 500.
 
@@ -39,6 +42,22 @@ Browsers may call the API only from the origins in `ALLOWED_ORIGINS`.
 Staging settings in `render.yaml`:
 - `STAGING_IGNORE_DATES=1`: plays are allowed outside campaign dates, so staging can be tested before 20 Dec. **Never set it on production.**
 - `SEED_DEMO_VOUCHERS=500`: at start, each empty voucher pool of a `demo-` campaign gets 500 made-up codes.
+
+## Demo bookings (the website's Book a demo)
+
+The website (`apps/web`) shows open times from `GET /demo/slots` and books with `POST /demo/bookings`. The rules live at the top of `server/src/demo.js` (`HOURS`); they are a first guess, so change them there:
+
+- Sunday to Thursday, first meeting 11:00, last 16:30, Cairo time (Egypt's summer time is handled), every 30 minutes, 20-minute demos.
+- Bookable from 12 hours ahead up to 14 days ahead. Public holidays are not blocked yet.
+- One demo team: each time can be booked once. One upcoming demo per email address.
+
+Every booking is saved in Postgres first. To see them:
+
+```sh
+curl -H "Authorization: Bearer $ADMIN_TOKEN" "https://<service>.onrender.com/admin/demo-bookings.csv" -o demo-bookings.csv
+```
+
+To also get an email for each booking, create a free [Resend](https://resend.com) account and set on the API service (Render, Environment): `RESEND_API_KEY` and `NOTIFY_EMAIL` (your address). Until you verify a domain in Resend, keep the default sender: Resend then only delivers to the email of the Resend account, so use that address as `NOTIFY_EMAIL`. A failed email never loses a booking. The client is not emailed by the system yet: you send them the video call link yourself.
 
 ## Real voucher codes (a brand's campaign)
 
@@ -77,6 +96,7 @@ CI runs them on every pull request with a Postgres 16 container.
 
 - The page still decides "already played" per device first (its own check, before the API). A player on a second device plays through to the draw, and the API gives them their first result back.
 - Each page still carries its mock and the mock's copy of the campaign in its source. Taking it out of production pages needs a build step.
-- No rate limiting per IP. One play per phone number is the main guard; a phone number is not verified (no SMS code).
+- No rate limiting per IP for plays. One play per phone number is the main guard; a phone number is not verified (no SMS code). Demo bookings are limited to 5 tries an hour per address.
+- Demo bookings cannot be cancelled or moved from the website yet; change `status` to `cancelled` in the database to free a time.
 - No dashboard: leads come out as CSV, and plays, prizes and events are in the database.
 - No production service yet: when needed, a second service and database without the staging settings.

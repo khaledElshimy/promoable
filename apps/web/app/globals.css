@@ -1,0 +1,118 @@
+/* Soft Studio website skin. Values from Laila's handover (design/soft-studio-website/index.html).
+   Colors are her proposed values: check against soft-studio.tokens.json when it is found. */
+:root{--bg:#FFF8F1;--card:#FFFFFF;--ink:#2B2340;--mute:#6E6680;--coral:#FF7A6B;--lav:#B9A6FF;--mint:#7ED7C1;--sun:#FFD36E;--line:#EFE6DC;--r:22px}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:Nunito,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+a{color:inherit}
+.w{max-width:1120px;margin:0 auto;padding:0 24px}
+nav.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 0}
+.logo{font-weight:800;font-size:22px;display:flex;gap:10px;align-items:center;text-decoration:none}
+.logo.small{font-size:16px}
+.dot{width:28px;height:28px;border-radius:9px;background:conic-gradient(var(--coral) 0 25%,var(--sun) 0 50%,var(--mint) 0 75%,var(--lav) 0)}
+.logo.small .dot{width:20px;height:20px}
+nav.top ul{display:flex;gap:28px;list-style:none;font-weight:600;color:var(--mute)}
+nav.top ul a{text-decoration:none}
+nav.top ul a:hover{color:var(--ink)}
+.btn{display:inline-block;padding:13px 24px;border-radius:999px;font-weight:800;text-decoration:none;border:0;font:inherit;font-weight:800;cursor:pointer;text-align:center}
+.btn[disabled],.btn[aria-disabled=true]{opacity:.6;cursor:not-allowed}
+.btn.full{width:100%;margin-top:8px}
+.pri{background:var(--coral);color:#fff;box-shadow:0 8px 20px rgba(255,122,107,.35)}
+.sec{background:#fff;color:var(--ink);border:2px solid var(--line)}
+.wa{background:#25D366;color:#fff}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding:40px 0 70px}
+.tag{display:inline-block;background:#fff;border:2px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;color:var(--mute);margin-bottom:18px}
+h1{font-size:52px;line-height:1.08;font-weight:800;letter-spacing:-1px}
+h1 em{font-style:normal;color:var(--coral)}
+.lead{font-size:19px;color:var(--mute);margin:18px 0 28px;max-width:560px}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.row .tag{margin:0}
+.stage{background:linear-gradient(160deg,#FFE9E3,#EDE7FF);border-radius:32px;padding:34px;position:relative}
+.phone{background:#fff;border-radius:28px;padding:22px;width:270px;max-width:100%;margin:0 auto;box-shadow:0 20px 50px rgba(43,35,64,.15);text-align:center}
+.phone small{color:var(--mute);font-weight:700}
+.wheel{margin:12px auto;display:block;max-width:100%;height:auto}
+.chip{position:absolute;background:#fff;border-radius:16px;padding:10px 14px;font-weight:800;font-size:13px;box-shadow:0 10px 24px rgba(43,35,64,.12)}
+.chip-a{top:28px;left:14px}
+.chip-b{bottom:34px;right:14px}
+section{padding:70px 0}
+.page-head{padding:40px 0 10px}
+h2{font-size:36px;font-weight:800;margin-bottom:10px}
+.sub{color:var(--mute);font-size:17px;margin-bottom:36px;max-width:620px}
+.more{margin-top:24px;font-weight:800}
+.note{color:var(--mute);font-size:14px;margin-top:14px}
+.strip{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:22px 0;border-top:2px dashed var(--line);border-bottom:2px dashed var(--line);color:var(--mute);font-weight:700}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.g2{display:grid;grid-template-columns:repeat(2,1fr);gap:20px}
+ol.steps{list-style:none}
+.card{background:var(--card);border:2px solid var(--line);border-radius:var(--r);padding:22px}
+.thumb{height:140px;border-radius:16px;display:flex;align-items:center;justify-content:center;margin-bottom:16px}
+.card h3{font-size:18px;margin-bottom:4px}
+.card p{color:var(--mute);font-size:14px}
+.card .play{margin-top:14px;padding:10px 18px;font-size:14px}
+.langs{display:flex;gap:6px;margin-top:12px}
+.langs span{font-size:12px;font-weight:800;background:var(--bg);border-radius:8px;padding:3px 8px}
+.num{width:42px;height:42px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:800;margin-bottom:14px}
+.feat{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-top:24px}
+.price .amt{font-size:34px;font-weight:800;margin:10px 0 2px}
+.price ul{list-style:none;margin:18px 0 22px;font-size:14px;color:var(--mute)}
+.price li{padding:6px 0;border-bottom:1px dashed var(--line)}
+.price .ph+h3{margin-top:8px}
+.hot{border-color:var(--coral);box-shadow:0 14px 34px rgba(255,122,107,.18)}
+.ph{display:inline-block;background:var(--sun);border-radius:6px;padding:1px 6px;font-size:11px;font-weight:800;vertical-align:middle}
+.rtl{direction:rtl;font-family:Cairo,sans-serif;background:var(--ink);color:#fff;border-radius:32px;padding:44px;display:grid;grid-template-columns:1fr 1fr;gap:36px;align-items:center}
+.rtl h2{color:#fff}
+.rtl .sub{color:#CFC8E0}
+.form{background:#fff;color:var(--ink);border-radius:24px;padding:24px}
+.form h3{margin-bottom:12px}
+.f{display:block;border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;color:var(--mute);font-size:14px;background:var(--bg)}
+.f span{display:block;font-weight:700;margin-bottom:4px}
+.f input,.f textarea{width:100%;border:0;background:transparent;font:inherit;color:var(--ink);outline:none;resize:vertical}
+.f:focus-within{border-color:var(--lav)}
+.ck{display:flex;gap:10px;align-items:flex-start;font-size:13px;margin:8px 0;color:var(--mute)}
+.ck input{margin-top:3px;accent-color:var(--mint)}
+.box{width:18px;height:18px;border-radius:6px;border:2px solid var(--mute);flex:none;margin-top:2px}
+.on{background:var(--mint);border-color:var(--mint)}
+.demo{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start}
+.demo>*{min-width:0} /* grid columns must not grow to fit the scrolling row of days */
+.book-steps{margin:0 0 20px;padding-inline-start:20px;color:var(--mute);font-weight:600}
+.book-steps li{margin:4px 0}
+.book h3{font-size:17px;margin:4px 0 10px}
+.book h3 small{font-size:13px;color:var(--mute);font-weight:600;margin-inline-start:6px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:14px;scrollbar-width:thin}
+.chips.times{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));overflow:visible}
+.chip-btn{flex:none;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:9px 12px;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.chip-btn:hover{border-color:var(--lav)}
+.chip-btn.sel{background:var(--ink);border-color:var(--ink);color:#fff}
+.chip-btn:focus-visible,.btn:focus-visible,.link:focus-visible{outline:3px solid var(--lav);outline-offset:2px}
+.when{margin-bottom:12px}
+.link{background:none;border:0;color:var(--coral);font:inherit;font-weight:800;cursor:pointer;margin-inline-start:10px;text-decoration:underline}
+.msg{background:#FFE9E3;color:var(--ink);border-radius:12px;padding:10px 12px;font-size:14px;margin:8px 0}
+.done .badge{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--mint);color:#fff;font-weight:800;font-size:22px;margin-bottom:8px}
+.done p{margin:8px 0}
+.done .row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.done .row .btn{padding:10px 16px;font-size:14px}
+.ref{font-family:ui-monospace,monospace;font-weight:700;color:var(--ink)}
+.cta{text-align:center}
+.cta .row{justify-content:center;margin-top:16px}
+footer{padding:40px 0;color:var(--mute);font-size:14px;border-top:2px solid var(--line);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+footer a{color:var(--mute);margin-inline-start:18px}
+@media (max-width:900px){
+  .hero,.demo,.rtl{grid-template-columns:1fr}
+  .g4,.feat{grid-template-columns:repeat(2,1fr)}
+  .g3{grid-template-columns:1fr}
+  h1{font-size:40px}
+  nav.top ul{display:none}
+}
+@media (max-width:560px){
+  .w{padding:0 16px}
+  .g4,.feat,.g2{grid-template-columns:1fr}
+  h1{font-size:34px}
+  h2{font-size:28px}
+  section{padding:48px 0}
+  .rtl{padding:28px}
+  .stage{padding:24px 12px}
+  .chip{font-size:12px;padding:8px 10px}
+  .chip-b{bottom:-14px}
+  nav.top .btn{padding:10px 16px;font-size:14px}
+}

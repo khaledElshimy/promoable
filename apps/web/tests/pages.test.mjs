@@ -1,0 +1,55 @@
+// Static checks on the exported site (run after `next build`, which writes out/).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, access } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { join, dirname } from 'node:path';
+
+const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'out');
+const page = (p) => readFile(join(OUT, p, 'index.html'), 'utf8');
+
+const PAGES = [
+  { path: '', title: 'Promoable | Branded mini-games for Egyptian brands', must: ['branded mini-game', 'Demo games', 'How it works', 'Clear pricing in EGP', 'Book a demo', 'PLACEHOLDER PRICES'] },
+  { path: 'how-it-works', title: 'How it works | Promoable', must: ['How it works', 'Book a demo', 'We build your game', 'Track results', 'Leads with consent'] },
+  { path: 'demo-games', title: 'Demo games | Promoable', must: ['Spin the Wheel', 'Scratch Card', 'Pick a Gift Box', 'Card Flip', 'Play the demo'] },
+];
+
+for (const p of PAGES) {
+  test(`/${p.path} is exported with its title and content`, async () => {
+    const html = await page(p.path);
+    assert.match(html, /<html lang="en" dir="ltr"/);
+    assert.ok(html.includes(`<title>${p.title}</title>`), `title should be "${p.title}"`);
+    for (const s of p.must) assert.ok(html.includes(s), `missing text: ${s}`);
+    assert.ok(html.trimEnd().endsWith('</html>'));
+  });
+
+  test(`/${p.path} loads no external images or scripts`, async () => {
+    const html = await page(p.path);
+    const srcs = [...html.matchAll(/\b(?:src|href)="(https?:[^"]+)"/g)].map((m) => m[1]);
+    for (const u of srcs) assert.ok(/^https:\/\/fonts\.(googleapis|gstatic)\.com/.test(u), `unexpected external URL: ${u}`);
+  });
+}
+
+test('every page links to the three skeleton pages', async () => {
+  for (const p of PAGES) {
+    const html = await page(p.path);
+    for (const href of ['href="/"', 'href="/how-it-works/"', 'href="/demo-games/"']) assert.ok(html.includes(href), `/${p.path} missing ${href}`);
+  }
+});
+
+test('Arabic player preview is right-to-left', async () => {
+  for (const p of ['', 'how-it-works']) {
+    const html = await page(p);
+    assert.match(html, /<div class="rtl" dir="rtl" lang="ar">/);
+    assert.ok(html.includes('اكشف جائزتي'));
+  }
+});
+
+test('demo game links point at the staging play pages', async () => {
+  const html = await page('demo-games');
+  for (const g of ['/play/spin-the-wheel/', '/play/scratch-card/', '/play/pick-a-gift-box/', '/play/card-flip/']) assert.ok(html.includes(`href="${g}"`), `missing link ${g}`);
+});
+
+test('404 page is exported', async () => {
+  await access(join(OUT, '404.html'));
+});

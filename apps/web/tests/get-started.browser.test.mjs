@@ -153,12 +153,25 @@ for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop',
       assert.equal(await page.getByLabel('Brand name, as players will see it').inputValue(), 'Brand Co', 'starts from the company name');
       assert.equal(await page.locator('.banner .status').textContent(), 'Draft');
       assert.ok((await noSideways(page)) <= 0, 'no sideways scrolling on the brand step');
+      assert.ok(await page.getByRole('button', { name: 'Preview in English' }).isDisabled(), 'no preview before a game and a prize');
       await setUp(page);
 
       await page.getByRole('heading', { name: 'Check and send' }).waitFor();
       const review = await page.locator('.review dl').textContent();
       for (const s of ['Café Nile', 'Scratch Card', 'English, Arabic', 'قهوة مجانية', '10% chance, up to 50 a day', '2026-12-30 to 2027-01-15']) assert.ok(review.includes(s), `review shows ${s}`);
       assert.ok((await noSideways(page)) <= 0, 'no sideways scrolling on the review');
+
+      // Preview: saves, then opens the game page with the campaign id, in each language.
+      const id = (await db.query('SELECT id FROM client_campaigns')).rows[0].id;
+      for (const [label, query] of [['Preview in English', ''], ['Preview in Arabic', '&locale=ar']]) {
+        const [tab] = await Promise.all([ctx.waitForEvent('page'), page.getByRole('button', { name: label }).click()]);
+        await tab.waitForURL((u) => u.pathname === '/play/scratch-card/' && u.search === `?preview=${id}${query}`);
+        await tab.close();
+      }
+      const preview = await (await fetch(apiBase + '/preview/' + id)).json();
+      assert.equal(preview.brand.name, 'Café Nile', 'what the preview shows was saved first');
+      assert.deepEqual(preview.prizes.map((p) => p.name.ar), ['قهوة مجانية', 'خصم ٢٠٪']);
+
       await page.getByRole('button', { name: 'Send for review' }).click();
       await page.locator('.banner .status', { hasText: 'With our team' }).waitFor();
       assert.match(await page.locator('.banner').textContent(), /within one working day/);
@@ -175,6 +188,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop',
       await page.reload();
       await page.locator('.banner .status', { hasText: 'Live' }).waitFor();
       assert.equal(await page.getByRole('link', { name: 'Open your game' }).getAttribute('href'), LIVE_LINK);
+      const [tab] = await Promise.all([ctx.waitForEvent('page'), page.getByRole('button', { name: 'Preview in Arabic' }).click()]);
+      await tab.waitForURL(/\/play\/scratch-card\/\?preview=cc_[a-z0-9]{12}&locale=ar$/);
+      await tab.close();
       await page.getByRole('button', { name: 'All campaigns' }).click();
       assert.match(await page.locator('.camps').textContent(), /Café Nile.*Scratch Card, 2026-12-30 to 2027-01-15.*Live/s);
       assert.ok((await noSideways(page)) <= 0);

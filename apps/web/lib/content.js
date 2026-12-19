@@ -29,7 +29,7 @@ export const GAMES = [
     blurb: 'Scratch to reveal an instant prize.',
     tint: '#FFF3D6',
     art: 'scratch',
-    path: '/instant-win/',
+    path: '/scratch-card/',
   },
   {
     slug: 'pick-a-gift-box',
@@ -37,7 +37,7 @@ export const GAMES = [
     blurb: 'Choose one box out of three.',
     tint: '#E4F7F1',
     art: 'gift',
-    path: '/instant-win/',
+    path: '/pick-a-gift-box/',
   },
   {
     slug: 'card-flip',
@@ -45,7 +45,7 @@ export const GAMES = [
     blurb: 'Match the cards to win.',
     tint: '#EDE7FF',
     art: 'flip',
-    path: '/instant-win/',
+    path: '/card-flip/',
   },
 ];
 
@@ -71,3 +71,15 @@ export const PLANS = [
   { name: 'Brand subscription', amount: 'EGP XX,XXX', per: 'per month', items: ['Unlimited campaigns', 'Full game library', 'Priority setup', 'Monthly results review'], cta: 'Book a demo', hot: true },
   { name: 'Agency', amount: "Let's talk", per: 'for many brands', items: ['Several brands under one plan', 'Volume pricing', 'Dedicated contact', 'White-label options (coming soon)'], cta: 'Talk to us' },
 ];
+
+// Book a demo: what the client sees for each API error (server/src/demo.js messages).
+export const BOOK = {
+  errors: {
+    'terms consent is required': 'Please accept the Terms and Privacy Policy.',
+    'name is required': 'Please enter your full name.',
+    'a valid work email is required': 'Please enter a valid work email.',
+    'company is required': 'Please enter your company or agency.',
+    'phone must be 7 to 15 digits': 'Please check your phone number, or leave it empty.',
+    'brief is too long': 'Please keep the campaign note under 1,000 characters.',
+  },
+};

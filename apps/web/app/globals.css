@@ -74,6 +74,25 @@ ol.steps{list-style:none}
 .box{width:18px;height:18px;border-radius:6px;border:2px solid var(--mute);flex:none;margin-top:2px}
 .on{background:var(--mint);border-color:var(--mint)}
 .demo{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start}
+.demo>*{min-width:0} /* grid columns must not grow to fit the scrolling row of days */
+.book-steps{margin:0 0 20px;padding-inline-start:20px;color:var(--mute);font-weight:600}
+.book-steps li{margin:4px 0}
+.book h3{font-size:17px;margin:4px 0 10px}
+.book h3 small{font-size:13px;color:var(--mute);font-weight:600;margin-inline-start:6px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:14px;scrollbar-width:thin}
+.chips.times{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));overflow:visible}
+.chip-btn{flex:none;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:9px 12px;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.chip-btn:hover{border-color:var(--lav)}
+.chip-btn.sel{background:var(--ink);border-color:var(--ink);color:#fff}
+.chip-btn:focus-visible,.btn:focus-visible,.link:focus-visible{outline:3px solid var(--lav);outline-offset:2px}
+.when{margin-bottom:12px}
+.link{background:none;border:0;color:var(--coral);font:inherit;font-weight:800;cursor:pointer;margin-inline-start:10px;text-decoration:underline}
+.msg{background:#FFE9E3;color:var(--ink);border-radius:12px;padding:10px 12px;font-size:14px;margin:8px 0}
+.done .badge{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--mint);color:#fff;font-weight:800;font-size:22px;margin-bottom:8px}
+.done p{margin:8px 0}
+.done .row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.done .row .btn{padding:10px 16px;font-size:14px}
+.ref{font-family:ui-monospace,monospace;font-weight:700;color:var(--ink)}
 .cta{text-align:center}
 .cta .row{justify-content:center;margin-top:16px}
 footer{padding:40px 0;color:var(--mute);font-size:14px;border-top:2px solid var(--line);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}

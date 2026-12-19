@@ -1,4 +1,4 @@
-# Render Blueprint for the Promoable staging API and its database.
+# Render Blueprint for the Promoable staging API, its database and the marketing website.
 # Render: New > Blueprint > pick this repo. Render reads this file from the branch you choose.
 # Staging only: STAGING_IGNORE_DATES and SEED_DEMO_VOUCHERS must not be set on a production service.
 services:
@@ -26,12 +26,38 @@ services:
           property: connectionString
       - key: ADMIN_TOKEN
         generateValue: true      # read it in the Render dashboard, service > Environment
-      - key: ALLOWED_ORIGINS
-        value: https://khaledelshimy.github.io
+      - key: ALLOWED_ORIGINS     # the staging games and the website
+        value: https://khaledelshimy.github.io,https://promoable-web-staging.onrender.com
       - key: STAGING_IGNORE_DATES
         value: "1"
       - key: SEED_DEMO_VOUCHERS
         value: "500"
+      # Optional: an email to the team for each demo booking (https://resend.com). Set in the dashboard.
+      - key: RESEND_API_KEY
+        sync: false
+      - key: NOTIFY_EMAIL
+        sync: false
+
+  # Marketing website (apps/web, Next.js static export) with Book a demo. Static sites are on Render's free tier.
+  - type: web
+    name: promoable-web-staging
+    runtime: static
+    branch: develop
+    buildCommand: cd apps/web && npm ci && npm run build
+    staticPublishPath: apps/web/out
+    buildFilter:
+      paths:
+        - apps/web/**
+        - render.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: NEXT_PUBLIC_API_URL
+        value: https://promoable-api-staging.onrender.com
+      - key: NEXT_PUBLIC_PLAY_BASE     # the demo games stay on GitHub Pages staging
+        value: https://khaledelshimy.github.io/promoable/play
+      - key: NEXT_PUBLIC_WHATSAPP      # optional: business number in international form, shows a WhatsApp button
+        sync: false
 
 databases:
   - name: promoable-db-staging

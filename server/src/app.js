@@ -7,10 +7,12 @@
 //   GET  /health           for Render's health check
 //   GET  /admin/leads.csv  ?campaignId=...   (Authorization: Bearer ADMIN_TOKEN)
 //   POST /admin/vouchers   { poolId, codes: [...] }   (Authorization: Bearer ADMIN_TOKEN)
+//   GET  /demo/slots, POST /demo/bookings, GET /admin/demo-bookings.csv   (book a demo, see demo.js)
 
 const crypto = require('node:crypto');
 const PE = require('../../web/play/shared-engine/prize-engine.js');
 const { normalizeEgyptMobile } = require('./phone');
+const { createDemo } = require('./demo');
 
 const SCHEMA_VERSION = '1';
 const EVENT_TYPES = ['start', 'score', 'prize', 'finish'];
@@ -22,8 +24,23 @@ class HttpError extends Error {
 }
 const bad = (m) => new HttpError(400, m);
 
-function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignoreDates = false, now = Date.now, rand = Math.random, log = () => {} }) {
+// Bookings per client address per hour, so one script cannot fill every demo slot.
+const BOOKINGS_PER_HOUR = 5;
+
+function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignoreDates = false, now = Date.now, rand = Math.random, log = () => {}, notifyDemo }) {
   const origins = new Set(allowedOrigins);
+  const demo = createDemo({ db, now, notify: notifyDemo, log });
+  const recent = new Map(); // client address -> booking attempt times (ms)
+  function limitBookings(req) {
+    // Render's proxy appends the real client address last; earlier entries can be faked by the client.
+    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim();
+    const t = now();
+    const list = (recent.get(ip) || []).filter((x) => t - x < 3600e3);
+    if (list.length >= BOOKINGS_PER_HOUR) throw new HttpError(429, 'too many bookings, try again later');
+    list.push(t);
+    recent.set(ip, list);
+    if (recent.size > 10000) recent.clear();
+  }
 
   function campaignOf(body) {
     const c = campaigns.get(body.campaignId);
@@ -225,6 +242,12 @@ function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignore
       }
       if (req.method === 'POST' && url.pathname === '/leads') return send(200, await postLead(await readBody(req)));
       if (req.method === 'POST' && url.pathname === '/events') return send(200, await postEvent(await readBody(req)));
+      if (req.method === 'GET' && url.pathname === '/demo/slots') return send(200, await demo.slots());
+      if (req.method === 'POST' && url.pathname === '/demo/bookings') {
+        const body = await readBody(req);
+        limitBookings(req);
+        return send(201, await demo.book(body));
+      }
       if (url.pathname.startsWith('/admin/')) {
         if (!isAdmin(req)) throw new HttpError(401, 'admin token required');
         if (req.method === 'GET' && url.pathname === '/admin/leads.csv') {
@@ -233,10 +256,15 @@ function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignore
           return send(200, await leadsCsv(id), 'text/csv; charset=utf-8');
         }
         if (req.method === 'POST' && url.pathname === '/admin/vouchers') return send(200, await addVouchers(await readBody(req)));
+        if (req.method === 'GET' && url.pathname === '/admin/demo-bookings.csv') {
+          headers['Content-Disposition'] = 'attachment; filename="demo-bookings.csv"';
+          return send(200, await demo.csv(cell), 'text/csv; charset=utf-8');
+        }
       }
       throw new HttpError(404, 'not found');
     } catch (e) {
       if (e instanceof HttpError) return send(e.status, { error: e.message });
+      if (e && Number.isInteger(e.status) && e.status >= 400 && e.status < 500) return send(e.status, Object.assign({ error: e.message }, e.extra));
       log('error ' + req.method + ' ' + url.pathname + ': ' + (e && e.stack || e));
       return send(500, { error: 'server error' });
     }

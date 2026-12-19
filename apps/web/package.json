@@ -7,7 +7,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "npx --yes serve out",
-    "test": "next build && node --test tests/pages.test.mjs"
+    "test": "NEXT_PUBLIC_API_URL=https://api.invalid next build && node --test tests/"
   },
   "dependencies": {
     "next": "15.5.29",

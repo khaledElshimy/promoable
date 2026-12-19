@@ -57,7 +57,7 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border:1px solid var(--
 <script>
 /* MODULE 1 config/campaign-demo-spin.public.js (config format v1, public view: no weights, no caps) */
 const CONFIG={configVersion:"1",campaignId:"demo-spin",gameId:"spin-the-wheel",skin:"soft-studio",locales:["en","ar"],termsVersion:"terms_2026_12",api:"",
-brand:{name:"Soft Studio",logoUrl:"",primaryColor:"#6C5CE7",secondaryColor:"#FF8FAB"},
+brand:{name:"Promoable Demo",logoUrl:"",primaryColor:"#6C5CE7",secondaryColor:"#FF8FAB"},
 segments:[
 {id:"p1",label:{en:"Free coffee",ar:"قهوة مجانية"}},
 {id:"p2",label:{en:"10% off voucher",ar:"قسيمة خصم 10%"}},
@@ -220,7 +220,7 @@ ar:{lang:"English",title:"أدر العجلة",intro:"لديك محاولة وا
 /* MODULE 2 mock-api/events.js (staging mock: installed only when CONFIG.api is empty; with an API address the page talks to the real API, see server/) */
 const MockAPI=(()=>{
 const SERVER_CONFIG={configVersion:"1",campaignId:"demo-spin",gameId:"spin-the-wheel",termsVersion:"terms_2026_12",
-brand:{name:"Soft Studio",logoUrl:"",primaryColor:"#6C5CE7",secondaryColor:"#FF8FAB"},noPrizeWeight:200,prizes:[
+brand:{name:"Promoable Demo",logoUrl:"",primaryColor:"#6C5CE7",secondaryColor:"#FF8FAB"},noPrizeWeight:200,prizes:[
 {id:"p1",label:{en:"Free coffee",ar:"قهوة مجانية"},weight:300,dailyCap:50,voucherPool:"pool_spn"},
 {id:"p2",label:{en:"10% off voucher",ar:"قسيمة خصم 10%"},weight:250,dailyCap:40,voucherPool:"pool_spn"},
 {id:"p3",label:{en:"Free delivery",ar:"توصيل مجاني"},weight:200,dailyCap:30,voucherPool:"pool_spn"},

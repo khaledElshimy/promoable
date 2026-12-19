@@ -48,6 +48,9 @@ test('Arabic player preview is right-to-left', async () => {
 test('demo game links point at the staging play pages', async () => {
   const html = await page('demo-games');
   for (const g of ['/play/spin-the-wheel/', '/play/scratch-card/', '/play/pick-a-gift-box/', '/play/card-flip/']) assert.ok(html.includes(`href="${g}"`), `missing link ${g}`);
+  for (const g of ['spin-the-wheel', 'scratch-card', 'pick-a-gift-box', 'card-flip']) {
+    assert.ok(html.includes(`href="/play/${g}/?locale=ar"`), `missing Arabic link for ${g}`);
+  }
 });
 
 test('404 page is exported', async () => {

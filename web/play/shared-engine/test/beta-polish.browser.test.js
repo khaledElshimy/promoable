@@ -109,3 +109,26 @@ test('spin-the-wheel: the no-prize segment says "Better luck next time" in Engli
     await ctx.close();
   }
 });
+
+// 4. Players see the campaign's brand name in the header (the demo campaigns use "Promoable
+//    Demo"), never the design style's name. 5. Both consent boxes are named by their text,
+//    so screen readers read them out properly in English and Arabic.
+for (const game of GAMES) {
+  test(`${game}: header shows the demo brand, and the consent boxes are named by their text`, { skip }, async () => {
+    const names = {
+      en: ['I agree to the terms and the privacy policy.', /send me offers/i],
+      ar: ['أوافق على الشروط وسياسة الخصوصية.', /العروض/],
+    };
+    for (const locale of ['en', 'ar']) {
+      const { ctx, page, errors } = await open(pathToFileURL(pageFile(game)).href + (locale === 'ar' ? '?locale=ar' : ''));
+      assert.equal((await page.locator('#brand').textContent()).trim(), 'Promoable Demo');
+      assert.equal(await page.getByText('Soft Studio').count(), 0, 'the style name is not shown to players');
+      await page.click('#go');
+      await page.waitForSelector('form');
+      assert.equal(await page.getByRole('checkbox', { name: names[locale][0], exact: true }).count(), 1, `${locale}: terms box named`);
+      assert.equal(await page.getByRole('checkbox', { name: names[locale][1] }).count(), 1, `${locale}: offers box named`);
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
+  });
+}

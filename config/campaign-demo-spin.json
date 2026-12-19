@@ -3,7 +3,7 @@
   "campaignId": "demo-spin",
   "gameId": "spin-the-wheel",
   "locale": "en",
-  "brand": { "name": "Soft Studio", "logoUrl": "", "primaryColor": "#6C5CE7", "secondaryColor": "#FF8FAB" },
+  "brand": { "name": "Promoable Demo", "logoUrl": "", "primaryColor": "#6C5CE7", "secondaryColor": "#FF8FAB" },
   "content": {
     "title": { "en": "Spin the Wheel", "ar": "أدر العجلة" },
     "intro": { "en": "Spin once for a chance to win coffee, discounts and more.", "ar": "لديك محاولة واحدة لتربح قهوة أو خصومات وأكثر." },

@@ -9,9 +9,11 @@ const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'out');
 const page = (p) => readFile(join(OUT, p, 'index.html'), 'utf8');
 
 const PAGES = [
-  { path: '', title: 'Promoable | Branded mini-games for Egyptian brands', must: ['branded mini-game', 'Demo games', 'How it works', 'Clear pricing in EGP', 'Book a demo', 'PLACEHOLDER PRICES'] },
-  { path: 'how-it-works', title: 'How it works | Promoable', must: ['How it works', 'Book a demo', 'We build your game', 'Track results', 'Leads with consent'] },
+  { path: '', title: 'Promoable | Branded mini-games for Egyptian brands', must: ['branded mini-game', 'Demo games', 'How it works', 'Clear pricing in EGP', 'Get started', 'Start your first campaign', 'PLACEHOLDER PRICES'] },
+  { path: 'how-it-works', title: 'How it works | Promoable', must: ['How it works', 'Get started', 'We check and launch', 'Track results', 'Leads with consent'] },
   { path: 'demo-games', title: 'Demo games | Promoable', must: ['Spin the Wheel', 'Scratch Card', 'Pick a Gift Box', 'Card Flip', 'Play the demo'] },
+  { path: 'start', title: 'Get started | Promoable', must: ['Get started', 'Create account', 'Sign in', 'Our team checks every campaign before it goes live'] },
+  { path: 'account', title: 'Your campaigns | Promoable', must: ['Loading your account'] },
 ];
 
 for (const p of PAGES) {
@@ -55,4 +57,16 @@ test('demo game links point at the staging play pages', async () => {
 
 test('404 page is exported', async () => {
   await access(join(OUT, '404.html'));
+});
+
+test('no calendar booking is left on the site; every call to action leads to Get started', async () => {
+  for (const p of PAGES) {
+    const html = await page(p.path);
+    assert.ok(!/Book a demo|Book my demo|href="\/#book"/.test(html), `/${p.path} still offers a demo booking`);
+    assert.ok(html.includes('href="/start/"'), `/${p.path} links to /start/`);
+  }
+});
+
+test('the account page is not indexed by search engines', async () => {
+  assert.match(await page('account'), /<meta name="robots" content="noindex"/);
 });

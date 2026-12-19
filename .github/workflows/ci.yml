@@ -38,7 +38,7 @@ jobs:
         run: |
           npm ci
           npm test
-      - name: Website (apps/web) build, page checks and the Book a demo journey against the API
+      - name: Website (apps/web) build, page checks and the Get started journey against the API
         working-directory: apps/web
         env:
           TEST_DATABASE_URL: postgres://promoable:promoable@localhost:5432/promoable_test

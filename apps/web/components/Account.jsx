@@ -1,0 +1,314 @@
+'use client';
+// The client's account: their campaigns, and the campaign setup in five steps
+// (brand, game, prizes, dates, review). Every step saves a draft; "Send for review" hands it to
+// the team, who check it and put it live (server/src/accounts.js).
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { api, setToken, getToken } from '../lib/api';
+import { GAMES } from '../lib/content';
+
+const BASE = process.env.NEXT_PUBLIC_BASE_PATH || '';
+const STEPS = ['Brand', 'Game', 'Prizes', 'Dates', 'Review'];
+const STATUS = {
+  draft: { label: 'Draft', text: 'Finish the setup and send it to our team.' },
+  submitted: { label: 'With our team', text: 'We are checking your campaign. We aim to reply within one working day.' },
+  changes_requested: { label: 'Changes requested', text: 'Our team asked for a few changes. Edit the campaign and send it again.' },
+  live: { label: 'Live', text: 'Your game is live. Share the link with your players.' },
+};
+const EMPTY = { brand: { name: '', color: '#FF7A6B', accent: '#2B2340' }, game: '', locales: ['en', 'ar'], prizes: [], startDate: '', endDate: '', notes: '' };
+const gameName = (slug) => (GAMES.find((g) => g.slug === slug) || { name: slug || '—' }).name;
+const editable = (c) => c && (c.status === 'draft' || c.status === 'changes_requested');
+
+function withDefaults(s) {
+  const v = Object.assign({}, EMPTY, s || {});
+  v.brand = Object.assign({}, EMPTY.brand, (s && s.brand) || {});
+  if (!v.brand.color) v.brand.color = EMPTY.brand.color;
+  if (!v.brand.accent) v.brand.accent = EMPTY.brand.accent;
+  if (!s || !Array.isArray(s.locales) || !s.locales.length) v.locales = EMPTY.locales;
+  v.prizes = (v.prizes || []).map((p) => ({ name: { en: (p.name && p.name.en) || '', ar: (p.name && p.name.ar) || '' }, chance: p.chance == null ? '' : String(p.chance), dailyCap: p.dailyCap == null ? '' : String(p.dailyCap) }));
+  return v;
+}
+
+// The setup as the API takes it: numbers as numbers, empty values left empty.
+function toApi(v) {
+  return {
+    brand: v.brand, game: v.game, locales: v.locales, startDate: v.startDate, endDate: v.endDate, notes: v.notes,
+    prizes: v.prizes.map((p) => ({ name: p.name, chance: p.chance === '' ? null : Number(p.chance), dailyCap: p.dailyCap === '' ? null : Number(p.dailyCap) })),
+  };
+}
+
+function Badge({ status }) {
+  return <span className={'status s-' + status}>{(STATUS[status] || { label: status }).label}</span>;
+}
+
+export default function Account() {
+  const [state, setState] = useState('loading'); // loading | out | ready | error
+  const [client, setClient] = useState(null);
+  const [campaigns, setCampaigns] = useState([]);
+  const [open, setOpen] = useState(null); // campaign being edited or viewed
+  const [step, setStep] = useState(0);
+  const [form, setForm] = useState(withDefaults(null));
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+
+  async function load(selectId) {
+    try {
+      const r = await api('GET', '/me');
+      setClient(r.client);
+      setCampaigns(r.campaigns);
+      const id = selectId || window.location.hash.slice(1);
+      const c = r.campaigns.find((x) => x.id === id);
+      if (c) select(c, false);
+      setState('ready');
+    } catch (e) {
+      setState(e.status === 401 ? 'out' : 'error');
+      setMessage(e.message);
+    }
+  }
+
+  useEffect(() => { if (!getToken()) setState('out'); else load(); }, []);
+
+  function select(c, top = true) {
+    setOpen(c);
+    setForm(withDefaults(c.setup));
+    setStep(editable(c) ? 0 : 4);
+    setMessage('');
+    history.replaceState(null, '', '#' + c.id);
+    if (top) window.scrollTo(0, 0);
+  }
+
+  function closeEditor() {
+    setOpen(null);
+    setMessage('');
+    history.replaceState(null, '', window.location.pathname);
+  }
+
+  async function signOut() {
+    try { await api('POST', '/auth/logout'); } catch { /* signed out anyway */ }
+    setToken('');
+    window.location.assign(BASE + '/start/#signin');
+  }
+
+  async function newCampaign() {
+    setBusy(true); setMessage('');
+    try {
+      const c = await api('POST', '/client/campaigns', { setup: { brand: { name: client.company } } });
+      setCampaigns((list) => [c].concat(list));
+      select(c);
+    } catch (e) { setMessage(e.message); }
+    setBusy(false);
+  }
+
+  const update = (c) => { setOpen(c); setCampaigns((list) => list.map((x) => (x.id === c.id ? c : x))); };
+
+  async function save(next) {
+    setBusy(true); setMessage('');
+    try {
+      update(await api('PUT', `/client/campaigns/${open.id}`, { setup: toApi(form) }));
+      if (next != null) { setStep(next); window.scrollTo(0, 0); }
+    } catch (e) { setMessage(e.message); }
+    setBusy(false);
+  }
+
+  async function submit() {
+    setBusy(true); setMessage('');
+    try {
+      await api('PUT', `/client/campaigns/${open.id}`, { setup: toApi(form) });
+      update(await api('POST', `/client/campaigns/${open.id}/submit`));
+      window.scrollTo(0, 0);
+    } catch (e) { setMessage(e.message); }
+    setBusy(false);
+  }
+
+  const set = (patch) => setForm((f) => Object.assign({}, f, patch));
+  const setBrand = (patch) => setForm((f) => Object.assign({}, f, { brand: Object.assign({}, f.brand, patch) }));
+  const setPrize = (i, patch) => setForm((f) => Object.assign({}, f, { prizes: f.prizes.map((p, j) => (j === i ? Object.assign({}, p, patch) : p)) }));
+  const setPrizeName = (i, l, v) => setForm((f) => Object.assign({}, f, { prizes: f.prizes.map((p, j) => (j === i ? Object.assign({}, p, { name: Object.assign({}, p.name, { [l]: v }) }) : p)) }));
+  const toggleLocale = (l) => set({ locales: form.locales.includes(l) ? form.locales.filter((x) => x !== l) : form.locales.concat(l) });
+
+  if (state === 'loading') return <p className="note" role="status">Loading your account…</p>;
+  if (state === 'out') {
+    return (
+      <div className="card start">
+        <h2>Please sign in</h2>
+        <p>Sign in or create an account to set up your campaign.</p>
+        <div className="row"><Link className="btn pri" href="/start/">Get started</Link><Link className="btn sec" href="/start/#signin">Sign in</Link></div>
+      </div>
+    );
+  }
+  if (state === 'error') return <p className="msg" role="alert">{message} <button type="button" className="link" onClick={() => { setState('loading'); load(); }}>Try again</button></p>;
+
+  const total = form.prizes.reduce((a, p) => a + (Number(p.chance) || 0), 0);
+  const locked = !editable(open);
+
+  return (
+    <div className="account">
+      <div className="acct-head">
+        <div>
+          <h1>{open ? (form.brand.name || 'Your campaign') : 'Your campaigns'}</h1>
+          <p className="note">Signed in as {client.name}, {client.company} ({client.email})</p>
+        </div>
+        <div className="row">
+          {open && <button type="button" className="btn sec" onClick={closeEditor}>All campaigns</button>}
+          <button type="button" className="btn sec" onClick={signOut}>Sign out</button>
+        </div>
+      </div>
+
+      {!open && (
+        <>
+          {message && <p className="msg" role="alert">{message}</p>}
+          {campaigns.length === 0 && (
+            <div className="card">
+              <h3>Set up your first campaign</h3>
+              <p>Five short steps: your brand, a game, your prizes, the dates, then send it to our team. Your progress is saved after each step.</p>
+            </div>
+          )}
+          <ul className="camps">
+            {campaigns.map((c) => (
+              <li className="card" key={c.id}>
+                <div>
+                  <h3>{(c.setup.brand && c.setup.brand.name) || 'Untitled campaign'}</h3>
+                  <p>{gameName(c.setup.game)}{c.setup.startDate ? `, ${c.setup.startDate} to ${c.setup.endDate || '…'}` : ''}</p>
+                </div>
+                <Badge status={c.status} />
+                <button type="button" className="btn sec" onClick={() => select(c)}>{editable(c) ? 'Continue setup' : 'View'}</button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="btn pri" onClick={newCampaign} disabled={busy}>New campaign</button>
+        </>
+      )}
+
+      {open && (
+        <div className="editor">
+          <div className={'card banner s-' + open.status} role="status">
+            <Badge status={open.status} />
+            <p>{STATUS[open.status].text}</p>
+            {open.status === 'changes_requested' && open.reviewNote && <p className="review-note"><strong>From our team:</strong> {open.reviewNote}</p>}
+            {open.status === 'live' && open.link && <p><a className="btn pri" href={open.link} target="_blank" rel="noopener noreferrer">Open your game</a> <span className="ref">{open.link}</span></p>}
+          </div>
+
+          {!locked && (
+            <ol className="wizard" aria-label="Setup steps">
+              {STEPS.map((s, i) => (
+                <li key={s}>
+                  <button type="button" className={i === step ? 'sel' : ''} aria-current={i === step ? 'step' : undefined} onClick={() => save(i)} disabled={busy}>
+                    <span>{i + 1}</span> {s}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+
+          <div className="card">
+            {!locked && step === 0 && (
+              <fieldset>
+                <legend><h2>Your brand</h2></legend>
+                <label className="f"><span>Brand name, as players will see it</span><input value={form.brand.name} onChange={(e) => setBrand({ name: e.target.value })} maxLength={60} /></label>
+                <div className="g2">
+                  <label className="f"><span>Main color</span><span className="color"><input type="color" aria-label="Main color picker" value={form.brand.color} onChange={(e) => setBrand({ color: e.target.value.toUpperCase() })} /><input value={form.brand.color} onChange={(e) => setBrand({ color: e.target.value })} maxLength={7} aria-label="Main color code" /></span></label>
+                  <label className="f"><span>Second color</span><span className="color"><input type="color" aria-label="Second color picker" value={form.brand.accent} onChange={(e) => setBrand({ accent: e.target.value.toUpperCase() })} /><input value={form.brand.accent} onChange={(e) => setBrand({ accent: e.target.value })} maxLength={7} aria-label="Second color code" /></span></label>
+                </div>
+                <div className="swatch" style={{ background: /^#[0-9A-Fa-f]{6}$/.test(form.brand.color) ? form.brand.color : undefined }}>
+                  <span style={{ color: /^#[0-9A-Fa-f]{6}$/.test(form.brand.accent) ? form.brand.accent : undefined }}>{form.brand.name || 'Your brand'}</span>
+                </div>
+                <p className="note">Logo upload is coming next. For now our team will ask you for your logo during the review.</p>
+              </fieldset>
+            )}
+
+            {!locked && step === 1 && (
+              <fieldset>
+                <legend><h2>Choose a game</h2></legend>
+                <div className="pick" role="radiogroup" aria-label="Game">
+                  {GAMES.map((g) => (
+                    <label key={g.slug} className={'pick-item' + (form.game === g.slug ? ' sel' : '')} style={{ background: g.tint }}>
+                      <input type="radio" name="game" value={g.slug} checked={form.game === g.slug} onChange={() => set({ game: g.slug })} />
+                      <strong>{g.name}</strong>
+                      <span>{g.blurb}</span>
+                    </label>
+                  ))}
+                </div>
+                <h3>Languages</h3>
+                <label className="ck"><input type="checkbox" checked={form.locales.includes('en')} onChange={() => toggleLocale('en')} /><span>English</span></label>
+                <label className="ck"><input type="checkbox" checked={form.locales.includes('ar')} onChange={() => toggleLocale('ar')} /><span>Arabic (right to left)</span></label>
+                <p className="note"><Link href="/demo-games/">Try the demo games</Link> to see how each one plays.</p>
+              </fieldset>
+            )}
+
+            {!locked && step === 2 && (
+              <fieldset>
+                <legend><h2>Your prizes</h2></legend>
+                <p className="note">Vouchers or discounts. The chance is per play; prizes per day is the most given out each day (days start at midnight Cairo time).</p>
+                {form.prizes.map((p, i) => (
+                  <div className="prize" key={i}>
+                    <h3>Prize {i + 1}</h3>
+                    <div className="g2">
+                      {form.locales.includes('en') && <label className="f"><span>Name in English</span><input value={p.name.en} onChange={(e) => setPrizeName(i, 'en', e.target.value)} maxLength={60} placeholder="Free coffee" /></label>}
+                      {form.locales.includes('ar') && <label className="f"><span>Name in Arabic</span><input dir="rtl" lang="ar" value={p.name.ar} onChange={(e) => setPrizeName(i, 'ar', e.target.value)} maxLength={60} placeholder="قهوة مجانية" /></label>}
+                      <label className="f"><span>Chance to win (%)</span><input type="number" inputMode="decimal" min="0.1" max="100" step="0.1" value={p.chance} onChange={(e) => setPrize(i, { chance: e.target.value })} /></label>
+                      <label className="f"><span>Prizes per day</span><input type="number" inputMode="numeric" min="1" max="100000" step="1" value={p.dailyCap} onChange={(e) => setPrize(i, { dailyCap: e.target.value })} /></label>
+                    </div>
+                    <button type="button" className="link" onClick={() => set({ prizes: form.prizes.filter((_, j) => j !== i) })}>Remove prize {i + 1}</button>
+                  </div>
+                ))}
+                {form.prizes.length < 8 && (
+                  <button type="button" className="btn sec" onClick={() => set({ prizes: form.prizes.concat({ name: { en: '', ar: '' }, chance: '', dailyCap: '' }) })}>Add a prize</button>
+                )}
+                <p className={'total' + (total > 100 ? ' over' : '')}>
+                  Chance of any prize: <strong>{Math.round(total * 10) / 10}%</strong>. No prize: <strong>{Math.max(0, Math.round((100 - total) * 10) / 10)}%</strong>.
+                </p>
+              </fieldset>
+            )}
+
+            {!locked && step === 3 && (
+              <fieldset>
+                <legend><h2>Dates</h2></legend>
+                <div className="g2">
+                  <label className="f"><span>Start date</span><input type="date" value={form.startDate} onChange={(e) => set({ startDate: e.target.value })} /></label>
+                  <label className="f"><span>End date</span><input type="date" value={form.endDate} min={form.startDate || undefined} onChange={(e) => set({ endDate: e.target.value })} /></label>
+                </div>
+                <label className="f"><span>Anything else our team should know? (optional)</span><textarea rows={4} maxLength={1000} value={form.notes} onChange={(e) => set({ notes: e.target.value })} /></label>
+              </fieldset>
+            )}
+
+            {step === 4 && (
+              <div className="review">
+                <h2>{locked ? 'Your campaign' : 'Check and send'}</h2>
+                <dl>
+                  <dt>Brand</dt><dd><span className="dotc" style={{ background: form.brand.color }} /> <span className="dotc" style={{ background: form.brand.accent }} /> {form.brand.name || '—'}</dd>
+                  <dt>Game</dt><dd>{gameName(form.game)}</dd>
+                  <dt>Languages</dt><dd>{form.locales.map((l) => (l === 'ar' ? 'Arabic' : 'English')).join(', ') || '—'}</dd>
+                  <dt>Prizes</dt>
+                  <dd>
+                    {form.prizes.length === 0 ? '—' : (
+                      <ul>
+                        {form.prizes.map((p, i) => (
+                          <li key={i}>
+                            {p.name.en}{p.name.en && p.name.ar ? ' / ' : ''}<span dir="rtl" lang="ar">{p.name.ar}</span>: {p.chance || '?'}% chance, up to {p.dailyCap || '?'} a day
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </dd>
+                  <dt>Dates</dt><dd>{form.startDate || '—'} to {form.endDate || '—'}</dd>
+                  {form.notes && (<><dt>Notes</dt><dd>{form.notes}</dd></>)}
+                </dl>
+                {!locked && <p className="note">After you send it, our team checks your prizes, odds and terms, then puts the game live and sends you its link. You can&apos;t edit the campaign while we check it.</p>}
+              </div>
+            )}
+
+            {message && <p className="msg" role="alert">{message}</p>}
+
+            {!locked && (
+              <div className="row nav-steps">
+                {step > 0 && <button type="button" className="btn sec" onClick={() => save(step - 1)} disabled={busy}>Back</button>}
+                {step < 4 && <button type="button" className="btn pri" onClick={() => save(step + 1)} disabled={busy}>{busy ? 'Saving…' : 'Save and continue'}</button>}
+                {step === 4 && <button type="button" className="btn pri" onClick={submit} disabled={busy}>{busy ? 'Sending…' : 'Send for review'}</button>}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

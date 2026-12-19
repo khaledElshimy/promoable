@@ -63,8 +63,8 @@ test.before(async () => {
 test.after(async () => { if (browser) await browser.close(); if (server) server.close(); });
 
 // A page whose API answers GET /preview/:id with `answer` (an object, or a status number).
-async function open(game, query, answer) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+async function open(game, query, answer, width = 390) {
+  const ctx = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   const errors = [], calls = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -197,7 +197,8 @@ for (const game of Object.keys(GAMES)) {
       await logo.waitFor();
       assert.equal(await logo.getAttribute('src'), `${API}/logo/${ID}?v=1766140000000`);
       assert.ok(await logo.evaluate((i) => i.complete && i.naturalWidth > 0), 'the logo loaded');
-      assert.equal((await page.textContent('#brand')).trim(), 'Café Nile', 'the brand name stays next to the logo');
+      assert.equal(await logo.getAttribute('alt'), 'Café Nile', 'the logo stands for the brand name');
+      assert.equal((await page.textContent('#brand')).trim(), '', 'the logo shows in place of the name');
       assert.ok(calls.includes(`GET /logo/${ID}`));
       assert.deepEqual(errors, []);
       await ctx.close();
@@ -210,6 +211,66 @@ test('without intro text or logo the game keeps its own title and shows no logo'
   await page.waitForSelector('#go');
   assert.equal((await page.textContent('#app h1')).trim(), 'Scratch Card');
   assert.equal(await page.locator('#brand-logo').count(), 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+// The longest brand name allowed (60 characters), with and without a logo, on small phones:
+// the top bar stays one line. With a logo the logo stands in for the name; without one the
+// name is cut short with "…" at its own end, in either page language.
+const LONG = 'Nile Valley Coffee Roasters and Bakery Company of Heliopolis';
+for (const game of Object.keys(GAMES)) {
+  test(`${game}: a long brand name keeps the top bar on one line, with and without a logo, at 320 and 390 px, in English and Arabic`, { skip }, async () => {
+    assert.equal(LONG.length, 60);
+    for (const withLogo of [true, false]) {
+      for (const width of [320, 390]) {
+        for (const locale of ['en', 'ar']) {
+          const s = setup(game, { logo: withLogo ? `/logo/${ID}?v=1` : null, brand: { name: LONG, color: '#0B5D63', accent: '#F5B841' } });
+          const { ctx, page, errors } = await open(game, locale === 'ar' ? '&locale=ar' : '', s, width);
+          await page.waitForSelector('#go');
+          if (withLogo) await page.waitForFunction(() => { const i = document.getElementById('brand-logo'); return i && i.complete; });
+          const m = await page.evaluate(() => {
+            const r = (el) => el && el.getBoundingClientRect();
+            const h = document.querySelector('header'), b = document.getElementById('brand'), l = document.getElementById('lang'), p = document.getElementById('pill');
+            const i = document.getElementById('brand-logo');
+            return {
+              headerH: r(h).height, cut: b.scrollWidth > b.clientWidth, text: b.textContent, alt: i && i.alt,
+              logoFits: !i || (r(i).width > 0 && r(i).right <= r(b).right + 1 && r(i).left >= r(b).left - 1),
+              langFits: l.scrollWidth <= l.clientWidth + 1 && r(l).height < 44,
+              pillFits: !p || !p.textContent || (p.scrollWidth <= p.clientWidth + 1 && r(p).height < 30),
+              inside: [b, l, p].filter(Boolean).every((e) => r(e).left >= r(h).left - 1 && r(e).right <= r(h).right + 1),
+              sideways: document.documentElement.scrollWidth > innerWidth,
+              start: (() => { const rg = document.createRange(); rg.setStart(b.firstChild || b, 0); rg.setEnd(b.firstChild || b, b.firstChild && b.firstChild.nodeType === 3 ? 1 : 0); const x = rg.getBoundingClientRect(); return x.width ? x.left - r(b).left : 0; })(),
+            };
+          });
+          const at = `${width}px ${locale} ${withLogo ? 'logo' : 'no logo'}`;
+          assert.ok(m.headerH <= 72, `${at}: top bar on one line (${m.headerH}px tall)`);
+          if (withLogo) {
+            assert.equal(m.alt, LONG, `${at}: the logo's alt text is the brand name`);
+            assert.equal(m.text, '', `${at}: the logo is shown in place of the name`);
+            assert.ok(m.logoFits, `${at}: the logo fits`);
+          } else {
+            assert.ok(m.cut, `${at}: the long name is cut short`);
+            assert.equal(m.text, LONG, `${at}: the full name is still there for screen readers`);
+            assert.ok(m.start < 2, `${at}: the name shows from its first letter (${m.start}px in)`);
+          }
+          assert.ok(m.langFits, `${at}: language button not squeezed`);
+          assert.ok(m.pillFits, `${at}: tag not squeezed`);
+          assert.ok(m.inside, `${at}: everything inside the top bar`);
+          assert.equal(m.sideways, false, `${at}: no sideways scrolling`);
+          assert.deepEqual(errors, []);
+          await ctx.close();
+        }
+      }
+    }
+  });
+}
+
+test('if the logo cannot load, the brand name shows instead', { skip }, async () => {
+  const { ctx, page, errors } = await open('spin-the-wheel', '', setup('spin-the-wheel', { logo: '/logo/cc_zzzzzzzzzzzz?v=1' }));
+  await page.waitForSelector('#go');
+  await page.waitForFunction(() => !document.getElementById('brand-logo'));
+  assert.equal((await page.textContent('#brand')).trim(), 'Café Nile');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

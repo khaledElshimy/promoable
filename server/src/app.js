@@ -9,6 +9,7 @@
 //   POST /admin/vouchers   { poolId, codes: [...] }   (Authorization: Bearer ADMIN_TOKEN)
 //   GET  /demo/slots, POST /demo/bookings, GET /admin/demo-bookings.csv   (book a demo, see demo.js; no longer on the website)
 //   /auth/*, /me, /client/*, /admin/client-campaigns   (client accounts and campaign setup, see accounts.js)
+//   GET  /preview/:id, /campaign/:id, /logo/:id         (public: preview, live embed link, logo; see accounts.js)
 
 const crypto = require('node:crypto');
 const PE = require('../../web/play/shared-engine/prize-engine.js');
@@ -32,7 +33,7 @@ const BOOKINGS_PER_HOUR = 5;
 function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignoreDates = false, now = Date.now, rand = Math.random, log = () => {}, notifyDemo }) {
   const origins = new Set(allowedOrigins);
   const demo = createDemo({ db, now, notify: notifyDemo, log });
-  const accounts = createAccounts({ db, now, log });
+  const accounts = createAccounts({ db, now, log, ignoreDates });
   const recent = new Map(); // client address -> booking attempt times (ms)
   // Render's proxy appends the real client address last; earlier entries can be faked by the client.
   const clientIp = (req) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim();
@@ -46,8 +47,13 @@ function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignore
     if (recent.size > 10000) recent.clear();
   }
 
-  function campaignOf(body) {
-    const c = campaigns.get(body.campaignId);
+  // A campaign from config/*.json, or a live client campaign built from its setup (accounts.js).
+  async function findCampaign(id) {
+    return campaigns.get(id) || (typeof id === 'string' && id.startsWith('cc_') ? accounts.liveConfig(id) : null);
+  }
+
+  async function campaignOf(body) {
+    const c = await findCampaign(body.campaignId);
     if (!c) throw bad('unknown campaign');
     if (body.gameId !== c.gameId) throw bad('gameId is required');
     return c;
@@ -59,6 +65,9 @@ function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignore
     const t = now();
     if (c.startDate && t < Date.parse(c.startDate)) throw new HttpError(403, 'campaign not active');
     if (c.endDate && t > Date.parse(c.endDate)) throw new HttpError(403, 'campaign not active');
+    // Client campaigns run from the first to the last whole day, Cairo time.
+    const day = PE.cairoDayKey(t);
+    if ((c.startDay && day < c.startDay) || (c.endDay && day > c.endDay)) throw new HttpError(403, 'campaign not active');
   }
 
   function checkSessionId(id) {
@@ -75,7 +84,7 @@ function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignore
 
   async function postLead(body) {
     if (body.schema_version !== SCHEMA_VERSION) throw bad('schema_version must be "1"');
-    const c = campaignOf(body);
+    const c = await campaignOf(body);
     checkSessionId(body.sessionId);
     if (body.consent !== true || body.termsVersion !== c.termsVersion) throw bad('consent version');
     const name = typeof body.name === 'string' ? body.name.trim() : '';
@@ -114,7 +123,17 @@ function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignore
         const counts = {};
         for (const r of (await q.query('SELECT prize_id, n FROM daily_counts WHERE campaign_id = $1 AND cairo_day = $2', [c.campaignId, day])).rows) counts[r.prize_id] = r.n;
         const free = {};
-        for (const pool of new Set(c.prizes.map((p) => p.voucherPool).filter(Boolean))) {
+        // Live client campaigns get a new unique code for each win; others take codes loaded in advance.
+        const genPool = 'gen:' + c.campaignId;
+        if (c.codePrefix) {
+          let code;
+          for (let i = 0; i < 5 && !code; i += 1) {
+            const x = accounts.newCode(c.codePrefix);
+            if (!(await q.query('SELECT 1 FROM vouchers WHERE pool_id = $1 AND code = $2', [genPool, x])).rows[0]) code = x;
+          }
+          free.gen = code || null;
+        }
+        for (const pool of new Set(c.prizes.map((p) => p.voucherPool).filter((p) => p && !(c.codePrefix && p === 'gen')))) {
           const r = (await q.query(
             'SELECT code FROM vouchers WHERE pool_id = $1 AND used_at IS NULL ORDER BY created_at, code LIMIT 1 FOR UPDATE SKIP LOCKED', [pool])).rows[0];
           free[pool] = r ? r.code : null;
@@ -125,7 +144,10 @@ function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignore
           await q.query(
             `INSERT INTO daily_counts (campaign_id, cairo_day, prize_id, n) VALUES ($1, $2, $3, 1)
              ON CONFLICT (campaign_id, cairo_day, prize_id) DO UPDATE SET n = daily_counts.n + 1`, [c.campaignId, day, r.prizeId]);
-          if (r.voucherCode) {
+          if (r.voucherCode && c.codePrefix) {
+            await q.query('INSERT INTO vouchers (pool_id, code, campaign_id, session_id, used_at) VALUES ($1, $2, $3, $4, now())',
+              [genPool, r.voucherCode, c.campaignId, sessionId]);
+          } else if (r.voucherCode) {
             await q.query('UPDATE vouchers SET used_at = now(), campaign_id = $3, session_id = $4 WHERE pool_id = $1 AND code = $2',
               [r.prize.voucherPool, r.voucherCode, c.campaignId, sessionId]);
           }
@@ -142,7 +164,7 @@ function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignore
 
   async function postEvent(body) {
     if (body.schema_version !== SCHEMA_VERSION) throw bad('schema_version must be "1"');
-    const c = campaignOf(body);
+    const c = await campaignOf(body);
     if (!EVENT_TYPES.includes(body.type)) throw bad('unknown event type');
     checkSessionId(body.sessionId);
     if (!Number.isSafeInteger(body.ts)) throw bad('invalid envelope');
@@ -184,7 +206,7 @@ function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignore
   };
 
   async function leadsCsv(campaignId) {
-    if (!campaigns.has(campaignId)) throw bad('unknown campaign');
+    if (!(await findCampaign(campaignId))) throw bad('unknown campaign');
     const rows = (await db.query(
       `SELECT l.created_at, l.name, l.phone, l.consent, l.terms_version, l.marketing, d.prize_id, d.voucher_code
        FROM leads l LEFT JOIN draws d ON d.campaign_id = l.campaign_id AND d.phone = l.phone

@@ -177,3 +177,7 @@ footer a{color:var(--mute);margin-inline-start:18px}
 .btn.file input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
 .btn.file:focus-within{outline:3px solid #2B2340;outline-offset:2px}
 .review dd p{margin:0 0 4px}
+.live-box{margin-bottom:16px;background:#EFFAF4;border-color:#CDEBDB}
+.live-box h3{margin:0 0 4px}
+.live-box textarea{font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-all}
+.live-box .row{margin:4px 0 12px}

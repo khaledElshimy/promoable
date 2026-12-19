@@ -3,7 +3,8 @@
 //
 //   node scripts/set-api-url.mjs <api-url> [site-dir]
 //
-// Writes <api-url> into CONFIG.api of each page under <site-dir>/play/<game>/index.html
+// Writes <api-url> into CONFIG.api of each page under <site-dir>/play/<page>/index.html
+// (the four games and embed/)
 // (default site-dir: web). A page whose CONFIG.api is set does not install its mock API.
 // The staging deploy (.github/workflows/pages.yml) runs this on its copy of web/ when the
 // repository variable STAGING_API_URL is set. The files in git keep api "" (mock), which the
@@ -13,6 +14,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const GAMES = ['spin-the-wheel', 'scratch-card', 'card-flip', 'pick-a-gift-box'];
+// Every page that talks to the API: the four games and the embed link (play/embed/).
+export const PAGES = GAMES.concat('embed');
 
 // https only, except http on this machine for tests. No path, query or trailing slash:
 // the pages add "/leads" and "/events" themselves.
@@ -47,7 +50,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     process.exit(2);
   }
   try {
-    for (const game of GAMES) {
+    for (const game of PAGES) {
       const file = join(dir, 'play', game, 'index.html');
       writeFileSync(file, setApi(readFileSync(file, 'utf8'), url));
       console.log(`${file}: api = ${checkApiUrl(url)}`);

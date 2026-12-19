@@ -30,7 +30,9 @@ password, terms consent, optional news consent) or signs in, then lands on `/acc
 Each step saves a draft. **Preview in English / Preview in Arabic** (shown once there is a game and a prize with a
 name and a chance) saves, then opens the game page with `?preview=<campaign id>`: the client's brand, colours and
 prizes, intro text and logo, played with the page's mock, nothing saved. The campaign then shows its status: With our team, Changes requested (with the team's note;
-the client edits and sends again) or Live (with the game's link). The API side is `server/src/accounts.js`.
+the client edits and sends again) or Live, with the game link, an Arabic link and an iframe embed code to copy. The embed link
+(`<play>/embed/?c=<campaign id>`) opens whichever game the campaign uses and plays for real; the game
+tells the frame its height through the small script in the embed code. The API side is `server/src/accounts.js`.
 The sign-in token is kept in the browser's localStorage. The calendar booking was removed on 19 Dec 2026.
 
 Build settings (set in `render.yaml` for staging):
@@ -67,7 +69,6 @@ Render builds this app from `develop` as the static site `promoable-web-staging`
 
 - Password reset and an admin screen for the team's review.
 - In the preview, the wheel's slice colours are still the demo's.
-- Live games do not read the intro text or logo yet: the team copies them into the game's settings by hand.
 - A results dashboard for clients (plays, leads, CSV).
 - English only; the Arabic version of the website is not built.
 - Terms and Privacy pages are linked but not built.

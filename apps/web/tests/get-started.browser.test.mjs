@@ -36,7 +36,6 @@ const skip = !process.env.TEST_DATABASE_URL ? 'TEST_DATABASE_URL is not set'
 // Saturday 19 Dec 2026, 12:00 Cairo.
 const NOW = Date.parse('2026-12-19T10:00:00Z');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain', '.json': 'application/json', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
-const LIVE_LINK = 'https://khaledelshimy.github.io/promoable/play/scratch-card/';
 
 let db, site, api, siteBase, apiBase, browser, client = 0;
 
@@ -203,11 +202,20 @@ for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop',
       assert.equal(row.setup.game, 'scratch-card');
       assert.deepEqual(row.setup.prizes.map((p) => [p.name.ar, p.chance, p.dailyCap]), [['قهوة مجانية', 10, 50], ['خصم ٢٠٪', 25, 200]]);
 
-      // The team puts it live; the client sees the status and the link after a reload.
-      assert.equal((await admin('POST', `/admin/client-campaigns/${row.id}/review`, { decision: 'live', link: LIVE_LINK })).status, 200);
+      // The team puts it live (no link needed); the client sees the embed link and code after a reload.
+      assert.equal((await admin('POST', `/admin/client-campaigns/${row.id}/review`, { decision: 'live' })).status, 200);
       await page.reload();
       await page.locator('.banner .status', { hasText: 'Live' }).waitFor();
-      assert.equal(await page.getByRole('link', { name: 'Open your game' }).getAttribute('href'), LIVE_LINK);
+      const embed = `${siteBase}/play/embed/?c=${row.id}`;
+      assert.equal(await page.getByRole('link', { name: 'Open your game' }).getAttribute('href'), embed);
+      assert.equal(await page.getByRole('link', { name: 'Open in Arabic' }).getAttribute('href'), embed + '&locale=ar');
+      assert.equal(await page.getByLabel('Game link').inputValue(), embed);
+      const code = await page.getByLabel('Embed code').inputValue();
+      assert.ok(code.startsWith(`<iframe src="${embed}" title="Café Nile game"`) && code.includes('allow="clipboard-write"'), code);
+      assert.ok(code.includes(`e.origin!=="${siteBase}"`) && code.includes('promoable:height'), 'the resize script only listens to the games');
+      await page.getByRole('button', { name: 'Copy embed code' }).click();
+      await page.locator('.live-box .note[role=status]').filter({ hasText: /copied|Selected/ }).waitFor();
+      assert.match(await page.locator('.live-box .note[role=status]').textContent(), /^(Embed code copied\.|Selected: press Ctrl\+C or ⌘C to copy\.)$/);
       const [tab] = await Promise.all([ctx.waitForEvent('page'), page.getByRole('button', { name: 'Preview in Arabic' }).click()]);
       await tab.waitForURL(/\/play\/scratch-card\/\?preview=cc_[a-z0-9]{12}&locale=ar$/);
       await tab.close();

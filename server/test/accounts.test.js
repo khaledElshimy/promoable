@@ -230,8 +230,7 @@ test('review: incomplete setups cannot be sent; the team asks for changes, then 
   assert.equal((await call('PUT', `/client/campaigns/${id}`, { setup: fixed }, { token })).status, 200, 'editable again');
   assert.equal((await call('POST', `/client/campaigns/${id}/submit`, undefined, { token })).body.status, 'submitted');
 
-  assert.equal((await review({ decision: 'live' })).body.error, 'link must be the https address of the live game');
-  assert.equal((await review({ decision: 'live', link: 'http://insecure.example/x' })).status, 400);
+  assert.equal((await review({ decision: 'live', link: 'http://insecure.example/x' })).body.error, 'link must be the https address of the live game', 'a link, when given, must be https');
   const live = await review({ decision: 'live', link: 'https://khaledelshimy.github.io/promoable/play/scratch-card/' });
   assert.equal(live.status, 200);
   assert.equal(live.body.status, 'live');

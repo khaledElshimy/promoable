@@ -22,7 +22,7 @@ test.before(async () => {
   if (skip) return;
   db = createDb(URL_, { max: 20 });
   server = http.createServer(createApp({
-    db, campaigns: loadCampaigns().campaigns, adminToken: 'test-admin-token', now: () => clock.t, rand: () => (clock.r == null ? Math.random() : clock.r),
+    db, campaigns: loadCampaigns().campaigns, adminToken: 'test-admin-token', allowedOrigins: ['https://khaledelshimy.github.io'], now: () => clock.t, rand: () => (clock.r == null ? Math.random() : clock.r),
   }));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   base = 'http://127.0.0.1:' + server.address().port;
@@ -256,4 +256,52 @@ test('game texts, a terms link and a light background: checked, and on a live ga
   assert.deepEqual(live.texts, { en: { start: 'Play now', won: 'Mabrouk!', thanksWon: 'Show this code at any Café Nile branch.' }, ar: { start: 'العب الآن', thanksWon: 'اعرض هذا الرمز في أي فرع لكافيه النيل.' } });
   assert.deepEqual(live.termsUrl, { en: 'https://brand.example/terms', ar: 'https://brand.example/ar/terms' });
   assert.equal(live.brand.background, '#FFF3E0');
+});
+
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4f70000000049454e44ae426082', 'hex');
+const JPEG = Buffer.from('ffd8ffe000104a46494600010100000100010000ffd9', 'hex');
+const dataUrl = (type, bytes) => `data:${type};base64,${bytes.toString('base64')}`;
+
+test('images: a background, a scratch cover and a gift box picture; checked, public, on a live game at once', { skip }, async () => {
+  const { token, id } = await launched();
+  const put = (kind, body, t = token) => call('PUT', `/client/campaigns/${id}/image/${kind}`, body, { token: t });
+  const cover = await put('cover', { dataUrl: dataUrl('image/png', PNG) });
+  assert.equal(cover.status, 200, JSON.stringify(cover.body));
+  assert.match(cover.body.images.cover, new RegExp(`^/image/${id}/cover\\?v=\\d+$`));
+  assert.equal(cover.body.pending, null, 'not held for review');
+  clock.t += 1000;
+  const bg = await put('background', { dataUrl: dataUrl('image/jpeg', JPEG) });
+  assert.deepEqual(Object.keys(bg.body.images).sort(), ['background', 'cover']);
+  assert.equal((await call('GET', `/campaign/${id}`)).body.images.background, bg.body.images.background, 'the live game has it at once');
+  assert.equal((await call('GET', `/preview/${id}`)).body.images.cover, cover.body.images.cover);
+
+  const img = await fetch(base + `/image/${id}/background`, { headers: { Origin: 'https://khaledelshimy.github.io' } });
+  assert.equal(img.status, 200);
+  assert.equal(img.headers.get('content-type'), 'image/jpeg');
+  assert.equal(img.headers.get('content-security-policy'), "default-src 'none'");
+  assert.equal(img.headers.get('access-control-allow-origin'), 'https://khaledelshimy.github.io', 'readable by the scratch canvas');
+  assert.ok(Buffer.from(await img.arrayBuffer()).equals(JPEG));
+  assert.equal((await fetch(base + `/image/${id}/gift`)).status, 404);
+  assert.equal((await fetch(base + `/image/${id}/logo`)).status, 404, 'only the three kinds');
+
+  for (const [kind, body, status, error] of [
+    ['gift', { dataUrl: 'data:image/svg+xml;base64,' + Buffer.from('<svg onload="alert(1)"/>').toString('base64') }, 400, 'the gift box picture must be a PNG, JPEG or WebP image'],
+    ['gift', { dataUrl: dataUrl('image/png', Buffer.from('<html>not an image</html>')) }, 400, 'the gift box picture must be a PNG, JPEG or WebP image'],
+    ['cover', { dataUrl: dataUrl('image/png', Buffer.concat([PNG, Buffer.alloc(300 * 1024)])) }, 413, 'the scratch cover must be 300 KB or smaller'],
+    ['background', { dataUrl: dataUrl('image/png', Buffer.concat([PNG, Buffer.alloc(600 * 1024)])) }, 413, 'the background image must be 600 KB or smaller'],
+  ]) {
+    const r = await put(kind, body);
+    assert.deepEqual([r.status, r.body.error], [status, error], kind);
+  }
+  assert.equal((await put('background', { dataUrl: dataUrl('image/png', Buffer.concat([PNG, Buffer.alloc(400 * 1024)])) })).status, 200, 'a background may be bigger than a cover');
+
+  const other = await client('omar');
+  assert.equal((await put('cover', { dataUrl: dataUrl('image/png', PNG) }, other)).status, 404, 'only the owner');
+  assert.equal((await call('PUT', `/client/campaigns/${id}/image/cover`, { dataUrl: null })).status, 401);
+
+  const gone = await put('cover', { dataUrl: null });
+  assert.equal(gone.status, 200);
+  assert.deepEqual(Object.keys(gone.body.images), ['background']);
+  assert.equal((await fetch(base + `/image/${id}/cover`)).status, 404);
+  assert.equal((await call('GET', '/me', undefined, { token })).body.campaigns[0].images.cover, undefined);
 });

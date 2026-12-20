@@ -132,6 +132,19 @@ ALTER TABLE client_campaigns ADD COLUMN IF NOT EXISTS logo bytea;
 ALTER TABLE client_campaigns ADD COLUMN IF NOT EXISTS logo_type text;
 ALTER TABLE client_campaigns ADD COLUMN IF NOT EXISTS logo_at timestamptz;
 
+-- Campaign images (PNG, JPEG or WebP): a page background, the scratch card's cover and the gift box
+-- picture, served by GET /image/:id/:kind. client_campaigns.images keeps each one's type and time
+-- ({"cover": {"type": "image/png", "at": "..."}}) so links can be built without reading the bytes.
+ALTER TABLE client_campaigns ADD COLUMN IF NOT EXISTS images jsonb NOT NULL DEFAULT '{}';
+CREATE TABLE IF NOT EXISTS campaign_images (
+  campaign_id text NOT NULL REFERENCES client_campaigns (id) ON DELETE CASCADE,
+  kind        text NOT NULL,
+  bytes       bytea NOT NULL,
+  type        text NOT NULL,
+  at          timestamptz NOT NULL,
+  PRIMARY KEY (campaign_id, kind)
+);
+
 -- Server-to-server postback (server/src/postback.js): the client's URL and signing secret, and one
 -- row per delivery (a play, or a test the client sent from their account).
 ALTER TABLE client_campaigns ADD COLUMN IF NOT EXISTS postback_url text;

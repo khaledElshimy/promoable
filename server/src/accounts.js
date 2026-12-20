@@ -197,6 +197,10 @@ function cleanSetup(s, { complete = false, today = null } = {}) {
 
 const LOGO_MAX = 300 * 1024;
 const LOGO_BODY = 420 * 1024; // the base64 of 300 KB plus room for the JSON around it
+// Other campaign images, by kind: the most bytes each may have.
+const IMAGE_MAX = { background: 600 * 1024, cover: 300 * 1024, gift: 300 * 1024 };
+const IMAGE_NAME = { background: 'background image', cover: 'scratch cover', gift: 'gift box picture' };
+const IMAGE_BODY = 840 * 1024; // the base64 of 600 KB plus room for the JSON around it
 
 // The image type from its first bytes, so a file is never served as something it is not.
 function sniffImage(b) {
@@ -230,12 +234,21 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
   }
 
   // Every campaign column but the logo bytes, which only GET /logo/:id reads.
-  const COLS = 'id, client_id, status, setup, review_note, live_url, created_at, updated_at, submitted_at, reviewed_at, logo_type, logo_at, pending, pending_at, pending_note, launched_at, paused_by';
+  const COLS = 'id, client_id, status, setup, review_note, live_url, created_at, updated_at, submitted_at, reviewed_at, logo_type, logo_at, images, pending, pending_at, pending_note, launched_at, paused_by';
   const CC = COLS.split(', ').map((c) => 'cc.' + c).join(', ');
   const logoPath = (c) => (c.logo_type ? `/logo/${c.id}?v=${new Date(c.logo_at).getTime()}` : null);
+  // Each saved image's public path, with its time so a new image gets a new link: { cover: '/image/…?v=…' }.
+  const imagePaths = (c) => {
+    const out = {};
+    for (const k of Object.keys(IMAGE_MAX)) {
+      const i = c.images && c.images[k];
+      if (i && i.at) out[k] = `/image/${c.id}/${k}?v=${new Date(i.at).getTime()}`;
+    }
+    return out;
+  };
   const publicClient = (c) => ({ email: c.email, name: c.name, company: c.company });
   const publicCampaign = (c) => ({
-    id: c.id, status: c.status, setup: c.setup, reviewNote: c.review_note || null, link: c.live_url || null, logo: logoPath(c),
+    id: c.id, status: c.status, setup: c.setup, reviewNote: c.review_note || null, link: c.live_url || null, logo: logoPath(c), images: imagePaths(c),
     createdAt: c.created_at, updatedAt: c.updated_at, submittedAt: c.submitted_at, reviewedAt: c.reviewed_at, launchedAt: c.launched_at,
     // Changes waiting for the team (game, languages, prizes, dates), the team's note when it
     // turned the last ones down, and who paused the campaign.
@@ -432,6 +445,45 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
     throw fail(404, 'campaign not found');
   }
 
+  // Background, scratch cover or gift box picture: same rules as the logo, with its own size limit.
+  // Like the logo, it shows on a live game at once. null removes it.
+  async function saveImage(req, id, kind, body) {
+    const c = await clientOf(req);
+    const name = IMAGE_NAME[kind];
+    let bytes = null, type = null;
+    if (body.dataUrl != null) {
+      const m = typeof body.dataUrl === 'string' && body.dataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
+      if (!m) throw bad(`the ${name} must be a PNG, JPEG or WebP image`);
+      bytes = Buffer.from(m[2], 'base64');
+      if (bytes.length > IMAGE_MAX[kind]) throw fail(413, `the ${name} must be ${IMAGE_MAX[kind] / 1024} KB or smaller`);
+      type = sniffImage(bytes);
+      if (!type) throw bad(`the ${name} must be a PNG, JPEG or WebP image`);
+    }
+    const at = new Date(now());
+    return db.tx(async (t) => {
+      const q = (text, params) => t.query(text, params);
+      const own = (await q(`SELECT id FROM client_campaigns WHERE id = $1 AND client_id = $2 FOR UPDATE`, [id, c.id])).rows[0];
+      if (!own) throw fail(404, 'campaign not found');
+      if (bytes) {
+        await q(`INSERT INTO campaign_images (campaign_id, kind, bytes, type, at) VALUES ($1, $2, $3, $4, $5)
+                 ON CONFLICT (campaign_id, kind) DO UPDATE SET bytes = EXCLUDED.bytes, type = EXCLUDED.type, at = EXCLUDED.at`, [id, kind, bytes, type, at]);
+      } else {
+        await q('DELETE FROM campaign_images WHERE campaign_id = $1 AND kind = $2', [id, kind]);
+      }
+      const r = await q(
+        `UPDATE client_campaigns SET images = CASE WHEN $3::jsonb IS NULL THEN images - $2 ELSE jsonb_set(images, ARRAY[$2], $3::jsonb) END, updated_at = $4
+         WHERE id = $1 RETURNING ${COLS}`,
+        [id, kind, bytes ? JSON.stringify({ type, at: at.toISOString() }) : null, at]);
+      return publicCampaign(r.rows[0]);
+    });
+  }
+
+  async function image(id, kind) {
+    const r = (await db.query('SELECT bytes, type FROM campaign_images WHERE campaign_id = $1 AND kind = $2', [id, kind])).rows[0];
+    if (!r) throw fail(404, 'no image');
+    return { bytes: r.bytes, type: r.type };
+  }
+
   async function logo(id) {
     const r = (await db.query('SELECT logo, logo_type FROM client_campaigns WHERE id = $1', [id])).rows[0];
     if (!r || !r.logo_type) throw fail(404, 'no logo');
@@ -456,6 +508,7 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
       texts: s.texts || { en: {}, ar: {} },
       termsUrl: s.termsUrl || { en: '', ar: '' },
       logo: logoPath(r),
+      images: imagePaths(r),
     };
   }
 
@@ -601,6 +654,10 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
     if (one && one[2] === '/pause' && m === 'POST') return [200, await pauseCampaign(req, one[1], true)];
     if (one && one[2] === '/resume' && m === 'POST') return [200, await pauseCampaign(req, one[1], false)];
     if (one && one[2] === '/pending' && m === 'DELETE') return [200, await withdrawPending(req, one[1])];
+    const im = p.match(/^\/image\/(cc_[a-z0-9]{12})\/(background|cover|gift)$/);
+    if (im && m === 'GET') { const i = await image(im[1], im[2]); return [200, i.bytes, i.type]; }
+    const iu = p.match(/^\/client\/campaigns\/(cc_[a-z0-9]{12})\/image\/(background|cover|gift)$/);
+    if (iu && m === 'PUT') return [200, await saveImage(req, iu[1], iu[2], await readBody(IMAGE_BODY))];
     const lu = p.match(/^\/client\/campaigns\/(cc_[a-z0-9]{12})\/logo$/);
     if (lu && m === 'PUT') return [200, await saveLogo(req, lu[1], await readBody(LOGO_BODY))];
     return null;

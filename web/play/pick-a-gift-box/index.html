@@ -13,6 +13,9 @@
 *{box-sizing:border-box}
 html,body{margin:0}
 body{font-family:Inter,system-ui,sans-serif;line-height:1.4;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center}
+/* A campaign's background image, behind the page; the top bar gets a card behind it so it stays readable. */
+body.bg-img::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--bg-img) center/cover no-repeat}
+body.bg-img header{background:var(--surface);border-radius:0 0 var(--r-lg) var(--r-lg);box-shadow:var(--sh-card);margin-bottom:12px}
 html[lang=ar] body{font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;line-height:1.6}
 header{width:100%;max-width:480px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:16px}
 .logo{font-weight:700;color:var(--primary-text,var(--primary));font-size:20px;display:block;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
@@ -52,6 +55,9 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border:1px solid var(--
 .box.open .lid{transform:translateY(-22px) rotate(-14deg)}
 .box.open .rib{opacity:.2}
 .box.dim{opacity:.45}
+/* A brand picture on the boxes replaces the drawn lid and ribbon; the chosen box still lifts and the others dim. */
+.box.pic .lid,.box.pic .rib{display:none}
+.box.pic.open{transform:translateY(-10px) rotate(-6deg)}
 .gift{min-height:32px;font-weight:700;color:var(--primary-text,var(--primary));font-size:20px;margin-block-end:8px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}.card{animation:fade 300ms linear}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
@@ -320,10 +326,10 @@ const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait=ms=>new Promise(r=>setTimeout(r,reduced()?Math.min(ms,50):ms));
 /* END MODULE 3 */
 /* MODULE 4 games/pick-a-gift-box (rules + mechanic; Soft Studio skin) */
-const GiftRules={boxes:3,colors:["#FF8FAB","#6C5CE7","#7FD1C7"],openMs:900};
+const GiftRules={boxes:3,colors:["#FF8FAB","#6C5CE7","#7FD1C7"],openMs:900,image:""};
 const Game={screen(card,ctx){
 const t=ctx.t;
-let html="";for(let i=0;i<GiftRules.boxes;i++)html+=`<button class="pick box" type="button" aria-pressed="false" aria-label="${t("box").replace("{n}",i+1)}" style="background:${GiftRules.colors[i%3]}"><span class="lid"></span><span class="rib"></span></button>`;
+let html="";for(let i=0;i<GiftRules.boxes;i++)html+=`<button class="pick box${GiftRules.image?" pic":""}" type="button" aria-pressed="false" aria-label="${t("box").replace("{n}",i+1)}" style="background:${GiftRules.image?`${GiftRules.colors[i%3]} url('${GiftRules.image}') center/cover no-repeat`:GiftRules.colors[i%3]}"><span class="lid"></span><span class="rib"></span></button>`;
 const d=card(`<h1>${t("playTitle")}</h1><p>${t("playSub")}</p><div class="boxes">${html}</div><div class="gift" aria-live="polite"></div><button class="btn" id="open" type="button" disabled>${t("open")}</button><p class="small" id="hint">${t("pickFirst")}</p><p class="err" role="alert"></p>`);
 const boxes=[...d.querySelectorAll(".box")],btn=d.querySelector("#open"),er=d.querySelector(".err"),gift=d.querySelector(".gift"),hint=d.querySelector("#hint");
 let sel=-1,locked=false;
@@ -448,6 +454,7 @@ st.setProperty("--on-primary",ink(P));
 {let T=P,k=0;const cr=h=>(1.05)/(lum(h)+.05);while(cr(T)<4.5&&k<10){k+=1;T=mix(P,"#2D2A32",k/10)}st.setProperty("--primary-text",T)}
 if(B&&lum(B)>=.5)st.setProperty("--bg",B);
 return{P,S,mix,ink}}
+function skinImages(url){GiftRules.image=url("gift")}
 function skinGame({P,S,mix}){GiftRules.colors=[S,P,mix(P,S,.5)]}
 function applySetup(p){
 const clean=v=>String(v||"").replace(/[<>&"]/g,"").slice(0,60);
@@ -476,6 +483,10 @@ for(const l of ["en","ar"]){const o=TX[l]||{};for(const k of Object.keys(TEXT_LI
 {const tu=p.termsUrl||{},tl={};for(const l of ["en","ar"]){const u=String(tu[l]||"");if(/^https:\/\/[^\s<>"]{4,300}$/.test(u))tl[l]=u}
 if(Object.keys(tl).length)CONFIG.legal=Object.assign({},CONFIG.legal,{termsUrl:Object.assign({},(CONFIG.legal||{}).termsUrl,tl)})}
 skinGame(brandTheme(p.brand||{}));
+/* Campaign images, from the API: a page background (every game), the scratch cover and the gift box picture. */
+{const im=p.images||{},url=k=>typeof im[k]==="string"&&new RegExp("^/image/cc_[a-z0-9]{12}/"+k+"\\?v=\\d+$").test(im[k])?CONFIG.api+im[k]:"";
+const bg=url("background");if(bg){document.body.classList.add("bg-img");document.documentElement.style.setProperty("--bg-img",'url("'+bg+'")')}
+skinImages(url)}
 /* The logo, from the API, in place of the brand name (which becomes its alt text); the name comes back if the logo fails. */
 if(typeof p.logo==="string"&&/^\/logo\/cc_[a-z0-9]{12}\?v=\d+$/.test(p.logo)){const b=document.getElementById("brand"),img=document.createElement("img");img.src=CONFIG.api+p.logo;img.alt=CONFIG.brand.name;img.id="brand-logo";img.style.cssText="display:block;height:32px;max-width:160px;object-fit:contain;object-position:inline-start";img.onerror=()=>{img.remove();b.textContent=CONFIG.brand.name};b.textContent="";b.append(img)}
 return prizes}

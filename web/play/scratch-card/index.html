@@ -13,6 +13,9 @@
 *{box-sizing:border-box}
 html,body{margin:0}
 body{font-family:Inter,system-ui,sans-serif;line-height:1.4;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center}
+/* A campaign's background image, behind the page; the top bar gets a card behind it so it stays readable. */
+body.bg-img::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--bg-img) center/cover no-repeat}
+body.bg-img header{background:var(--surface);border-radius:0 0 var(--r-lg) var(--r-lg);box-shadow:var(--sh-card);margin-bottom:12px}
 html[lang=ar] body{font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;line-height:1.6}
 header{width:100%;max-width:480px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:16px}
 .logo{font-weight:700;color:var(--primary-text,var(--primary));font-size:20px;display:block;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
@@ -328,8 +331,10 @@ const r=cv.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
 cv.width=Math.max(1,Math.round(r.width*dpr));cv.height=Math.max(1,Math.round(r.height*dpr));
 const g=cv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);
 g.fillStyle=ScratchSkin.cover;g.fillRect(0,0,r.width,r.height);
+/* The brand's cover image fills the card (cropped to fit) over the colour, so a see-through image still hides the prize. */
+const im=ScratchSkin.image;if(im){const k=Math.max(r.width/im.naturalWidth,r.height/im.naturalHeight),w=im.naturalWidth*k,h=im.naturalHeight*k;g.drawImage(im,(r.width-w)/2,(r.height-h)/2,w,h)}else{
 g.strokeStyle=ScratchSkin.stripe;g.lineWidth=6;
-for(let x=-r.height;x<r.width+r.height;x+=17){g.beginPath();g.moveTo(x,0);g.lineTo(x+r.height,r.height);g.stroke()}
+for(let x=-r.height;x<r.width+r.height;x+=17){g.beginPath();g.moveTo(x,0);g.lineTo(x+r.height,r.height);g.stroke()}}
 g.globalCompositeOperation="destination-out";g.lineCap="round";g.lineJoin="round";g.lineWidth=ScratchRules.brush*2}
 function measure(){
 const g=cv.getContext("2d"),w=cv.width,h=cv.height,data=g.getImageData(0,0,w,h).data,s=ScratchRules.sampleStep;
@@ -353,6 +358,7 @@ function load(){
 er.textContent="";
 ctx.draw().then(r=>{res=r;prize.textContent=labelOf(r.prizeId);paint();ready=true;all.disabled=false;setPct(0)})
 .catch(()=>{ctx.fail();er.innerHTML="";const b=document.createElement("button");b.className="btn ghost";b.type="button";b.textContent=t("retry");b.onclick=()=>{b.remove();load()};er.textContent=t("errServer");er.after(b)})}
+ScratchSkin.repaint=()=>{if(!moves&&!done&&d.isConnected)paint()};
 requestAnimationFrame(()=>{paint();load()});
 return d}};
 /* END MODULE 4 */
@@ -449,7 +455,7 @@ bar.querySelector("span").textContent=tx.bar;bar.querySelector("button").textCon
 /* Loads the client's setup, puts it in place of the demo campaign, then starts the game. */
 /* Applies a client's setup (GET /preview/:id or GET /campaign/:id) to this page: languages, brand,
    colours, intro text, logo and prize names. Returns the prizes, with their chances for the preview. */
-const ScratchSkin={cover:"#DDD7E6",stripe:"#CFC8DA"};
+const ScratchSkin={cover:"#DDD7E6",stripe:"#CFC8DA",image:null,repaint:null};
 /* The brand's colours everywhere: readable text on the main colour, an optional light page background,
    and the game's own pieces (wheel slices, scratch cover, gift boxes) from the two brand colours. */
 const TEXT_LIMITS={start:24,formTitle:40,formSub:120,next:24,won:40,lost:40,lostSub:120,thanks:40,thanksWon:160,thanksLost:160,marketing:120};
@@ -466,7 +472,13 @@ st.setProperty("--on-primary",ink(P));
 {let T=P,k=0;const cr=h=>(1.05)/(lum(h)+.05);while(cr(T)<4.5&&k<10){k+=1;T=mix(P,"#2D2A32",k/10)}st.setProperty("--primary-text",T)}
 if(B&&lum(B)>=.5)st.setProperty("--bg",B);
 return{P,S,mix,ink}}
-function skinGame({P,mix}){ScratchSkin.cover=mix(P,"#FFFFFF",.78);ScratchSkin.stripe=mix(P,"#FFFFFF",.62)}
+/* The cover image is loaded first, with CORS, so the scratched share can still be measured from the canvas;
+   if it cannot load, the coloured cover stays. A card not scratched yet is repainted when it arrives. */
+function skinImages(url){const u=url("cover");if(!u)return;const im=new Image();im.crossOrigin="anonymous";
+im.onload=()=>{ScratchSkin.image=im;if(ScratchSkin.repaint)ScratchSkin.repaint()};im.src=u}
+function skinGame({P,mix}){ScratchSkin.cover=mix(P,"#FFFFFF",.78);ScratchSkin.stripe=mix(P,"#FFFFFF",.62);
+/* A client's card is in their colour or picture, not silver. */
+TEXT.en.playSub="Scratch the card to reveal your prize";TEXT.ar.playSub="خربش البطاقة لتكشف جائزتك"}
 function applySetup(p){
 const clean=v=>String(v||"").replace(/[<>&"]/g,"").slice(0,60);
 const lab=n=>({en:clean(n.en||n.ar),ar:clean(n.ar||n.en)});
@@ -494,6 +506,10 @@ for(const l of ["en","ar"]){const o=TX[l]||{};for(const k of Object.keys(TEXT_LI
 {const tu=p.termsUrl||{},tl={};for(const l of ["en","ar"]){const u=String(tu[l]||"");if(/^https:\/\/[^\s<>"]{4,300}$/.test(u))tl[l]=u}
 if(Object.keys(tl).length)CONFIG.legal=Object.assign({},CONFIG.legal,{termsUrl:Object.assign({},(CONFIG.legal||{}).termsUrl,tl)})}
 skinGame(brandTheme(p.brand||{}));
+/* Campaign images, from the API: a page background (every game), the scratch cover and the gift box picture. */
+{const im=p.images||{},url=k=>typeof im[k]==="string"&&new RegExp("^/image/cc_[a-z0-9]{12}/"+k+"\\?v=\\d+$").test(im[k])?CONFIG.api+im[k]:"";
+const bg=url("background");if(bg){document.body.classList.add("bg-img");document.documentElement.style.setProperty("--bg-img",'url("'+bg+'")')}
+skinImages(url)}
 /* The logo, from the API, in place of the brand name (which becomes its alt text); the name comes back if the logo fails. */
 if(typeof p.logo==="string"&&/^\/logo\/cc_[a-z0-9]{12}\?v=\d+$/.test(p.logo)){const b=document.getElementById("brand"),img=document.createElement("img");img.src=CONFIG.api+p.logo;img.alt=CONFIG.brand.name;img.id="brand-logo";img.style.cssText="display:block;height:32px;max-width:160px;object-fit:contain;object-position:inline-start";img.onerror=()=>{img.remove();b.textContent=CONFIG.brand.name};b.textContent="";b.append(img)}
 return prizes}

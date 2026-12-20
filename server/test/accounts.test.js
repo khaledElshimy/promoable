@@ -227,12 +227,12 @@ test('preview: public brand, game and prizes of a draft, without the client\'s d
     id, gameId: 'scratch-card', locales: ['en', 'ar'],
     brand: { name: 'Brand Co', color: '#FF7A6B', accent: '#2B2340', background: '' },
     prizes: [
-      { id: 'p1', name: { en: 'Free coffee', ar: 'قهوة مجانية' }, chance: 10, dailyCap: 50 },
-      { id: 'p2', name: { en: '20% off', ar: 'خصم ٢٠٪' }, chance: 25.5, dailyCap: 200 },
+      { id: 'p1', name: { en: 'Free coffee', ar: 'قهوة مجانية' }, chance: 10, dailyCap: 50, image: '' },
+      { id: 'p2', name: { en: '20% off', ar: 'خصم ٢٠٪' }, chance: 25.5, dailyCap: 200, image: '' },
     ],
     intro: { title: { en: '', ar: '' }, text: { en: '', ar: '' } },
     texts: { en: {}, ar: {} }, termsUrl: { en: '', ar: '' },
-    logo: null, images: {},
+    logo: null, images: {}, settings: {}, noPrize: true,
   }, 'company name and default colours fill in; a prize without a chance is left out; no notes or email');
   assert.equal((await call('GET', '/preview/cc_aaaaaaaaaaaa')).status, 404);
   assert.equal((await call('GET', '/preview/cc_SHORT')).status, 404, 'malformed id');

@@ -219,3 +219,18 @@ footer a{color:var(--mute);margin-inline-start:18px}
 .results-box details.dev{margin-top:8px}
 .results-box details.dev summary{cursor:pointer;font-weight:600}
 .results-box pre{background:#F6F4F9;border-radius:8px;padding:10px 12px;font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word;overflow:auto}
+/* Each game's own look (Game step) and prize pictures (Prizes step). */
+.f select{width:100%;border:0;background:transparent;font:inherit;color:var(--ink);outline:none}
+.f input[type=range]{accent-color:var(--mint)}
+.color .link{flex:none;margin:0;padding:0;font-size:13px;white-space:nowrap}
+.look{margin:4px 0 12px}
+.look h4{margin:14px 0 6px;font-size:15px}
+.look-title{margin-top:18px}
+.logo-img.img-card{width:96px;height:64px;max-width:none;object-fit:cover;padding:0}
+.logo-img.img-back{width:50px;height:70px;max-width:none;object-fit:cover;padding:0}
+.logo-img.prize-img{width:56px;height:56px;max-width:none;object-fit:contain;padding:4px}
+.logo-img.xs{display:inline-block;vertical-align:middle;height:28px;width:28px;padding:2px;margin-inline-end:6px}
+.logo-img.sm.img-card{height:40px;width:auto;aspect-ratio:3/2}
+.logo-img.sm.img-back{height:40px;width:auto;aspect-ratio:5/7}
+.f span.color{display:flex;margin-bottom:0}
+.f span.color input:not([type=color]){flex:1;min-width:0}

@@ -46,6 +46,23 @@ const luminance = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 
   .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
   .reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
 const NOT_LAUNCHED = ['draft', 'submitted', 'changes_requested'];
+// Each game's own look, set per game in setup.gameSettings (all optional; empty means the game's default).
+// Like the brand, these change a live game at once. The same names and values are in each game page (applySettings).
+const SIZES = ['small', 'medium', 'large'];
+const GAME_SETTINGS = {
+  'spin-the-wheel': { colors: 8, noneColor: 'color', spin: ['short', 'normal', 'long'], logoCenter: 'bool', rim: 'color' },
+  'scratch-card': { cover: 'color', coverText: 30, reveal: [30, 80], coin: SIZES, card: 'color' },
+  'card-flip': { cards: [3, 6, 9], back: 'color', front: 'color', speed: ['quick', 'normal', 'slow'] },
+  'pick-a-gift-box': { boxes: [2, 6], colors: 6, effect: ['lid', 'shake', 'pop'], size: SIZES },
+};
+// A prize's own key (6 letters and digits) names its picture, so the picture stays with the prize when others are removed.
+const PRIZE_KEY = /^[a-z0-9]{6}$/;
+// Prizes compared without their keys: a key alone is not a change for the team to review.
+const playOf = (setup) => {
+  const p = pick(setup, PLAY_KEYS);
+  if (Array.isArray(p.prizes)) p.prizes = p.prizes.map((x) => { const { key, ...rest } = x || {}; return rest; });
+  return p;
+};
 const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
 // Equal values, whatever the key order (Postgres jsonb stores keys in its own order).
 const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
@@ -177,8 +194,16 @@ function cleanSetup(s, { complete = false, today = null } = {}) {
     for (const l of out.locales) need(name[l].length >= 2, `prize ${i + 1} needs a name in ${l === 'ar' ? 'Arabic' : 'English'}`);
     need(chance != null, `prize ${i + 1} needs a chance`);
     need(dailyCap != null, `prize ${i + 1} needs prizes per day`);
-    return { name, chance, dailyCap };
+    const out1 = { name, chance, dailyCap };
+    if (p.key != null && p.key !== '') {
+      if (typeof p.key !== 'string' || !PRIZE_KEY.test(p.key)) throw bad(`prize ${i + 1} is not valid`);
+      out1.key = p.key;
+    }
+    return out1;
   });
+  const keys = out.prizes.map((p) => p.key).filter(Boolean);
+  if (new Set(keys).size !== keys.length) throw bad('two prizes have the same key');
+  if (out.game === 'spin-the-wheel' && out.prizes.length) need(out.prizes.length >= 2, 'the wheel needs at least 2 prizes, one per slice');
   need(out.prizes.length, 'add at least one prize');
   const total = out.prizes.reduce((a, p) => a + (p.chance || 0), 0);
   if (total > 100 + 1e-9) throw bad('the chances add up to more than 100%');
@@ -195,14 +220,50 @@ function cleanSetup(s, { complete = false, today = null } = {}) {
   if (complete && today && out.endDate < today) throw bad('the end date has already passed');
 
   out.notes = opt(s.notes, 1000, 'notes must be up to 1000 characters');
+
+  // Each game's look (GAME_SETTINGS), kept for every game so switching back keeps it.
+  const gs = s.gameSettings;
+  if (gs != null) {
+    if (typeof gs !== 'object' || Array.isArray(gs)) throw bad('game settings must be an object');
+    const all = {};
+    for (const [game, v] of Object.entries(gs)) {
+      const spec = GAME_SETTINGS[game];
+      if (!spec) throw bad('unknown game in the game settings');
+      if (!v || typeof v !== 'object' || Array.isArray(v)) throw bad('game settings must be an object');
+      const o = {};
+      for (const [k, x] of Object.entries(v)) {
+        const rule = spec[k];
+        if (rule === undefined) throw bad(`unknown game setting: ${k}`);
+        if (x == null || x === '') continue;
+        const m = `the ${k} setting is not valid`;
+        if (rule === 'color') o[k] = color(x, `the ${k} setting must be a color like #FF7A6B`);
+        else if (rule === 'bool') { if (typeof x !== 'boolean') throw bad(m); o[k] = x; }
+        else if (typeof rule === 'number' && k === 'coverText') { o[k] = per(x, rule, 'the cover text'); if (!o[k].en && !o[k].ar) delete o[k]; }
+        else if (typeof rule === 'number') {
+          if (!Array.isArray(x) || x.length > rule) throw bad(`up to ${rule} colors in ${k}`);
+          o[k] = x.map((c) => color(c, `the ${k} colors must look like #FF7A6B`));
+          if (!o[k].some(Boolean)) delete o[k];
+        } else if (rule.length === 2 && typeof rule[0] === 'number') {
+          if (!Number.isInteger(x) || x < rule[0] || x > rule[1]) throw bad(`${k} must be a whole number from ${rule[0]} to ${rule[1]}`);
+          o[k] = x;
+        } else if (!rule.includes(x)) throw bad(m);
+        else o[k] = x;
+      }
+      if (Object.keys(o).length) all[game] = o;
+    }
+    out.gameSettings = all;
+  }
   return out;
 }
 
 const LOGO_MAX = 300 * 1024;
 const LOGO_BODY = 420 * 1024; // the base64 of 300 KB plus room for the JSON around it
 // Other campaign images, by kind: the most bytes each may have.
-const IMAGE_MAX = { background: 600 * 1024, cover: 300 * 1024, gift: 300 * 1024 };
-const IMAGE_NAME = { background: 'background image', cover: 'scratch cover', gift: 'gift box picture' };
+// prize-<key> is one prize's picture, shown next to its name.
+const IMAGE_MAX = { background: 600 * 1024, cover: 300 * 1024, gift: 300 * 1024, back: 300 * 1024, card: 300 * 1024, prize: 200 * 1024 };
+const IMAGE_NAME = { background: 'background image', cover: 'scratch cover', gift: 'gift box picture', back: 'card back picture', card: 'scratch card background', prize: 'prize picture' };
+const IMAGE_KIND = /^(background|cover|gift|back|card|prize-[a-z0-9]{6})$/;
+const kindOf = (kind) => (kind.startsWith('prize-') ? 'prize' : kind);
 const IMAGE_BODY = 840 * 1024; // the base64 of 600 KB plus room for the JSON around it
 
 // The image type from its first bytes, so a file is never served as something it is not.
@@ -243,9 +304,8 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
   // Each saved image's public path, with its time so a new image gets a new link: { cover: '/image/…?v=…' }.
   const imagePaths = (c) => {
     const out = {};
-    for (const k of Object.keys(IMAGE_MAX)) {
-      const i = c.images && c.images[k];
-      if (i && i.at) out[k] = `/image/${c.id}/${k}?v=${new Date(i.at).getTime()}`;
+    for (const [k, i] of Object.entries(c.images || {})) {
+      if (IMAGE_KIND.test(k) && i && i.at) out[k] = `/image/${c.id}/${k}?v=${new Date(i.at).getTime()}`;
     }
     return out;
   };
@@ -373,9 +433,10 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
     }
     const next = cleanSetup(body.setup, { complete: true });
     const play = pick(next, PLAY_KEYS), curPlay = pick(cur.setup, PLAY_KEYS);
-    const pending = same(play, curPlay) ? null : play;
+    const pending = same(playOf(next), playOf(cur.setup)) ? null : play;
     if (pending) cleanSetup(next, { complete: true, today: cairoDate(now()) }); // new dates must not be over already
-    const setup = Object.assign({}, next, curPlay);
+    // Unchanged play settings keep any new prize keys (a key is only the name of the prize's picture).
+    const setup = Object.assign({}, next, pending ? curPlay : play);
     const pendingAt = !pending ? null : same(pending, cur.pending) ? cur.pending_at : t;
     const r = await db.query(
       `UPDATE client_campaigns SET setup = $3, pending = $4, pending_at = $5,
@@ -452,21 +513,31 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
   // Like the logo, it shows on a live game at once. null removes it.
   async function saveImage(req, id, kind, body) {
     const c = await clientOf(req);
-    const name = IMAGE_NAME[kind];
+    const name = IMAGE_NAME[kindOf(kind)], max = IMAGE_MAX[kindOf(kind)];
     let bytes = null, type = null;
     if (body.dataUrl != null) {
       const m = typeof body.dataUrl === 'string' && body.dataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
       if (!m) throw bad(`the ${name} must be a PNG, JPEG or WebP image`);
       bytes = Buffer.from(m[2], 'base64');
-      if (bytes.length > IMAGE_MAX[kind]) throw fail(413, `the ${name} must be ${IMAGE_MAX[kind] / 1024} KB or smaller`);
+      if (bytes.length > max) throw fail(413, `the ${name} must be ${max / 1024} KB or smaller`);
       type = sniffImage(bytes);
       if (!type) throw bad(`the ${name} must be a PNG, JPEG or WebP image`);
     }
     const at = new Date(now());
     return db.tx(async (t) => {
       const q = (text, params) => t.query(text, params);
-      const own = (await q(`SELECT id FROM client_campaigns WHERE id = $1 AND client_id = $2 FOR UPDATE`, [id, c.id])).rows[0];
+      const own = (await q(`SELECT id, setup, pending, images FROM client_campaigns WHERE id = $1 AND client_id = $2 FOR UPDATE`, [id, c.id])).rows[0];
       if (!own) throw fail(404, 'campaign not found');
+      if (kind.startsWith('prize-')) {
+        // Only for a saved prize; pictures of prizes no longer in the setup (or waiting for review) go.
+        const keys = new Set([].concat((own.setup && own.setup.prizes) || [], (own.pending && own.pending.prizes) || []).map((p) => p && p.key).filter(Boolean));
+        if (bytes && !keys.has(kind.slice(6))) throw fail(409, 'save the prize first, then add its picture');
+        const stale = Object.keys(own.images || {}).filter((k) => k.startsWith('prize-') && !keys.has(k.slice(6)));
+        if (stale.length) {
+          await q('DELETE FROM campaign_images WHERE campaign_id = $1 AND kind = ANY($2)', [id, stale]);
+          await q('UPDATE client_campaigns SET images = images - $2::text[] WHERE id = $1', [id, stale]);
+        }
+      }
       if (bytes) {
         await q(`INSERT INTO campaign_images (campaign_id, kind, bytes, type, at) VALUES ($1, $2, $3, $4, $5)
                  ON CONFLICT (campaign_id, kind) DO UPDATE SET bytes = EXCLUDED.bytes, type = EXCLUDED.type, at = EXCLUDED.at`, [id, kind, bytes, type, at]);
@@ -499,19 +570,23 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
     const s = r.setup || {};
     const b = s.brand || {};
     const locales = Array.isArray(s.locales) && s.locales.length ? s.locales : ['en'];
+    const paths = imagePaths(r);
     const prizes = (Array.isArray(s.prizes) ? s.prizes : [])
       .filter((p) => p && p.name && (p.name.en || p.name.ar) && p.chance > 0)
-      .map((p, i) => ({ id: 'p' + (i + 1), name: { en: p.name.en || '', ar: p.name.ar || '' }, chance: p.chance, dailyCap: p.dailyCap || 1000 }));
+      .map((p, i) => ({ id: 'p' + (i + 1), name: { en: p.name.en || '', ar: p.name.ar || '' }, chance: p.chance, dailyCap: p.dailyCap || 1000, image: (p.key && paths['prize-' + p.key]) || '' }));
     if (!GAMES.includes(s.game) || !prizes.length) return null;
     return {
       id: r.id, gameId: s.game, locales,
       brand: { name: b.name || r.company.slice(0, 60).replace(/[<>]/g, ''), color: b.color || '#FF7A6B', accent: b.accent || '#2B2340', background: b.background || '' },
       prizes,
+      // Whether a play can end with no prize (chances under 100%): the wheel then has a "try again" slice.
+      noPrize: prizes.reduce((a, p) => a + p.chance, 0) < 100 - 1e-9,
       intro: s.intro || { title: { en: '', ar: '' }, text: { en: '', ar: '' } },
       texts: s.texts || { en: {}, ar: {} },
       termsUrl: s.termsUrl || { en: '', ar: '' },
       logo: logoPath(r),
-      images: imagePaths(r),
+      images: Object.fromEntries(Object.entries(paths).filter(([k]) => !k.startsWith('prize-'))),
+      settings: (s.gameSettings && s.gameSettings[s.game]) || {},
     };
   }
 
@@ -539,7 +614,7 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
     const p = shape(r);
     if (!p) throw fail(409, 'not live');
     return Object.assign(p, {
-      prizes: p.prizes.map((x) => ({ id: x.id, name: x.name })),
+      prizes: p.prizes.map((x) => ({ id: x.id, name: x.name, image: x.image })),
       termsVersion: PE.TERMS_VERSION, startDate: r.setup.startDate, endDate: r.setup.endDate, state: stateOf(r.setup),
     });
   }
@@ -677,9 +752,9 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
     if (one && one[2] === '/pause' && m === 'POST') return [200, await pauseCampaign(req, one[1], true)];
     if (one && one[2] === '/resume' && m === 'POST') return [200, await pauseCampaign(req, one[1], false)];
     if (one && one[2] === '/pending' && m === 'DELETE') return [200, await withdrawPending(req, one[1])];
-    const im = p.match(/^\/image\/(cc_[a-z0-9]{12})\/(background|cover|gift)$/);
+    const im = p.match(/^\/image\/(cc_[a-z0-9]{12})\/(background|cover|gift|back|card|prize-[a-z0-9]{6})$/);
     if (im && m === 'GET') { const i = await image(im[1], im[2]); return [200, i.bytes, i.type]; }
-    const iu = p.match(/^\/client\/campaigns\/(cc_[a-z0-9]{12})\/image\/(background|cover|gift)$/);
+    const iu = p.match(/^\/client\/campaigns\/(cc_[a-z0-9]{12})\/image\/(background|cover|gift|back|card|prize-[a-z0-9]{6})$/);
     if (iu && m === 'PUT') return [200, await saveImage(req, iu[1], iu[2], await readBody(IMAGE_BODY))];
     const lu = p.match(/^\/client\/campaigns\/(cc_[a-z0-9]{12})\/logo$/);
     if (lu && m === 'PUT') return [200, await saveLogo(req, lu[1], await readBody(LOGO_BODY))];

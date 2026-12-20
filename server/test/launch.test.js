@@ -306,6 +306,81 @@ test('images: a background, a scratch cover and a gift box picture; checked, pub
   assert.equal((await call('GET', '/me', undefined, { token })).body.campaigns[0].images.cover, undefined);
 });
 
+test('prize pictures: one per prize by its key, on a live game at once; a key alone is not a change to review', { skip }, async () => {
+  const { token, id } = await launched();
+  const get = async () => (await call('GET', `/client/campaigns/${id}`, undefined, { token })).body;
+  const save = (setup) => call('PUT', `/client/campaigns/${id}`, { setup }, { token });
+  const put = (kind, body) => call('PUT', `/client/campaigns/${id}/image/${kind}`, body, { token });
+
+  // Before its prize is saved with that key, a picture is refused.
+  assert.deepEqual([(await put('prize-abc123', { dataUrl: dataUrl('image/png', PNG) })).status], [409]);
+
+  // Adding keys to the live prizes changes nothing players get, so nothing waits for the team.
+  const cur = (await get()).setup;
+  const keyed = Object.assign(clone(cur), { prizes: cur.prizes.map((p, i) => Object.assign({}, p, { key: 'abc12' + i })) });
+  const r1 = await save(keyed);
+  assert.equal(r1.status, 200, JSON.stringify(r1.body));
+  assert.equal(r1.body.pending, null);
+  assert.deepEqual(r1.body.setup.prizes.map((p) => p.key), keyed.prizes.map((p) => p.key));
+
+  const up = await put('prize-abc120', { dataUrl: dataUrl('image/png', PNG) });
+  assert.equal(up.status, 200, JSON.stringify(up.body));
+  const live = (await call('GET', `/campaign/${id}`)).body;
+  assert.match(live.prizes[0].image, new RegExp(`^/image/${id}/prize-abc120\\?v=\\d+$`));
+  assert.equal(live.images['prize-abc120'], undefined, 'prize pictures go with their prize');
+  assert.equal((await fetch(base + `/image/${id}/prize-abc120`)).status, 200);
+  assert.equal((await put('prize-abc120', { dataUrl: dataUrl('image/png', Buffer.concat([PNG, Buffer.alloc(200 * 1024)])) })).body.error, 'the prize picture must be 200 KB or smaller');
+
+  // Bad or repeated keys are refused.
+  const bad = clone(keyed); bad.prizes[0].key = 'NOPE!';
+  assert.equal((await save(bad)).status, 400);
+  if (keyed.prizes.length > 1) { const twice = clone(keyed); twice.prizes[1].key = twice.prizes[0].key; assert.equal((await save(twice)).body.error, 'two prizes have the same key'); }
+
+  // A removed prize's picture goes at the next picture upload.
+  const fewer = clone(keyed); fewer.prizes = fewer.prizes.slice(1).concat({ name: { en: 'Free cake', ar: 'كيكة مجانية' }, chance: 5, dailyCap: 10, key: 'cake01' });
+  assert.ok((await save(fewer)).body.pending, 'a different prize list waits for the team');
+  const cake = await put('prize-cake01', { dataUrl: dataUrl('image/png', PNG) });
+  assert.equal(cake.status, 200, 'a prize waiting for review may have its picture');
+  assert.ok(cake.body.images['prize-abc120'], 'still a live prize until the team approves');
+});
+
+test('game settings: each game keeps its own look, checked, and a live game shows them at once', { skip }, async () => {
+  const { token, id } = await launched();
+  const cur = (await call('GET', `/client/campaigns/${id}`, undefined, { token })).body.setup;
+  const save = (gameSettings) => call('PUT', `/client/campaigns/${id}`, { setup: Object.assign(clone(cur), { gameSettings }) }, { token });
+  const good = {
+    'scratch-card': { cover: '#112233', coverText: { en: 'Scratch here', ar: 'خربش هنا' }, reveal: 40, coin: 'large', card: '#ffeedd' },
+    'spin-the-wheel': { colors: ['#FF0000', '', '#00FF00'], noneColor: '#CCCCCC', spin: 'long', logoCenter: true, rim: '#222222' },
+    'card-flip': { cards: 9, back: '#000000', front: '#FFFFFF', speed: 'slow' },
+    'pick-a-gift-box': { boxes: 5, colors: ['#AA0000'], effect: 'shake', size: 'small' },
+  };
+  const r = await save(good);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.pending, null, 'look only: not held for review');
+  assert.equal(r.body.setup.gameSettings['scratch-card'].card, '#FFEEDD');
+  assert.deepEqual(r.body.setup.gameSettings['spin-the-wheel'].colors, ['#FF0000', '', '#00FF00']);
+  const live = (await call('GET', `/campaign/${id}`)).body;
+  assert.deepEqual(live.settings, { cover: '#112233', coverText: { en: 'Scratch here', ar: 'خربش هنا' }, reveal: 40, coin: 'large', card: '#FFEEDD' }, 'only this game\'s settings');
+
+  for (const [gs, error] of [
+    [{ 'scratch-card': { reveal: 90 } }, 'reveal must be a whole number from 30 to 80'],
+    [{ 'scratch-card': { coin: 'huge' } }, 'the coin setting is not valid'],
+    [{ 'card-flip': { cards: 4 } }, 'the cards setting is not valid'],
+    [{ 'pick-a-gift-box': { boxes: 7 } }, 'boxes must be a whole number from 2 to 6'],
+    [{ 'spin-the-wheel': { colors: Array(9).fill('#FFFFFF') } }, 'up to 8 colors in colors'],
+    [{ 'spin-the-wheel': { rim: 'red' } }, 'the rim setting must be a color like #FF7A6B'],
+    [{ 'spin-the-wheel': { logoCenter: 'yes' } }, 'the logoCenter setting is not valid'],
+    [{ 'card-flip': { glow: true } }, 'unknown game setting: glow'],
+    [{ tetris: {} }, 'unknown game in the game settings'],
+    [{ 'scratch-card': { coverText: { en: '<b>' } } }, 'the cover text cannot contain < or >'],
+  ]) assert.deepEqual([(await save(gs)).body.error], [error], JSON.stringify(gs));
+
+  // The wheel has one slice per prize: at least 2.
+  const one = Object.assign(clone(cur), { game: 'spin-the-wheel', prizes: cur.prizes.slice(0, 1) });
+  const c2 = (await call('POST', '/client/campaigns', { setup: one }, { token })).body.id;
+  assert.equal((await call('POST', `/client/campaigns/${c2}/launch`, {}, { token })).body.error, 'the wheel needs at least 2 prizes, one per slice');
+});
+
 test('one game link per client and game: ?client=<client id>&game=<game id> opens their campaign of that game', { skip }, async () => {
   const { token, id } = await launched();
   const pub = (await call('GET', '/me', undefined, { token })).body.client.publicId;
@@ -315,7 +390,7 @@ test('one game link per client and game: ?client=<client id>&game=<game id> open
 
   // The same link with another game id: 404 until the client launches that game, then that campaign.
   assert.equal((await link('spin-the-wheel')).status, 404);
-  const spin = (await call('POST', '/client/campaigns', { setup: Object.assign(clone(SETUP), { game: 'spin-the-wheel' }) }, { token })).body.id;
+  const spin = (await call('POST', '/client/campaigns', { setup: Object.assign(clone(SETUP), { game: 'spin-the-wheel', prizes: SETUP.prizes.concat({ name: { en: 'Free cake', ar: 'كيكة مجانية' }, chance: 10, dailyCap: 50 }) }) }, { token })).body.id;
   assert.equal((await link('spin-the-wheel')).status, 404, 'a draft is not on the link');
   await call('POST', `/client/campaigns/${spin}/launch`, {}, { token });
   assert.deepEqual((await link('spin-the-wheel')).body, { campaignId: spin, gameId: 'spin-the-wheel' });

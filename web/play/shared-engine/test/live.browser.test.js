@@ -73,6 +73,7 @@ async function context(answer, viewport = { width: 390, height: 844 }) {
     const body = req.postData() ? JSON.parse(req.postData()) : null;
     sent.push({ method: req.method(), path: u.pathname, body });
     if (u.pathname === `/logo/${ID}`) return route.fulfill({ status: 200, headers: { 'Content-Type': 'image/png' }, body: PNG });
+    if (u.pathname.startsWith(`/image/${ID}/`)) return route.fulfill({ status: 200, headers: { 'Content-Type': 'image/png', 'Access-Control-Allow-Origin': '*' }, body: PNG });
     if (u.pathname.startsWith('/link/')) { // the client has launched a card flip only
       const ok = u.pathname === `/link/${CLIENT}/card-flip`;
       return route.fulfill({ status: ok ? 200 : 404, headers: cors, body: JSON.stringify(ok ? { campaignId: ID, gameId: 'card-flip' } : { error: 'game not found' }) });
@@ -102,6 +103,67 @@ async function play(page, game) {
   await GAMES[game].draw(page);
   await page.waitForSelector('.code', { timeout: 15000 });
 }
+
+// Each game's own look (setup.gameSettings) and a picture next to a prize's name.
+const PIC = `/image/${ID}/prize-abc123?v=1`;
+const LOOK = {
+  'spin-the-wheel': { colors: ['#112233', '#445566'], spin: 'short', logoCenter: true, rim: '#AA0000' },
+  'scratch-card': { cover: '#222222', coverText: { en: 'Scratch here', ar: 'خربش هنا' }, reveal: 35, coin: 'large', card: '#FFEEDD' },
+  'card-flip': { cards: 9, back: '#123456', front: '#FEDCBA', speed: 'slow' },
+  'pick-a-gift-box': { boxes: 5, colors: ['#AA0000', '#00AA00'], effect: 'pop', size: 'small' },
+};
+for (const game of Object.keys(GAMES)) {
+  test(`${game}: the client's own settings for this game, and the prize picture on the result`, { skip }, async () => {
+    const prizes = [{ id: 'p1', name: { en: 'Free karak', ar: 'كرك مجاني' }, image: PIC }, { id: 'p2', name: { en: '10% off', ar: 'خصم ١٠٪' }, image: '' }];
+    const { ctx, page, errors } = await context(campaign(game, { prizes, settings: LOOK[game], noPrize: false }));
+    try {
+      await page.goto(`${base}/${game}/?c=${ID}`);
+      await page.waitForSelector('#go');
+      const rule = (expr) => page.evaluate(expr);
+      if (game === 'scratch-card') {
+        assert.deepEqual(await rule('[ScratchRules.showAt, ScratchRules.brush, ScratchSkin.cover, ScratchSkin.text.ar]'), [35, 32, '#222222', 'خربش هنا']);
+        assert.equal(await rule('getComputedStyle(document.documentElement).getPropertyValue("--sc-bg").trim()'), '#FFEEDD');
+      }
+      if (game === 'card-flip') assert.deepEqual(await rule('[FlipRules.flipMs, getComputedStyle(document.documentElement).getPropertyValue("--card-back").trim()]'), [800, '#123456']);
+      if (game === 'pick-a-gift-box') assert.deepEqual(await rule('[GiftRules.effect, GiftRules.size, GiftRules.own[1]]'), ['pop', 64, '#00AA00']);
+      if (game === 'spin-the-wheel') assert.equal(await rule('WheelRules.spinMs'), 3000);
+
+      await page.click('#go');
+      await page.fill('#nm', 'Test');
+      await page.fill('#ph', '01012345678');
+      await page.check('#tc');
+      await page.click('form button[type=submit]');
+      await page.waitForSelector('form', { state: 'detached' });
+      if (game === 'spin-the-wheel') {
+        assert.equal(await page.locator('svg.wheel path').count(), 2, 'one slice per prize: all chances add up to 100%, so no "try again" slice');
+        assert.deepEqual(await page.$$eval('svg.wheel path', (ps) => ps.map((x) => x.getAttribute('fill'))), ['#112233', '#445566']);
+        assert.equal(await page.locator('svg.wheel image').count(), 1, 'the prize picture on its slice');
+        assert.equal(await page.locator('.hub-logo').count(), 1, 'the logo in the middle');
+      }
+      if (game === 'card-flip') assert.equal(await page.locator('.cd').count(), 9);
+      if (game === 'pick-a-gift-box') {
+        assert.equal(await page.locator('.box').count(), 5);
+        assert.equal(await page.locator('.boxes.fx-pop').count(), 1);
+        assert.equal(await page.locator('.box').nth(1).evaluate((b) => getComputedStyle(b).backgroundColor), 'rgb(0, 170, 0)');
+      }
+      await GAMES[game].draw(page);
+      await page.waitForSelector('.code', { timeout: 15000 });
+      assert.equal(await page.locator('.prize-pic').getAttribute('src'), API + PIC, 'the won prize\'s picture next to its name');
+      assert.deepEqual(errors, []);
+    } finally { await ctx.close(); }
+  });
+}
+
+test('spin-the-wheel: a "try again" slice only when a play can end with no prize', { skip }, async () => {
+  const { ctx, page } = await context(campaign('spin-the-wheel', { noPrize: true }));
+  try {
+    await page.goto(`${base}/spin-the-wheel/?c=${ID}`);
+    await page.click('#go'); await page.fill('#nm', 'Test'); await page.fill('#ph', '01012345678'); await page.check('#tc');
+    await page.click('form button[type=submit]');
+    await page.waitForSelector('svg.wheel path');
+    assert.equal(await page.locator('svg.wheel path').count(), 3);
+  } finally { await ctx.close(); }
+});
 
 for (const game of Object.keys(GAMES)) {
   for (const locale of ['en', 'ar']) {

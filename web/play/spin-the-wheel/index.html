@@ -40,7 +40,8 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border:1px solid var(--
 .err{color:var(--error);font-size:14px;min-height:20px;margin:8px 0}
 .wheel-wrap{position:relative;width:min(78vw,320px);aspect-ratio:1;margin:8px auto 24px;direction:ltr}
 .wheel{width:100%;height:100%;display:block;transition:transform var(--spin) var(--spin-ease)}
-.pointer{position:absolute;inset-block-start:-8px;inset-inline-start:50%;transform:translateX(-50%);border-inline:14px solid transparent;border-block-start:24px solid var(--text);z-index:2}
+.pointer{position:absolute;inset-block-start:-8px;inset-inline-start:50%;transform:translateX(-50%);border-inline:14px solid transparent;border-block-start:24px solid var(--wheel-rim,var(--text));z-index:2}
+.hub-logo{position:absolute;inset-block-start:50%;inset-inline-start:50%;transform:translate(-50%,-50%);width:22%;aspect-ratio:1;border-radius:50%;background:#fff;border:3px solid;object-fit:contain;padding:4px;z-index:1}
 .code{font-family:Inter,monospace;font-size:24px;font-weight:700;letter-spacing:2px;white-space:nowrap;overflow:hidden;border:2px dashed var(--prize);border-radius:var(--r-md);padding:12px;margin:8px 0 16px;direction:ltr;color:var(--text)}
 .won{color:var(--success)}
 .qa{display:none;width:100%;max-width:480px;padding:0 16px 24px;font-size:12px;color:var(--muted)}
@@ -51,6 +52,7 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border:1px solid var(--
 @media (prefers-reduced-motion:reduce){.wheel{transition:none}.card{animation:fade 300ms linear}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 /* END MODULE skin-pack/soft-studio.css */
+.prize-pic{display:block;width:112px;height:112px;object-fit:contain;margin:4px auto 0;border-radius:var(--r-sm)}
 </style>
 </head>
 <body>
@@ -327,26 +329,37 @@ const Wheel=(()=>{
 const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const pt=(deg,R)=>[R*Math.sin(deg*Math.PI/180),-R*Math.cos(deg*Math.PI/180)].map(v=>v.toFixed(2));
 const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+/* The slices on the wheel: one per prize, plus "try again" when a play can end with no prize. */
+function visible(segs){const v=segs.filter(s=>s.id!=="none"||WheelRules.none!==false);return v.length>=2?v:segs}
 function render(svg,segs,loc){
 const n=segs.length,a=360/n,R=96;
-let h=`<circle r="99" fill="#fff" stroke="#ECE4F2" stroke-width="2"/>`;
+let h=`<circle r="99" fill="#fff" stroke="${WheelSkin.rim||"#ECE4F2"}" stroke-width="${WheelSkin.rim?5:2}"/>`;
+let k=0;
 segs.forEach((s,i)=>{
 const[x1,y1]=pt(i*a,R),[x2,y2]=pt((i+1)*a,R);
-h+=`<path d="M0 0L${x1} ${y1}A${R} ${R} 0 0 1 ${x2} ${y2}Z" fill="${WheelSkin.colors[i%5]}" stroke="#fff" stroke-width="2"/>`;
-const w=s.label[loc].split(" "),k=Math.ceil(w.length/2);
-const lines=w.length>2?[w.slice(0,k).join(" "),w.slice(k).join(" ")]:[s.label[loc]];
-h+=`<g transform="rotate(${(i+.5)*a})"><text text-anchor="middle" font-size="9" font-weight="700" fill="${WheelSkin.ink[i%5]}">`+
+const own=s.id==="none"?WheelSkin.none:(WheelSkin.slice||[])[k++];
+const fill=own||WheelSkin.colors[i%5],ink=own?inkOn(own):WheelSkin.ink[i%5];
+h+=`<path d="M0 0L${x1} ${y1}A${R} ${R} 0 0 1 ${x2} ${y2}Z" fill="${fill}" stroke="#fff" stroke-width="2"/>`;
+const w=s.label[loc].split(" "),q=Math.ceil(w.length/2);
+const lines=w.length>2?[w.slice(0,q).join(" "),w.slice(q).join(" ")]:[s.label[loc]];
+h+=`<g transform="rotate(${(i+.5)*a})">`+(s.image?`<image href="${esc(s.image)}" x="-12" y="-47" width="24" height="24" preserveAspectRatio="xMidYMid meet"/>`:"")+`<text text-anchor="middle" font-size="9" font-weight="700" fill="${ink}">`+
 lines.map((l,j)=>`<tspan x="0" y="${-66+j*11}">${esc(l)}</tspan>`).join("")+`</text></g>`});
-h+=`<circle r="14" fill="#fff" stroke="${WheelSkin.hub||"#6C5CE7"}" stroke-width="4"/>`;
-svg.innerHTML=h}
-function spinTo(svg,index,n){
+h+=`<circle r="14" fill="#fff" stroke="${WheelSkin.rim||WheelSkin.hub||"#6C5CE7"}" stroke-width="4"/>`;
+svg.innerHTML=h;
+/* The brand's logo in the middle stays still while the wheel turns. */
+const wrap=svg.parentNode;if(wrap){wrap.querySelectorAll(".hub-logo").forEach(x=>x.remove());
+wrap.style.setProperty("--wheel-rim",WheelSkin.rim||"var(--text)");
+if(WheelSkin.logo){const im=picEl(WheelSkin.logo,"hub-logo");im.style.borderColor=WheelSkin.rim||WheelSkin.hub||"#6C5CE7";wrap.append(im)}}}
+/* edge: no slice for this result (no prize, and no "try again" slice), so the wheel stops on a line between two slices. */
+function spinTo(svg,index,n,edge){
 const a=360/n;
-if(!svg.dataset.target)svg.dataset.target=360*WheelRules.turns-(index+.5)*a+(Math.random()-.5)*a*WheelRules.jitter;
+if(!svg.dataset.target)svg.dataset.target=edge?360*WheelRules.turns-index*a:360*WheelRules.turns-(index+.5)*a+(Math.random()-.5)*a*WheelRules.jitter;
+svg.style.transitionDuration=WheelRules.spinMs+"ms";
 const tf=`rotate(${svg.dataset.target}deg)`;
 if(reduced()||svg.style.transform===tf){svg.style.transition="none";svg.style.transform=tf;return new Promise(r=>setTimeout(r,50))}
 svg.getBoundingClientRect();svg.style.transform=tf;
 return new Promise(r=>setTimeout(r,WheelRules.spinMs+150))}
-return{render,spinTo}})();
+return{render,spinTo,visible}})();
 /* END MODULE 4 games/spin-the-wheel */
 
 /* MODULE 5 screens/shared.js (intro, lead form with consent, game, prize reveal, thank-you) */
@@ -412,15 +425,16 @@ return d},
 play(){
 const d=card(`<h1>${t("spinTitle")}</h1><div class="wheel-wrap"><div class="pointer"></div><svg class="wheel" viewBox="-100 -100 200 200" role="img" aria-label="${t("title")}"></svg></div><button class="btn" id="spin" type="button">${t("spin")}</button><p class="err" role="alert"></p>`);
 const svg=d.querySelector("svg"),b=d.querySelector("#spin"),er=d.querySelector(".err");
-Wheel.render(svg,CONFIG.segments,I18N.locale);
+const segs=Wheel.visible(CONFIG.segments);
+Wheel.render(svg,segs,I18N.locale);
 b.onclick=async()=>{
 if(b.disabled)return;
 b.disabled=true;b.textContent=t("spinning");er.textContent="";langBtn().disabled=true;
 try{
 const r=await Engine.spin();
-let idx=CONFIG.segments.findIndex(s=>s.id===(r.prizeId||"none"));
-if(idx<0){r.prizeId=null;r.voucherCode=null;idx=CONFIG.segments.findIndex(s=>s.id==="none")}
-await Wheel.spinTo(svg,idx,CONFIG.segments.length);
+let idx=segs.findIndex(s=>s.id===(r.prizeId||"none"));
+if(idx<0){r.prizeId=null;r.voucherCode=null;idx=segs.findIndex(s=>s.id==="none")}
+await Wheel.spinTo(svg,idx<0?Math.floor(Math.random()*segs.length):idx,segs.length,idx<0);
 await Engine.complete(r);
 state.result=r;langBtn().disabled=false;show("reveal")}
 catch(_){b.disabled=false;b.textContent=t("spin");er.textContent=t("errServer");langBtn().disabled=false}};
@@ -432,6 +446,7 @@ d.querySelector("button").onclick=()=>show("thanks");return d}
 const seg=CONFIG.segments.find(s=>s.id===r.prizeId);
 const d=card(`<div class="badge">🎉</div>${again?`<div class="small" id="again">${t("playedWon")}</div>`:""}<h1 class="won">${t("won")}</h1><p style="color:var(--text);font-size:20px;font-weight:700"></p><p>${t("code")}</p><div class="code"></div><button class="btn ghost" id="cp" type="button">${t("copy")}</button><button class="btn" id="ct" type="button" style="margin-block-start:12px">${t("cont")}</button>`);
 d.querySelector("p").textContent=seg?seg.label[I18N.locale]:"";d.querySelector(".code").textContent=r.voucherCode;
+{const u=prizePic(r.prizeId);if(u)d.querySelector("h1.won").after(picEl(u,"prize-pic"))}
 const cp=d.querySelector("#cp");
 cp.onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(r.voucherCode):Promise.reject()).then(()=>{cp.textContent=t("copied")}).catch(()=>{getSelection().selectAllChildren(d.querySelector(".code"))})};
 d.querySelector("#ct").onclick=()=>show("thanks");return d},
@@ -485,7 +500,19 @@ st.setProperty("--on-primary",ink(P));
 if(B&&lum(B)>=.5)st.setProperty("--bg",B);
 return{P,S,mix,ink}}
 function skinImages(){} /* the wheel takes only the page background */
+const WHEEL_DEFAULT={spinMs:WheelRules.spinMs};
+function applySettings(st,p){
+WheelRules.spinMs={short:3000,normal:4500,long:7000}[st.spin]||WHEEL_DEFAULT.spinMs;
+WheelSkin.slice=(Array.isArray(st.colors)?st.colors:[]).slice(0,8).map(setHex);
+WheelSkin.none=setHex(st.noneColor);WheelSkin.rim=setHex(st.rim);
+WheelSkin.logo=st.logoCenter===true&&typeof p.logo==="string"&&/^\/logo\/cc_[a-z0-9]{12}\?v=\d+$/.test(p.logo)?CONFIG.api+p.logo:"";
+WheelRules.none=p.noPrize!==false}
 function skinGame({P,S,mix,ink}){WheelSkin.colors=[P,S,mix(P,"#FFFFFF",.55),mix(S,"#FFFFFF",.5),mix(P,S,.5)];WheelSkin.ink=WheelSkin.colors.map(ink);WheelSkin.hub=P}
+/* Prize pictures and each game's own look (setup.gameSettings, server/src/accounts.js GAME_SETTINGS). */
+function inkOn(h){const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)),L=.2126*c[0]+.7152*c[1]+.0722*c[2];return 1.05/(L+.05)>=(L+.05)/.0905?"#FFFFFF":"#2D2A32"}
+function setHex(v){return /^#[0-9a-fA-F]{6}$/.test(v||"")?v:""}
+function prizePic(id){const p=(CONFIG.segments||CONFIG.prizes).find(s=>s.id===id);return p&&p.image||""}
+function picEl(u,cls){const im=document.createElement("img");im.src=u;im.alt="";im.className=cls;im.onerror=()=>im.remove();return im}
 function applySetup(p){
 const clean=v=>String(v||"").replace(/[<>&"]/g,"").slice(0,60);
 const lab=n=>({en:clean(n.en||n.ar),ar:clean(n.ar||n.en)});
@@ -495,9 +522,10 @@ CONFIG.locales=locales.length?locales:["en"];
 CONFIG.brand.name=clean(p.brand.name)||CONFIG.brand.name;
 CONFIG.brand.primaryColor=hex(p.brand.color)||CONFIG.brand.primaryColor;
 CONFIG.brand.secondaryColor=hex(p.brand.accent)||CONFIG.brand.secondaryColor;
-const prizes=p.prizes.slice(0,8).map(x=>({id:clean(x.id),label:lab(x.name),chance:Number(x.chance),dailyCap:x.dailyCap}));
+const pic=v=>typeof v==="string"&&/^\/image\/cc_[a-z0-9]{12}\/prize-[a-z0-9]{6}\?v=\d+$/.test(v)?CONFIG.api+v:"";
+const prizes=p.prizes.slice(0,8).map(x=>({id:clean(x.id),label:lab(x.name),chance:Number(x.chance),dailyCap:x.dailyCap,image:pic(x.image)}));
 const key=CONFIG.segments?"segments":"prizes";
-CONFIG[key]=prizes.map(x=>({id:x.id,label:x.label})).concat(CONFIG[key].filter(s=>s.id==="none"));
+CONFIG[key]=prizes.map(x=>({id:x.id,label:x.label,image:x.image})).concat(CONFIG[key].filter(s=>s.id==="none"));
 const problems=validatePublic(CONFIG);if(problems.length)throw new Error(problems.join("; "));
 document.getElementById("lang").hidden=CONFIG.locales.length<2;
 setLocale(CONFIG.locales.includes(I18N.locale)?I18N.locale:CONFIG.locales[0]);
@@ -517,6 +545,7 @@ skinGame(brandTheme(p.brand||{}));
 {const im=p.images||{},url=k=>typeof im[k]==="string"&&new RegExp("^/image/cc_[a-z0-9]{12}/"+k+"\\?v=\\d+$").test(im[k])?CONFIG.api+im[k]:"";
 const bg=url("background");if(bg){document.body.classList.add("bg-img");document.documentElement.style.setProperty("--bg-img",'url("'+bg+'")')}
 skinImages(url)}
+applySettings(p.settings&&typeof p.settings==="object"?p.settings:{},p);
 /* The logo, from the API, in place of the brand name (which becomes its alt text); the name comes back if the logo fails. */
 if(typeof p.logo==="string"&&/^\/logo\/cc_[a-z0-9]{12}\?v=\d+$/.test(p.logo)){const b=document.getElementById("brand"),img=document.createElement("img");img.src=CONFIG.api+p.logo;img.alt=CONFIG.brand.name;img.id="brand-logo";img.style.cssText="display:block;height:32px;max-width:160px;object-fit:contain;object-position:inline-start";img.onerror=()=>{img.remove();b.textContent=CONFIG.brand.name};b.textContent="";b.append(img)}
 return prizes}
@@ -531,8 +560,9 @@ if(!CONFIG.api)throw new Error("no API address");
 const r=await fetch(CONFIG.api+"/preview/"+PREVIEW,{signal:AbortSignal.timeout(15000)});
 if(!r.ok)throw new Error("HTTP "+r.status);
 const p=await r.json();
-if(p.gameId!==CONFIG.gameId){otherGame(p.gameId);return}
-usePreviewSetup(p)}
+/* Another game: open it, unless the editor frames this page (the client picked this game and has not saved it yet: the editor sends its setup). */
+if(p.gameId!==CONFIG.gameId){if(window.parent===window){otherGame(p.gameId);return}}
+else usePreviewSetup(p)}
 catch(_){previewFailed()}
 /* Framed by the account page's editor: ask it for the setup being edited (saved or not). */
 if(window.parent!==window)parent.postMessage({type:"promoable:preview-ready",id:PREVIEW},"*")}

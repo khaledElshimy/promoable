@@ -47,8 +47,9 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border:1px solid var(--
 .qa-on .qa{display:block}
 .legal a{color:inherit}
 .qa button{font:inherit;font-size:12px;border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:4px 10px;cursor:pointer}
-.sc{position:relative;width:min(100%,300px);aspect-ratio:3/2;margin:8px auto 16px;border-radius:var(--r-md);background:var(--surface);box-shadow:var(--sh-card);display:grid;place-items:center;overflow:hidden;border:1px solid var(--border)}
-.sc b{font-size:22px;color:var(--primary-text,var(--primary));padding:12px}
+.sc{position:relative;width:min(100%,300px);aspect-ratio:3/2;margin:8px auto 16px;border-radius:var(--r-md);background:var(--sc-img,none) center/cover no-repeat,var(--sc-bg,var(--surface));box-shadow:var(--sh-card);display:grid;place-items:center;overflow:hidden;border:1px solid var(--border)}
+.sc b{font-size:22px;color:var(--sc-ink,var(--primary-text,var(--primary)));padding:8px 14px;display:flex;flex-direction:column;align-items:center;gap:4px;border-radius:var(--r-sm);background:var(--sc-pill,transparent)}
+.sc-pic{width:64px;height:64px;object-fit:contain}
 .sc canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;transition:opacity var(--base) var(--ease)}
 .sc canvas.gone{opacity:0;pointer-events:none}
 .prog{width:100%;height:6px;border-radius:999px;background:var(--border);overflow:hidden;margin-block:4px 8px}
@@ -56,6 +57,7 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border:1px solid var(--
 @media (prefers-reduced-motion:reduce){*{transition:none!important}.card{animation:fade 300ms linear}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 /* END MODULE skin-pack/soft-studio.css */
+.prize-pic{display:block;width:112px;height:112px;object-fit:contain;margin:4px auto 0;border-radius:var(--r-sm)}
 </style>
 </head>
 <body>
@@ -226,7 +228,7 @@ return e}
 const COMMON={
 en:{lang:"العربية",start:"Start",formTitle:"Your details",formSub:"We need these to send you your prize.",name:"Full name",phone:"Mobile number",terms:"I agree to the terms and the privacy policy.",termsLink:"Terms",privacyLink:"Privacy policy",marketing:"Send me offers and news (optional).",next:"Continue",errName:"Please enter your name.",errPhone:"Please enter a valid Egyptian mobile number.",errTerms:"Please accept the terms to play.",loading:"Getting your game ready…",won:"You won!",lost:"Not this time",code:"Your voucher code",copy:"Copy code",copied:"Copied",lostSub:"Thanks for playing. Better luck next time.",cont:"Continue",thanks:"Thank you!",thanksWon:"Your prize is saved. Show your voucher code at checkout.",thanksLost:"Thanks for taking part.",played:"You have already played this campaign on this device.",playedWon:"You have already played this campaign on this device. Here is your prize again.",showPrize:"Show my prize",errServer:"Something went wrong. Please try again.",retry:"Try again"},
 ar:{lang:"English",start:"ابدأ",formTitle:"بياناتك",formSub:"نحتاجها لنرسل لك جائزتك.",name:"الاسم الكامل",phone:"رقم الموبايل",terms:"أوافق على الشروط وسياسة الخصوصية.",termsLink:"الشروط",privacyLink:"سياسة الخصوصية",marketing:"أرسلوا لي العروض والأخبار (اختياري).",next:"متابعة",errName:"من فضلك اكتب اسمك.",errPhone:"من فضلك اكتب رقم موبايل مصري صحيح.",errTerms:"من فضلك وافق على الشروط لتلعب.",loading:"نجهز لعبتك…",won:"مبروك! لقد ربحت",lost:"ليس هذه المرة",code:"رمز القسيمة",copy:"انسخ الرمز",copied:"تم النسخ",lostSub:"شكرًا للعب. حظًا أوفر المرة القادمة.",cont:"متابعة",thanks:"شكرًا لك!",thanksWon:"تم حفظ جائزتك. اعرض رمز القسيمة عند الدفع.",thanksLost:"شكرًا لمشاركتك.",played:"لقد لعبت هذه الحملة من قبل على هذا الجهاز.",playedWon:"لقد لعبت هذه الحملة من قبل على هذا الجهاز. هذه جائزتك مرة أخرى.",showPrize:"اعرض جائزتي",errServer:"حدث خطأ. حاول مرة أخرى.",retry:"حاول مرة أخرى"}};
-const GAME_TEXT={"en":{"title":"Scratch Card","pill":"1 card","intro":"Scratch the card for a chance to win coffee, discounts and more.","oneplay":"One card per person.","playTitle":"Scratch Card","playSub":"Scratch the silver area to reveal your prize","revealed":"{n}% revealed. The prize shows at 60%.","revealAll":"Reveal all","foil":"Scratch area. Drag to scratch, or use Reveal all."},"ar":{"title":"خربش واكسب","pill":"بطاقة واحدة","intro":"امسح البطاقة لتربح قهوة أو خصومات وأكثر.","oneplay":"بطاقة واحدة لكل شخص.","playTitle":"خربش واكسب","playSub":"امسح المنطقة الفضية لتكشف جائزتك","revealed":"تم كشف {n}%. تظهر الجائزة عند 60%.","revealAll":"اكشف الكل","foil":"منطقة المسح. اسحب لتمسح، أو اضغط اكشف الكل."}};
+const GAME_TEXT={"en":{"title":"Scratch Card","pill":"1 card","intro":"Scratch the card for a chance to win coffee, discounts and more.","oneplay":"One card per person.","playTitle":"Scratch Card","playSub":"Scratch the silver area to reveal your prize","revealed":"{n}% revealed. The prize shows at {p}%.","revealAll":"Reveal all","foil":"Scratch area. Drag to scratch, or use Reveal all."},"ar":{"title":"خربش واكسب","pill":"بطاقة واحدة","intro":"امسح البطاقة لتربح قهوة أو خصومات وأكثر.","oneplay":"بطاقة واحدة لكل شخص.","playTitle":"خربش واكسب","playSub":"امسح المنطقة الفضية لتكشف جائزتك","revealed":"تم كشف {n}%. تظهر الجائزة عند {p}%.","revealAll":"اكشف الكل","foil":"منطقة المسح. اسحب لتمسح، أو اضغط اكشف الكل."}};
 const TEXT={en:Object.assign({},COMMON.en,GAME_TEXT.en),ar:Object.assign({},COMMON.ar,GAME_TEXT.ar)};
 /* END MODULE 1 */
 /* MODULE 2 mock-api/events.js (staging mock: installed only when CONFIG.api is empty; with an API address the page talks to the real API, see server/) */
@@ -335,12 +337,15 @@ g.fillStyle=ScratchSkin.cover;g.fillRect(0,0,r.width,r.height);
 const im=ScratchSkin.image;if(im){const k=Math.max(r.width/im.naturalWidth,r.height/im.naturalHeight),w=im.naturalWidth*k,h=im.naturalHeight*k;g.drawImage(im,(r.width-w)/2,(r.height-h)/2,w,h)}else{
 g.strokeStyle=ScratchSkin.stripe;g.lineWidth=6;
 for(let x=-r.height;x<r.width+r.height;x+=17){g.beginPath();g.moveTo(x,0);g.lineTo(x+r.height,r.height);g.stroke()}}
+/* The brand's own words on the cover, e.g. "Scratch here". */
+const ct=(ScratchSkin.text||{})[I18N.locale];if(ct){g.save();g.font="700 22px Inter,system-ui,sans-serif";g.textAlign="center";g.textBaseline="middle";g.direction=I18N.locale==="ar"?"rtl":"ltr";
+const ink=im?"#FFFFFF":inkOn(/^#[0-9A-Fa-f]{6}$/.test(ScratchSkin.cover)?ScratchSkin.cover:"#FFFFFF");g.shadowColor=ink==="#FFFFFF"?"rgba(0,0,0,.55)":"rgba(255,255,255,.6)";g.shadowBlur=6;g.fillStyle=ink;g.fillText(ct,r.width/2,r.height/2,r.width-24);g.restore()}
 g.globalCompositeOperation="destination-out";g.lineCap="round";g.lineJoin="round";g.lineWidth=ScratchRules.brush*2}
 function measure(){
 const g=cv.getContext("2d"),w=cv.width,h=cv.height,data=g.getImageData(0,0,w,h).data,s=ScratchRules.sampleStep;
 let n=0,c=0;for(let y=0;y<h;y+=s)for(let x=0;x<w;x+=s){n++;if(data[(y*w+x)*4+3]<128)c++}
 return Math.round(c*100/n)}
-function setPct(p){bar.style.width=p+"%";pct.textContent=t("revealed").replace("{n}",p)}
+function setPct(p){bar.style.width=p+"%";pct.textContent=t("revealed").replace("{n}",p).replace("{p}",ScratchRules.showAt)}
 async function finish(){
 if(done)return;done=true;cv.classList.add("gone");setPct(100);all.disabled=true;
 await new Promise(r=>setTimeout(r,reduced()?50:600));
@@ -356,7 +361,7 @@ cv.addEventListener("pointerup",()=>{last=null;if(ready&&!done){const v=measure(
 all.onclick=()=>finish();
 function load(){
 er.textContent="";
-ctx.draw().then(r=>{res=r;prize.textContent=labelOf(r.prizeId);paint();ready=true;all.disabled=false;setPct(0)})
+ctx.draw().then(r=>{res=r;prize.textContent="";const u=prizePic(r.prizeId);if(u)prize.append(picEl(u,"sc-pic"));prize.append(document.createTextNode(labelOf(r.prizeId)));paint();ready=true;all.disabled=false;setPct(0)})
 .catch(()=>{ctx.fail();er.innerHTML="";const b=document.createElement("button");b.className="btn ghost";b.type="button";b.textContent=t("retry");b.onclick=()=>{b.remove();load()};er.textContent=t("errServer");er.after(b)})}
 ScratchSkin.repaint=()=>{if(!moves&&!done&&d.isConnected)paint()};
 requestAnimationFrame(()=>{paint();load()});
@@ -435,6 +440,7 @@ if(!r.prizeId){const d=card(`<div class="badge">🙂</div><h1>${t("lost")}</h1><
 d.querySelector("button").onclick=()=>show("thanks");return d}
 const d=card(`<div class="badge">🎉</div>${again?`<div class="small" id="again">${t("playedWon")}</div>`:""}<h1 class="won">${t("won")}</h1><p style="color:var(--text);font-size:20px;font-weight:700"></p><p>${t("code")}</p><div class="code"></div><button class="btn ghost" id="cp" type="button">${t("copy")}</button><button class="btn" id="ct" type="button" style="margin-block-start:12px">${t("cont")}</button>`);
 d.querySelector("p").textContent=labelOf(r.prizeId);d.querySelector(".code").textContent=r.voucherCode;
+{const u=prizePic(r.prizeId);if(u)d.querySelector("h1.won").after(picEl(u,"prize-pic"))}
 const cp=d.querySelector("#cp");
 cp.onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(r.voucherCode):Promise.reject()).then(()=>{cp.textContent=t("copied")}).catch(()=>{getSelection().selectAllChildren(d.querySelector(".code"))})};
 d.querySelector("#ct").onclick=()=>show("thanks");return d},
@@ -489,11 +495,28 @@ if(B&&lum(B)>=.5)st.setProperty("--bg",B);
 return{P,S,mix,ink}}
 /* The cover image is loaded first, with CORS, so the scratched share can still be measured from the canvas;
    if it cannot load, the coloured cover stays. A card not scratched yet is repainted when it arrives. */
-function skinImages(url){const u=url("cover");if(!u)return;const im=new Image();im.crossOrigin="anonymous";
+function skinImages(url){const st=document.documentElement.style,cb=url("card");
+if(cb){st.setProperty("--sc-img",'url("'+cb+'")');st.setProperty("--sc-pill","rgba(255,255,255,.88)")}else{st.removeProperty("--sc-img");st.removeProperty("--sc-pill")}
+const u=url("cover");if(!u)return;const im=new Image();im.crossOrigin="anonymous";
 im.onload=()=>{ScratchSkin.image=im;if(ScratchSkin.repaint)ScratchSkin.repaint()};im.src=u}
+const SCRATCH_DEFAULT={showAt:ScratchRules.showAt,brush:ScratchRules.brush};
+function applySettings(st){
+ScratchRules.showAt=Number.isInteger(st.reveal)&&st.reveal>=30&&st.reveal<=80?st.reveal:SCRATCH_DEFAULT.showAt;
+ScratchRules.brush={small:14,medium:22,large:32}[st.coin]||SCRATCH_DEFAULT.brush;
+const c=setHex(st.cover);if(c){ScratchSkin.cover=c;ScratchSkin.stripe=inkOn(c)==="#FFFFFF"?"rgba(255,255,255,.18)":"rgba(0,0,0,.08)"}
+const t=st.coverText&&typeof st.coverText==="object"?st.coverText:{},tx=v=>String(v||"").replace(/[<>&"]/g,"").slice(0,30).trim();
+ScratchSkin.text={en:tx(t.en),ar:tx(t.ar)};
+const doc=document.documentElement.style,bg=setHex(st.card);
+if(bg){doc.setProperty("--sc-bg",bg);if(doc.getPropertyValue("--sc-img"))doc.removeProperty("--sc-ink");else doc.setProperty("--sc-ink",inkOn(bg))}else{doc.removeProperty("--sc-bg");doc.removeProperty("--sc-ink")}
+if(ScratchSkin.repaint)ScratchSkin.repaint()}
 function skinGame({P,mix}){ScratchSkin.cover=mix(P,"#FFFFFF",.78);ScratchSkin.stripe=mix(P,"#FFFFFF",.62);
 /* A client's card is in their colour or picture, not silver. */
 TEXT.en.playSub="Scratch the card to reveal your prize";TEXT.ar.playSub="خربش البطاقة لتكشف جائزتك"}
+/* Prize pictures and each game's own look (setup.gameSettings, server/src/accounts.js GAME_SETTINGS). */
+function inkOn(h){const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)),L=.2126*c[0]+.7152*c[1]+.0722*c[2];return 1.05/(L+.05)>=(L+.05)/.0905?"#FFFFFF":"#2D2A32"}
+function setHex(v){return /^#[0-9a-fA-F]{6}$/.test(v||"")?v:""}
+function prizePic(id){const p=(CONFIG.segments||CONFIG.prizes).find(s=>s.id===id);return p&&p.image||""}
+function picEl(u,cls){const im=document.createElement("img");im.src=u;im.alt="";im.className=cls;im.onerror=()=>im.remove();return im}
 function applySetup(p){
 const clean=v=>String(v||"").replace(/[<>&"]/g,"").slice(0,60);
 const lab=n=>({en:clean(n.en||n.ar),ar:clean(n.ar||n.en)});
@@ -503,9 +526,10 @@ CONFIG.locales=locales.length?locales:["en"];
 CONFIG.brand.name=clean(p.brand.name)||CONFIG.brand.name;
 CONFIG.brand.primaryColor=hex(p.brand.color)||CONFIG.brand.primaryColor;
 CONFIG.brand.secondaryColor=hex(p.brand.accent)||CONFIG.brand.secondaryColor;
-const prizes=p.prizes.slice(0,8).map(x=>({id:clean(x.id),label:lab(x.name),chance:Number(x.chance),dailyCap:x.dailyCap}));
+const pic=v=>typeof v==="string"&&/^\/image\/cc_[a-z0-9]{12}\/prize-[a-z0-9]{6}\?v=\d+$/.test(v)?CONFIG.api+v:"";
+const prizes=p.prizes.slice(0,8).map(x=>({id:clean(x.id),label:lab(x.name),chance:Number(x.chance),dailyCap:x.dailyCap,image:pic(x.image)}));
 const key=CONFIG.segments?"segments":"prizes";
-CONFIG[key]=prizes.map(x=>({id:x.id,label:x.label})).concat(CONFIG[key].filter(s=>s.id==="none"));
+CONFIG[key]=prizes.map(x=>({id:x.id,label:x.label,image:x.image})).concat(CONFIG[key].filter(s=>s.id==="none"));
 const problems=validatePublic(CONFIG);if(problems.length)throw new Error(problems.join("; "));
 document.getElementById("lang").hidden=CONFIG.locales.length<2;
 setLocale(CONFIG.locales.includes(I18N.locale)?I18N.locale:CONFIG.locales[0]);
@@ -525,6 +549,7 @@ skinGame(brandTheme(p.brand||{}));
 {const im=p.images||{},url=k=>typeof im[k]==="string"&&new RegExp("^/image/cc_[a-z0-9]{12}/"+k+"\\?v=\\d+$").test(im[k])?CONFIG.api+im[k]:"";
 const bg=url("background");if(bg){document.body.classList.add("bg-img");document.documentElement.style.setProperty("--bg-img",'url("'+bg+'")')}
 skinImages(url)}
+applySettings(p.settings&&typeof p.settings==="object"?p.settings:{},p);
 /* The logo, from the API, in place of the brand name (which becomes its alt text); the name comes back if the logo fails. */
 if(typeof p.logo==="string"&&/^\/logo\/cc_[a-z0-9]{12}\?v=\d+$/.test(p.logo)){const b=document.getElementById("brand"),img=document.createElement("img");img.src=CONFIG.api+p.logo;img.alt=CONFIG.brand.name;img.id="brand-logo";img.style.cssText="display:block;height:32px;max-width:160px;object-fit:contain;object-position:inline-start";img.onerror=()=>{img.remove();b.textContent=CONFIG.brand.name};b.textContent="";b.append(img)}
 return prizes}
@@ -539,8 +564,9 @@ if(!CONFIG.api)throw new Error("no API address");
 const r=await fetch(CONFIG.api+"/preview/"+PREVIEW,{signal:AbortSignal.timeout(15000)});
 if(!r.ok)throw new Error("HTTP "+r.status);
 const p=await r.json();
-if(p.gameId!==CONFIG.gameId){otherGame(p.gameId);return}
-usePreviewSetup(p)}
+/* Another game: open it, unless the editor frames this page (the client picked this game and has not saved it yet: the editor sends its setup). */
+if(p.gameId!==CONFIG.gameId){if(window.parent===window){otherGame(p.gameId);return}}
+else usePreviewSetup(p)}
 catch(_){previewFailed()}
 /* Framed by the account page's editor: ask it for the setup being edited (saved or not). */
 if(window.parent!==window)parent.postMessage({type:"promoable:preview-ready",id:PREVIEW},"*")}

@@ -356,7 +356,7 @@ function LangSwitch({ label, locales, value, onChange }) {
 
 // The game itself, beside the settings (below them on a phone). It loads the preview link, then gets each
 // change the client makes from here, before it is saved, and starts again at its first screen.
-function LivePreview({ c, form, locale, onLocale }) {
+function LivePreview({ c, form, locale, onLocale, screen }) {
   const frame = useRef(null);
   const [ready, setReady] = useState(0); // counts the frame's "ready" messages: each new load gets the setup again
   const game = GAMES.find((g) => g.slug === form.game);
@@ -373,9 +373,9 @@ function LivePreview({ c, form, locale, onLocale }) {
   const setup = JSON.stringify(shapeOf(c, form));
   useEffect(() => {
     if (!ready || !frame.current) return undefined;
-    const t = setTimeout(() => frame.current && frame.current.contentWindow.postMessage({ type: 'promoable:preview', setup: JSON.parse(setup), locale }, target), 250);
+    const t = setTimeout(() => frame.current && frame.current.contentWindow.postMessage({ type: 'promoable:preview', setup: JSON.parse(setup), locale, screen }, target), 250);
     return () => clearTimeout(t);
-  }, [ready, setup, locale, target]);
+  }, [ready, setup, locale, target, screen]);
   return (
     <aside className="card live-preview" aria-label="Live preview">
       <div className="lp-head">
@@ -385,7 +385,10 @@ function LivePreview({ c, form, locale, onLocale }) {
       {game ? (
         <>
           <iframe ref={frame} key={src} src={src} title={'Preview of your ' + game.name} loading="lazy" />
-          <p className="note">Updates as you type, before you save. Prizes and codes are samples and nothing is saved. Play it through to see the form, the result and the thank-you screen.</p>
+          <p className="note">Updates as you type, before you save. Prizes and codes are samples and nothing is saved. {screen === 'play'
+            ? 'On this step it opens on the game itself, so you see each change to its look.'
+            : 'Play it through to see the form, the result and the thank-you screen.'}</p>
+          {!canPreview(form) && <p className="note lp-sample">Showing sample prizes until you add your own (with a name and a chance) in the Prizes step.</p>}
         </>
       ) : <p className="note lp-empty">Choose a game to see it here.</p>}
     </aside>
@@ -975,7 +978,7 @@ export default function Account() {
               {step === REVIEW && isLive && <button type="button" className="btn pri" onClick={() => save()} disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>}
             </div>
           </div>
-          <LivePreview c={open} form={form} locale={form.locales.includes(lang) ? lang : (form.locales[0] || 'en')} onLocale={setLang} />
+          <LivePreview c={open} form={form} locale={form.locales.includes(lang) ? lang : (form.locales[0] || 'en')} onLocale={setLang} screen={step === 1 ? 'play' : 'intro'} />
           </div>
         </div>
       )}

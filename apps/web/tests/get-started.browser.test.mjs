@@ -508,6 +508,10 @@ test('each game has its own look, and each prize may have a picture: in the live
     await next(page);
     await page.getByRole('radio', { name: /Spin the Wheel/ }).check();
     await page.getByRole('heading', { name: 'Customize your Spin the Wheel' }).waitFor();
+    // Before any prize: the game with sample prizes, so the client sees it while choosing its look; on the
+    // Game step the preview opens on the game itself.
+    await page.frameLocator('.live-preview iframe').locator('svg.wheel path').first().waitFor({ timeout: 20000 });
+    assert.equal(await page.locator('.lp-sample').count(), 1, 'says the prizes are samples');
     await page.getByRole('button', { name: /4 Prizes/ }).click();
     for (const [i, en, ar] of [[0, 'Free coffee', 'قهوة مجانية'], [1, 'Free cake', 'كيكة مجانية']]) {
       await page.getByRole('button', { name: 'Add a prize' }).click();
@@ -528,11 +532,6 @@ test('each game has its own look, and each prize may have a picture: in the live
     await (await (async () => { for (let i = 0; i < 100 && !frame(); i++) await page.waitForTimeout(100); return frame(); })())
       .waitForFunction(() => WheelRules.spinMs === 3000 && WheelSkin.slice[0] === '#112233' && /\/prize-[a-z0-9]{6}\?v=\d+$/.test(CONFIG.segments[0].image), null, { timeout: 20000 });
     const game = page.frameLocator('.live-preview iframe');
-    await game.locator('#go').click();
-    await game.locator('#nm').fill('Test');
-    await game.locator('#ph').fill('01012345678');
-    await game.locator('#tc').check();
-    await game.locator('form button[type=submit]').click();
     await game.locator('svg.wheel path').first().waitFor();
     assert.equal(await game.locator('svg.wheel path').count(), 2, 'one slice per prize');
     assert.equal(await game.locator('svg.wheel path').first().getAttribute('fill'), '#112233');

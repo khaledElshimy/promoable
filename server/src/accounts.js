@@ -282,6 +282,12 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
     return publicCampaign(r.rows[0]);
   }
 
+  // The signed-in client's own campaign, any status (401 or 404 otherwise). Used by the CSV
+  // download and the postback settings.
+  async function ownCampaign(req, id) {
+    return own(await clientOf(req), id);
+  }
+
   async function getCampaign(req, id) {
     return publicCampaign(await own(await clientOf(req), id));
   }
@@ -485,7 +491,7 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
     return null;
   }
 
-  return { route, adminRoute, clientOf, liveConfig, newCode };
+  return { route, adminRoute, clientOf, ownCampaign, liveConfig, newCode };
 }
 
 module.exports = { createAccounts, cleanSetup, hashPassword, verifyPassword, GAMES, TERMS_VERSION };

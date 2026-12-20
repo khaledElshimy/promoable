@@ -37,7 +37,10 @@ const skip = !process.env.TEST_DATABASE_URL ? 'TEST_DATABASE_URL is not set'
 const NOW = Date.parse('2026-12-19T10:00:00Z');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain', '.json': 'application/json', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 
-let db, site, api, siteBase, apiBase, browser, client = 0;
+let db, site, api, handler, siteBase, apiBase, browser, client = 0;
+// The client's server for postbacks: each POST is recorded and answered with the next status.
+const hooks = { calls: [], answers: [] };
+const postbackTransport = async (url, body, headers) => { hooks.calls.push({ url, body, headers }); return { code: hooks.answers.length ? hooks.answers.shift() : 200 }; };
 
 before(async () => {
   if (skip) return;
@@ -50,9 +53,10 @@ before(async () => {
   });
   await new Promise((r) => site.listen(0, '127.0.0.1', r));
   siteBase = 'http://127.0.0.1:' + site.address().port;
-  api = http.createServer(server.app.createApp({
-    db, campaigns: server.campaigns.loadCampaigns().campaigns, adminToken: ADMIN, allowedOrigins: [siteBase], now: () => NOW,
-  }));
+  handler = server.app.createApp({
+    db, campaigns: server.campaigns.loadCampaigns().campaigns, adminToken: ADMIN, allowedOrigins: [siteBase], now: () => NOW, postbackTransport,
+  });
+  api = http.createServer(handler);
   await new Promise((r) => api.listen(0, '127.0.0.1', r));
   apiBase = 'http://127.0.0.1:' + api.address().port;
   browser = await pw.chromium.launch();
@@ -314,5 +318,93 @@ test('signed out, the account page asks to sign in; with the API down, sign-up s
     assert.deepEqual(b.errors, []);
   } finally {
     await b.ctx.close();
+  }
+});
+
+test('a live client downloads their players and gets each result on their own server', { skip }, async () => {
+  hooks.calls = []; hooks.answers = [];
+  // An account with a live campaign, made through the API; the browser signs in with its token.
+  const call = async (method, path, body, token) => {
+    const r = await fetch(apiBase + path, { method, headers: Object.assign({ 'Content-Type': 'application/json', 'X-Forwarded-For': `10.9.0.${++client}` }, token ? { Authorization: 'Bearer ' + token } : {}), body: body && JSON.stringify(body) });
+    return r.json();
+  };
+  const { token } = await call('POST', '/auth/signup', { name: 'Mona Client', email: 'results@brand.example', company: 'Brand Co', password: 'correct horse battery', consent: true, termsVersion: 'site_terms_2026_12' });
+  const setup = {
+    brand: { name: 'Café Nile', color: '#0B5D63', accent: '#F5B841' }, game: 'scratch-card', locales: ['en', 'ar'],
+    prizes: [{ name: { en: 'Free karak', ar: 'كرك مجاني' }, chance: 100, dailyCap: 100 }], startDate: '2026-12-19', endDate: '2026-12-31',
+  };
+  const { id } = await call('POST', '/client/campaigns', { setup }, token);
+  await call('POST', `/client/campaigns/${id}/submit`, {}, token);
+  assert.equal((await admin('POST', `/admin/client-campaigns/${id}/review`, { decision: 'live' })).status, 200);
+  // One player, in Arabic, before any postback address is set.
+  const ev = (type, extra) => call('POST', '/events', Object.assign({ type, schema_version: '1', gameId: 'scratch-card', campaignId: id, sessionId: 's1', ts: NOW, locale: 'ar' }, extra));
+  await ev('start');
+  await call('POST', '/leads', { schema_version: '1', gameId: 'scratch-card', campaignId: id, sessionId: 's1', ts: NOW, name: 'هناء تجربة', phone: '01012345678', consent: true, termsVersion: 'terms_2026_12', marketing: false });
+  const won = await ev('score', { value: 1 });
+  assert.match(won.voucherCode, /^CAFE-/);
+
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Africa/Cairo', reducedMotion: 'reduce', acceptDownloads: true });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  await page.route(FAKE_API + '/**', async (route) => route.fulfill({ response: await route.fetch({ url: route.request().url().replace(FAKE_API, apiBase) }) }));
+  try {
+    await page.goto(siteBase + '/');
+    await page.evaluate((t) => localStorage.setItem('promoable.session', t), token);
+    await page.goto(siteBase + '/account/');
+    await page.getByRole('button', { name: 'View', exact: true }).click();
+    await page.locator('.results-box').waitFor();
+
+    // The CSV: the player, their consents and their code, with a byte order mark for Excel.
+    const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download players (CSV)' }).click()]);
+    assert.equal(file.suggestedFilename(), `promoable-leads-${id}.csv`);
+    const csv = readFileSync(await file.path(), 'utf8');
+    assert.ok(csv.startsWith('\uFEFF'));
+    assert.match(csv, new RegExp(`"هناء تجربة","\\+201012345678","true","terms_2026_12","false","p1","${won.voucherCode}"`));
+
+    // A wrong address is explained; a good one is saved and gets a secret; a test goes out signed.
+    const addr = page.getByLabel('Your server address (https)');
+    await addr.fill('http://hooks.brand.example/promoable');
+    await page.getByRole('button', { name: 'Save address' }).click();
+    assert.equal(await page.locator('.results-box p.msg[role=alert]').textContent(), 'The address must start with https://.');
+    await addr.fill('https://hooks.brand.example/promoable');
+    await page.getByRole('button', { name: 'Save address' }).click();
+    await page.locator('.results-box p.msg.ok').filter({ hasText: 'Saved.' }).waitFor();
+    const secret = await page.getByLabel(/^Signing secret/).inputValue();
+    assert.match(secret, /^pbs_/);
+    hooks.answers = [500];
+    await page.getByRole('button', { name: 'Send a test' }).click();
+    await page.locator('.results-box p.msg[role=alert]').filter({ hasText: 'Test failed' }).waitFor();
+    assert.match(await page.locator('.results-box p.msg[role=alert]').textContent(), /^Test failed: answered 500\./);
+    await page.getByRole('button', { name: 'Send a test' }).click();
+    await page.locator('.results-box p.msg.ok').filter({ hasText: 'Test sent: your server answered 200.' }).waitFor();
+    assert.equal(hooks.calls.length, 2);
+    assert.equal(JSON.parse(hooks.calls[1].body).type, 'test');
+
+    // A new player is sent to the client's server and shows in the list after a reload.
+    await call('POST', '/events', { type: 'start', schema_version: '1', gameId: 'scratch-card', campaignId: id, sessionId: 's2', ts: NOW, locale: 'en' });
+    await call('POST', '/leads', { schema_version: '1', gameId: 'scratch-card', campaignId: id, sessionId: 's2', ts: NOW, name: 'Omar Test', phone: '01112345678', consent: true, termsVersion: 'terms_2026_12', marketing: true });
+    const second = await call('POST', '/events', { type: 'score', schema_version: '1', gameId: 'scratch-card', campaignId: id, sessionId: 's2', ts: NOW, locale: 'en', value: 1 });
+    await handler.postbacks.kick();
+    assert.equal(hooks.calls.length, 3);
+    const sent = JSON.parse(hooks.calls[2].body);
+    assert.deepEqual([sent.type, sent.player.name, sent.voucherCode, sent.locale], ['play.completed', 'Omar Test', second.voucherCode, 'en']);
+    await page.reload();
+    await page.locator('.results-box').waitFor(); // the campaign that was open stays open
+    const rows = page.locator('.deliveries tbody tr');
+    await rows.first().waitFor();
+    assert.equal(await rows.count(), 3);
+    assert.match(await page.locator('.deliveries').textContent(), new RegExp(`Win · ${second.voucherCode}Delivered · answered 200`));
+    assert.equal(await page.getByLabel(/^Signing secret/).inputValue(), secret);
+
+    // The developer notes show what is sent and how to check it.
+    await page.getByText('For your developer: what we send and how to check it').click();
+    assert.match(await page.locator('details.dev').textContent(), /Promoable-Signature: t=…,v1=…[\s\S]*createHmac\('sha256', secret\)/);
+    assert.deepEqual((await rows.allTextContents()).map((t) => t.replace(/^.*?12:00/, '')).sort(), [`Test${'Delivered · answered 200'}`, 'TestFailed · answered 500', `Win · ${second.voucherCode}Delivered · answered 200`].sort());
+    assert.ok((await noSideways(page)) <= 0, 'no sideways scrolling at 390 px');
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
   }
 });

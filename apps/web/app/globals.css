@@ -181,3 +181,17 @@ footer a{color:var(--mute);margin-inline-start:18px}
 .live-box h3{margin:0 0 4px}
 .live-box textarea{font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-all}
 .live-box .row{margin:4px 0 12px}
+.results-box{margin-bottom:16px}
+.results-box h3{margin:0 0 4px}
+.results-box h3+p{margin-top:0}
+.results-box .row{margin:4px 0 12px}
+.results-box h3:not(:first-child){margin-top:20px}
+.deliveries{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0 12px}
+.deliveries caption{text-align:start;font-weight:600;padding-bottom:6px}
+.deliveries th,.deliveries td{text-align:start;padding:6px 8px;border-bottom:1px solid #E7E2EC;vertical-align:top;overflow-wrap:break-word}
+.deliveries th:first-child,.deliveries td:first-child{width:30%}
+.deliveries .d-answer{color:#6B6478}
+.deliveries .d-delivered{color:#1B7F4B}.deliveries .d-failed{color:#B3261E}.deliveries .d-pending{color:#8A5A00}
+.results-box details.dev{margin-top:8px}
+.results-box details.dev summary{cursor:pointer;font-weight:600}
+.results-box pre{background:#F6F4F9;border-radius:8px;padding:10px 12px;font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word;overflow:auto}

@@ -53,9 +53,10 @@ async function main() {
     adminToken: process.env.ADMIN_TOKEN || '',
     allowedOrigins: (process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean),
   });
+  handler.postbacks.start(); // sends due postbacks every 30 seconds, and right after each play
   const server = http.createServer(handler);
   server.listen(parseInt(process.env.PORT || '3000', 10), () => log('listening on ' + server.address().port));
-  const stop = () => { log('shutting down'); server.close(() => db.end().then(() => process.exit(0))); };
+  const stop = () => { log('shutting down'); server.close(() => handler.postbacks.stop().then(() => db.end()).then(() => process.exit(0))); };
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);
 }

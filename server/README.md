@@ -32,6 +32,10 @@ Campaigns come from `config/*.json` (config format v1). Changing a campaign is a
 | `PUT /client/campaigns/:id/logo` | `{ dataUrl: "data:image/png;base64,..." }` (PNG, JPEG or WebP, up to 300 KB; the bytes are checked, SVG is refused), or `{ dataUrl: null }` to remove it. Same rules as saving. The campaign then has `logo: "/logo/:id?v=..."` |
 | `GET /campaign/:id` | Public: what a live game loads (the embed link). Like the preview but prize names only, plus `termsVersion`, `startDate`, `endDate` and `state` (`upcoming`, `active` or `ended`, by Cairo days). 409 `not live` until the team puts it live |
 | `GET /logo/:id` | Public: the logo image, with its real type, cached 5 minutes, never run as a page |
+| `GET /client/campaigns/:id/leads.csv` | The client's own leads, any time and any status: the same columns as the admin CSV. Sign-in header; 404 for someone else's campaign |
+| `GET`, `PUT /client/campaigns/:id/postback` | The postback address, secret and last 20 deliveries; or save `{ url: "https://..." }` (`""` turns it off). Any status, so it can be ready before launch |
+| `POST /client/campaigns/:id/postback/secret` | A new signing secret; the old one stops working |
+| `POST /client/campaigns/:id/postback/test` | Sends a signed test postback now: `{ test: { ok, code, error }, ... }`. At most 10 in 10 minutes |
 | `POST /client/campaigns/:id/submit` | Sends it to the team (status `submitted`); 400 with what is missing |
 | `GET /preview/:id` | Public, no sign-in: `{ id, gameId, locales, brand: { name, color, accent }, prizes: [{ id, name: { en, ar }, chance, dailyCap }], intro: { title: { en, ar }, text: { en, ar } }, logo }` for the preview link; 409 until the setup has a game and a prize with a name and a chance. Never the client's details or notes |
 | `GET /admin/client-campaigns?status=submitted` | Campaigns for the team to check, with the client's details. Admin header |
@@ -76,6 +80,23 @@ curl -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json"
 ```
 
 "Live" makes the campaign playable straight away, with nothing to copy by hand. The API builds its config v1 from the client's setup each time a player plays (`liveConfig` in `accounts.js`): each chance becomes a weight out of 10000, the rest is "no prize", daily caps as set, and dates are whole Cairo days. Each win gets a new unique code such as `CAFE-7KQ2M9XP` (up to 4 letters of the brand name, then 8 characters without look-alikes), kept in `vouchers` under pool `gen:<campaign id>`. The client's website account shows the embed link `<play page>/embed/?c=<campaign id>` and an iframe code. A `link` in the review is optional; when given, it replaces the embed link (for a game hosted somewhere else). `GET /admin/leads.csv?campaignId=<campaign id>` works for live client campaigns.
+
+## Client results: CSV and postback
+
+A client downloads their players from their account (`Download players (CSV)`) whenever they like. They can also set an https address for a server-to-server postback (`postback.js`): as soon as a player's result is decided, one signed POST goes there.
+
+```json
+{ "id": "pb_…", "type": "play.completed", "campaignId": "cc_…", "gameId": "scratch-card", "sessionId": "…",
+  "playedAt": "2026-12-30T10:15:00.000Z", "player": { "name": "هناء", "phone": "+201012345678" },
+  "consent": { "terms": true, "termsVersion": "terms_2026_12", "marketing": true },
+  "prize": { "won": true, "id": "p1", "name": { "en": "Free karak", "ar": "كرك مجاني" }, "dailyLimitReached": false },
+  "voucherCode": "CAFE-7KQ2M9XP", "locale": "ar" }
+```
+
+- Headers: `Promoable-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>` and `Promoable-Delivery: pb_…` (the same on retries).
+- One per play: a returning phone number gets its first result back and no second postback. The test button sends `"type": "test"`.
+- Delivery: queued in the draw's transaction (table `postbacks`), sent straight after it and by a 30-second timer. A 2xx within 8 seconds counts; anything else is retried after 1, 5, 30 minutes, 2, 6 and 12 hours, then marked `failed`. The client's account lists the last 20 with what their server answered.
+- Safety: https only, a domain name (no IP address), port 443 or 8443, no redirects followed, and the name must not point at a private, local or cloud-metadata address (checked at each connection).
 
 Sign-in for the beta: passwords are stored as scrypt hashes; the website keeps a token (valid 30 days, only its SHA-256 is stored) and sends it as `Authorization: Bearer`. There is no password reset yet: the team sets a new password in the database. Keycloak is planned for January 2027 and would replace sign-up, sign-in and tokens; only `clientOf()` in `accounts.js` would change.
 
@@ -134,5 +155,6 @@ CI runs them on every pull request with a Postgres 16 container.
 - Each page still carries its mock and the mock's copy of the campaign in its source. Taking it out of production pages needs a build step.
 - No rate limiting per IP for plays. One play per phone number is the main guard; a phone number is not verified (no SMS code). Demo bookings are limited to 5 tries an hour per address.
 - Demo bookings cannot be cancelled or moved from the website yet; change `status` to `cancelled` in the database to free a time.
-- No dashboard: leads come out as CSV, and plays, prizes and events are in the database.
+- No dashboard: leads come out as CSV (the team's, or the client's own download) and by postback; plays, prizes and events are in the database.
+- Postbacks with `failed` status are not sent again by themselves; there is no "resend" button yet.
 - No production service yet: when needed, a second service and database without the staging settings.

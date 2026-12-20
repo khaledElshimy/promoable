@@ -98,9 +98,12 @@ function ColorPick({ label, value, fallback, onChange }) {
   );
 }
 function Choice({ label, value, options, onChange }) {
+  // The default option has the value ''. A value not in the list (the default saved as itself, e.g. 6 cards
+  // through the API) shows as the default, not as the first option.
+  const v = value == null ? '' : String(value);
   return (
     <label className="f"><span>{label}</span>
-      <select value={value == null ? '' : String(value)} onChange={(e) => onChange(e.target.value)}>
+      <select value={options.some(([o]) => o === v) ? v : ''} onChange={(e) => onChange(e.target.value)}>
         {options.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
       </select>
     </label>

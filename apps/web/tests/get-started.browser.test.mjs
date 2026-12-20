@@ -550,6 +550,13 @@ test('each game has its own look, and each prize may have a picture: in the live
     assert.match(setup.prizes[0].key, /^[a-z0-9]{6}$/);
     await page.getByRole('button', { name: /6 Review/ }).click();
     assert.match(await page.locator('.review').textContent(), /LookCover #222222, large coin/);
+
+    // The default saved as itself (6 cards, as the API allows) shows as "6 cards", not as the first option.
+    await db.query(`UPDATE client_campaigns SET setup = jsonb_set(setup, '{gameSettings,card-flip}', '{"cards":6}') WHERE id = (SELECT id FROM client_campaigns ORDER BY created_at DESC LIMIT 1)`);
+    await page.reload();
+    await page.getByRole('button', { name: /2 Game/ }).click();
+    await page.getByRole('radio', { name: /Card Flip/ }).check();
+    assert.equal(await page.getByLabel('Number of cards').evaluate((el) => el.selectedOptions[0].textContent), '6 cards');
     assert.deepEqual(errors, []);
   } finally {
     await ctx.close();

@@ -174,3 +174,9 @@ ALTER TABLE client_campaigns ADD COLUMN IF NOT EXISTS pending_at timestamptz;
 ALTER TABLE client_campaigns ADD COLUMN IF NOT EXISTS pending_note text;   -- the team's reason when it turned a change down
 ALTER TABLE client_campaigns ADD COLUMN IF NOT EXISTS launched_at timestamptz;
 ALTER TABLE client_campaigns ADD COLUMN IF NOT EXISTS paused_by text;      -- client or team, while paused
+
+-- A client's public id, for their game links: <play>/embed/?client=<public_id>&game=<game id>
+-- (20 Dec 2026). Existing accounts get one here; new ones at sign-up (accounts.js newClientId).
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS public_id text;
+UPDATE clients SET public_id = 'cl_' || substr(md5(random()::text || id::text), 1, 10) WHERE public_id IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS clients_public_id ON clients (public_id);

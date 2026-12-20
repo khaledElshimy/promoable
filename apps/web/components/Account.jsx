@@ -30,7 +30,7 @@ const STATUS = {
   draft: { label: 'Draft', text: 'Finish the setup and launch your game. It plays for real as soon as you launch it.' },
   submitted: { label: 'Ready to launch', text: 'Check your campaign and launch it when you are ready.' },
   changes_requested: { label: 'Draft', text: 'Edit your campaign and launch it when you are ready.' },
-  live: { label: 'Live', text: 'Your game is live. Share the link or embed it in your site.' },
+  live: { label: 'Live', text: 'Your game is live. Open its link in your website or app, or share it.' },
   paused: { label: 'Paused', text: 'Your game is paused. Players see a "not available yet" message.' },
 };
 // What changes at once on a live game, and what waits for the team (server/src/accounts.js, PLAY_KEYS).
@@ -90,46 +90,51 @@ function toApi(v) {
   };
 }
 
-// The link players use and the code a client pastes into their site, once the campaign is live.
-// The embed link (<play>/embed/?c=<id>) opens whichever game the campaign uses. The small script
-// lets the game set the frame's height, so it fits without a scrollbar.
-function liveLinks(c, brand) {
+// The link players use, once the campaign is live: one link per client and game,
+// <play>/embed/?client=<client id>&game=<game id>, so the same link with another game id opens the
+// client's other game (the API picks the campaign: server/src/accounts.js clientGame). The client
+// opens it in their own iframe or app WebView; there is no code to paste.
+function liveLinks(c, publicId) {
   const base = new URL(PLAY_BASE.replace(/\/?$/, '/'), window.location.href).href;
-  const link = c.link || `${base}embed/?c=${c.id}`;
-  const origin = new URL(link).origin;
-  const title = (brand || 'Game').replace(/[<>"&]/g, '') + ' game';
-  const code = `<iframe src="${link}" title="${title}" style="width:100%;max-width:480px;height:640px;border:0" allow="clipboard-write"></iframe>\n`
-    + `<script>addEventListener("message",function(e){if(e.origin!=="${origin}"||!e.data||e.data.type!=="promoable:height")return;`
-    + `document.querySelectorAll("iframe").forEach(function(f){if(f.contentWindow===e.source)f.style.height=e.data.height+"px"})});</script>`;
-  return { link, linkAr: c.link ? null : link + '&locale=ar', code };
+  const game = c.setup && c.setup.game;
+  const link = c.link || (publicId && game ? `${base}embed/?client=${publicId}&game=${game}` : `${base}embed/?c=${c.id}`);
+  return { link, linkAr: c.link ? null : link + '&locale=ar' };
 }
 
-function LiveBox({ c, brand, onPause, busy }) {
+function LiveBox({ c, publicId, twins, onPause, busy }) {
   const [copied, setCopied] = useState('');
-  const { link, linkAr, code } = liveLinks(c, brand);
-  async function copy(what, text, id) {
-    try { await navigator.clipboard.writeText(text); setCopied(what); } catch {
-      const el = document.getElementById(id); if (el) { el.focus(); el.select(); }
+  const { link, linkAr } = liveLinks(c, publicId);
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); setCopied('link'); } catch {
+      const el = document.getElementById('live-link'); if (el) { el.focus(); el.select(); }
       setCopied('select');
     }
   }
   return (
     <div className="card live-box">
       <h3>Your game is live</h3>
-      <p>Share the link, or paste the embed code into your website or app. Each player can play once with their phone number; you get each winner&apos;s code.</p>
-      <label className="f"><span>Game link</span><input id="live-link" readOnly value={link} onFocus={(e) => e.target.select()} /></label>
+      <p>Open this link in an iframe on your website or in a WebView in your app, or share it as it is. Each player can play once with their phone number; you get each winner&apos;s code.</p>
+      <label className="f"><span>Game link</span><input id="live-link" readOnly value={link} onFocus={(e) => e.target.select()} dir="ltr" /></label>
       <div className="row">
         <a className="btn pri" href={link} target="_blank" rel="noopener noreferrer">Open your game</a>
         {linkAr && <a className="btn sec" href={linkAr} target="_blank" rel="noopener noreferrer">Open in Arabic</a>}
-        <button type="button" className="btn sec" onClick={() => copy('link', link, 'live-link')}>Copy link</button>
+        <button type="button" className="btn sec" onClick={() => copy(link)}>Copy link</button>
       </div>
-      <label className="f"><span>Embed code</span><textarea id="live-code" readOnly rows={5} value={code} onFocus={(e) => e.target.select()} dir="ltr" /></label>
-      <div className="row"><button type="button" className="btn sec" onClick={() => copy('code', code, 'live-code')}>Copy embed code</button></div>
+      {!c.link && publicId && (
+        <p className="note">The link has your client id, <code>{publicId}</code>, then the game id, <code>{c.setup.game}</code>. Put another game id at the end (spin-the-wheel, scratch-card, card-flip or pick-a-gift-box) to open your game of that kind. Add <code>&amp;locale=ar</code> for Arabic.</p>
+      )}
+      {twins > 0 && (
+        <p className="note">You have more than one live {gameName(c.setup.game)}. The link opens the one running today; if several are, the one launched last.</p>
+      )}
       <details className="note">
         <summary>Opening the game in a pop-up? When to close it</summary>
         <p>The game tells your page each step with a <code>promoable:step</code> message: <code>step</code> is intro, lead, play, reveal, thanks or played, and <code>done</code> is true on the thank-you screen and for a player who has already played. Close it then. A player who closes earlier loses nothing: a prize they won shows again when they come back. The message has no name, phone number or voucher code; those come in the postback below.</p>
       </details>
-      <p className="note" role="status">{copied === 'link' ? 'Link copied.' : copied === 'code' ? 'Embed code copied.' : copied === 'select' ? 'Selected: press Ctrl+C or ⌘C to copy.' : ''}</p>
+      <details className="note">
+        <summary>Fitting the frame to the game</summary>
+        <p>Give the iframe or WebView a height of about 640 pixels, or let the game set it: it sends a <code>promoable:height</code> message with its <code>height</code> in pixels whenever that changes.</p>
+      </details>
+      <p className="note" role="status">{copied === 'link' ? 'Link copied.' : copied === 'select' ? 'Selected: press Ctrl+C or ⌘C to copy.' : ''}</p>
       <div className="row"><button type="button" className="btn sec" onClick={onPause} disabled={busy}>Pause game</button></div>
       <p className="note">Pausing stops new plays at once (players see &quot;not available yet&quot;). You can restart it any time.</p>
     </div>
@@ -508,7 +513,7 @@ export default function Account() {
     try {
       await api('PUT', `/client/campaigns/${open.id}`, { setup: toApi(form) });
       update(await api('POST', `/client/campaigns/${open.id}/launch`));
-      setNotice('Your game is live. Share the link below or embed it in your site.');
+      setNotice('Your game is live. Open the link below in your website or app, or share it.');
       window.scrollTo(0, 0);
     } catch (e) { setMessage(e.message); }
     setBusy(false);
@@ -600,7 +605,10 @@ export default function Account() {
             </div>
           )}
 
-          {open.status === 'live' && <LiveBox c={open} brand={form.brand.name} onPause={pause} busy={busy} />}
+          {open.status === 'live' && (
+            <LiveBox c={open} publicId={client && client.publicId} onPause={pause} busy={busy}
+              twins={campaigns.filter((x) => x.id !== open.id && x.status === 'live' && x.setup && x.setup.game === open.setup.game).length} />
+          )}
           <ResultsBox c={open} />
 
           {(

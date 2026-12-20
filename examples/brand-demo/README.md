@@ -5,7 +5,8 @@ recorded the way a real client would use it:
 
 1. A marketer signs up on the Promoable website, builds a scratch-card campaign in Sabeel's look and launches it,
    then adds the other three games as their own campaigns.
-2. Sabeel's own website has four game buttons. Each opens its game in a pop-up with the game's embed link,
+2. Sabeel's own website has four game buttons. Each opens its game in a pop-up with Sabeel's game link for it
+   (`…/play/embed/?client=<Sabeel's client id>&game=<game id>`),
    and the pop-up closes by itself when the game says the play is done.
 3. Sabeel's Android and iPhone apps show the same page, so players can also play inside an app.
 4. Every finished play is sent from Promoable's server to Sabeel's server (the signed postback), where it shows on a results page.

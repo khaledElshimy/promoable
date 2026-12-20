@@ -142,7 +142,7 @@ async function client() {
     const id = (await page.evaluate(() => location.hash)).slice(1);
     const link = await page.locator('#live-link').inputValue();
     await page.locator('.live-box').scrollIntoViewIfNeeded();
-    await caption(page, '10 · Live: the game link and the embed code for the brand\'s website and apps');
+    await caption(page, '10 · Live: one game link per game, for the brand\'s website and apps');
     await pause(4000);
 
     await caption(page, '11 · Results: the brand\'s server address for a signed postback per play');

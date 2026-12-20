@@ -1,6 +1,6 @@
 // Joins the recorded parts into one film with title cards: OUT/Promoable whole system - Sabeel test.mp4
 // Needs ffmpeg. The player and Sabeel's server clips of each "live" run are put side by side.
-//   OUT=<recordings folder> [IOS_SKIP=<seconds of home screen to cut>] [IOS_LEN=<seconds to keep>] node film.js
+//   OUT=<recordings folder> [IOS_SKIP=<seconds of home screen to cut>] [IOS_LEN=<seconds to keep>] [ANDROID_SKIP=<seconds>] node film.js
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
@@ -73,7 +73,7 @@ function sideBySide(player, brand, out) {
     card(3), clip('2-test-postback.webm', 's3'),
     card(4), sideBySide('3-live-player-en.webm', '3-live-brand-en.webm', 's4'),
     card(5), sideBySide('3-live-player-ar.webm', '3-live-brand-ar.webm', 's5'),
-    card(6), clip('4-android.mp4', 's6'),
+    card(6), clip('4-android.mp4', 's6', process.env.ANDROID_SKIP ? ['-ss', process.env.ANDROID_SKIP] : []),
     card(7), clip('5-ios.mp4', 's7', ['-ss', process.env.IOS_SKIP || '8', ...(process.env.IOS_LEN ? ['-t', process.env.IOS_LEN] : [])]),
     card(8), clip('6-server-summary.webm', 's8a'), clip('6-results.webm', 's8b'),
     card(9), clip('6a-csv-sheet.webm', 's9'),

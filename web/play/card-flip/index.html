@@ -51,15 +51,18 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border:1px solid var(--
 .pick.cd{aspect-ratio:5/7;perspective:600px;border-radius:var(--r-sm)}
 .cd .in{position:relative;display:block;width:100%;height:100%;transform-style:preserve-3d;transition:transform var(--flip) var(--ease)}
 .cd .bk,.cd .fr{position:absolute;inset:0;border-radius:var(--r-sm);backface-visibility:hidden;-webkit-backface-visibility:hidden;display:grid;place-items:center;box-shadow:var(--sh-card)}
-.cd .bk{background:var(--primary)}
+.cd .bk{background:var(--card-back-img,none) center/cover no-repeat,var(--card-back,var(--primary))}
+.grid.pic .bk:after{display:none}
 .cd .bk:after{content:"";width:28px;height:28px;border-radius:50%;border:3px solid rgba(255,255,255,.5)}
-.cd .fr{background:var(--surface);border:2px solid var(--prize);transform:rotateY(180deg);font-weight:700;font-size:13px;color:var(--primary-text,var(--primary));padding:4px;line-height:1.2}
+.cd .fr{background:var(--card-front,var(--surface));border:2px solid var(--prize);transform:rotateY(180deg);font-weight:700;font-size:13px;color:var(--card-front-ink,var(--primary-text,var(--primary)));padding:4px;line-height:1.2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.fr-pic{width:70%;max-height:50%;object-fit:contain}
 .cd.on{outline:3px solid var(--secondary);outline-offset:3px}
 .cd.flip .in{transform:rotateY(180deg)}
 .cd.dim{opacity:.45}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}.card{animation:fade 300ms linear}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 /* END MODULE skin-pack/soft-studio.css */
+.prize-pic{display:block;width:112px;height:112px;object-fit:contain;margin:4px auto 0;border-radius:var(--r-sm)}
 </style>
 </head>
 <body>
@@ -328,7 +331,7 @@ const FlipRules={cards:6,flipMs:400,holdMs:700};
 const Game={screen(card,ctx){
 const t=ctx.t;
 let html="";for(let i=0;i<FlipRules.cards;i++)html+=`<button class="pick cd" type="button" aria-pressed="false" aria-label="${t("cardN").replace("{n}",i+1)}"><span class="in"><span class="bk"></span><span class="fr"></span></span></button>`;
-const d=card(`<h1>${t("playTitle")}</h1><p>${t("playSub")}</p><div class="grid">${html}</div><button class="btn" id="see" type="button" disabled>${t("see")}</button><p class="small" id="hint">${t("pickFirst")}</p><p class="err" role="alert"></p>`);
+const d=card(`<h1>${t("playTitle")}</h1><p>${t("playSub")}</p><div class="grid${FlipRules.backImage?" pic":""}" style="--flip:${FlipRules.flipMs}ms">${html}</div><button class="btn" id="see" type="button" disabled>${t("see")}</button><p class="small" id="hint">${t("pickFirst")}</p><p class="err" role="alert"></p>`);
 const cards=[...d.querySelectorAll(".cd")],btn=d.querySelector("#see"),er=d.querySelector(".err"),hint=d.querySelector("#hint");
 let sel=-1,locked=false;
 cards.forEach((c,i)=>c.onclick=()=>{if(locked)return;sel=i;cards.forEach((x,j)=>{x.classList.toggle("on",j===i);x.setAttribute("aria-pressed",j===i?"true":"false")});btn.disabled=false;hint.textContent=""});
@@ -336,7 +339,7 @@ btn.onclick=async()=>{
 if(sel<0||locked)return;locked=true;btn.disabled=true;btn.textContent=t("flipping");er.textContent="";
 try{
 const r=await ctx.draw();
-const c=cards[sel];c.querySelector(".fr").textContent=labelOf(r.prizeId);
+const c=cards[sel],fr=c.querySelector(".fr");fr.textContent="";{const u=prizePic(r.prizeId);if(u)fr.append(picEl(u,"fr-pic"))}fr.append(document.createTextNode(labelOf(r.prizeId)));
 cards.forEach((x,j)=>{if(j!==sel)x.classList.add("dim")});
 c.classList.remove("on");c.classList.add("flip");
 await wait(FlipRules.flipMs+FlipRules.holdMs);
@@ -417,6 +420,7 @@ if(!r.prizeId){const d=card(`<div class="badge">🙂</div><h1>${t("lost")}</h1><
 d.querySelector("button").onclick=()=>show("thanks");return d}
 const d=card(`<div class="badge">🎉</div>${again?`<div class="small" id="again">${t("playedWon")}</div>`:""}<h1 class="won">${t("won")}</h1><p style="color:var(--text);font-size:20px;font-weight:700"></p><p>${t("code")}</p><div class="code"></div><button class="btn ghost" id="cp" type="button">${t("copy")}</button><button class="btn" id="ct" type="button" style="margin-block-start:12px">${t("cont")}</button>`);
 d.querySelector("p").textContent=labelOf(r.prizeId);d.querySelector(".code").textContent=r.voucherCode;
+{const u=prizePic(r.prizeId);if(u)d.querySelector("h1.won").after(picEl(u,"prize-pic"))}
 const cp=d.querySelector("#cp");
 cp.onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(r.voucherCode):Promise.reject()).then(()=>{cp.textContent=t("copied")}).catch(()=>{getSelection().selectAllChildren(d.querySelector(".code"))})};
 d.querySelector("#ct").onclick=()=>show("thanks");return d},
@@ -468,8 +472,22 @@ st.setProperty("--on-primary",ink(P));
 {let T=P,k=0;const cr=h=>(1.05)/(lum(h)+.05);while(cr(T)<4.5&&k<10){k+=1;T=mix(P,"#2D2A32",k/10)}st.setProperty("--primary-text",T)}
 if(B&&lum(B)>=.5)st.setProperty("--bg",B);
 return{P,S,mix,ink}}
-function skinImages(){} /* the cards take only the page background */
+/* The card back picture, from the API (shown on every card's back). */
+function skinImages(url){FlipRules.backImage=url("back");const st=document.documentElement.style;
+if(FlipRules.backImage)st.setProperty("--card-back-img",'url("'+FlipRules.backImage+'")');else st.removeProperty("--card-back-img")}
 function skinGame(){} /* the cards use the brand colours through --primary and --secondary */
+const FLIP_DEFAULT={cards:FlipRules.cards,flipMs:FlipRules.flipMs};
+function applySettings(st){
+FlipRules.cards=[3,6,9].includes(st.cards)?st.cards:FLIP_DEFAULT.cards;
+FlipRules.flipMs={quick:250,normal:400,slow:800}[st.speed]||FLIP_DEFAULT.flipMs;
+const doc=document.documentElement.style,b=setHex(st.back),f=setHex(st.front);
+if(b)doc.setProperty("--card-back",b);else doc.removeProperty("--card-back");
+if(f){doc.setProperty("--card-front",f);doc.setProperty("--card-front-ink",inkOn(f))}else{doc.removeProperty("--card-front");doc.removeProperty("--card-front-ink")}}
+/* Prize pictures and each game's own look (setup.gameSettings, server/src/accounts.js GAME_SETTINGS). */
+function inkOn(h){const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)),L=.2126*c[0]+.7152*c[1]+.0722*c[2];return 1.05/(L+.05)>=(L+.05)/.0905?"#FFFFFF":"#2D2A32"}
+function setHex(v){return /^#[0-9a-fA-F]{6}$/.test(v||"")?v:""}
+function prizePic(id){const p=(CONFIG.segments||CONFIG.prizes).find(s=>s.id===id);return p&&p.image||""}
+function picEl(u,cls){const im=document.createElement("img");im.src=u;im.alt="";im.className=cls;im.onerror=()=>im.remove();return im}
 function applySetup(p){
 const clean=v=>String(v||"").replace(/[<>&"]/g,"").slice(0,60);
 const lab=n=>({en:clean(n.en||n.ar),ar:clean(n.ar||n.en)});
@@ -479,9 +497,10 @@ CONFIG.locales=locales.length?locales:["en"];
 CONFIG.brand.name=clean(p.brand.name)||CONFIG.brand.name;
 CONFIG.brand.primaryColor=hex(p.brand.color)||CONFIG.brand.primaryColor;
 CONFIG.brand.secondaryColor=hex(p.brand.accent)||CONFIG.brand.secondaryColor;
-const prizes=p.prizes.slice(0,8).map(x=>({id:clean(x.id),label:lab(x.name),chance:Number(x.chance),dailyCap:x.dailyCap}));
+const pic=v=>typeof v==="string"&&/^\/image\/cc_[a-z0-9]{12}\/prize-[a-z0-9]{6}\?v=\d+$/.test(v)?CONFIG.api+v:"";
+const prizes=p.prizes.slice(0,8).map(x=>({id:clean(x.id),label:lab(x.name),chance:Number(x.chance),dailyCap:x.dailyCap,image:pic(x.image)}));
 const key=CONFIG.segments?"segments":"prizes";
-CONFIG[key]=prizes.map(x=>({id:x.id,label:x.label})).concat(CONFIG[key].filter(s=>s.id==="none"));
+CONFIG[key]=prizes.map(x=>({id:x.id,label:x.label,image:x.image})).concat(CONFIG[key].filter(s=>s.id==="none"));
 const problems=validatePublic(CONFIG);if(problems.length)throw new Error(problems.join("; "));
 document.getElementById("lang").hidden=CONFIG.locales.length<2;
 setLocale(CONFIG.locales.includes(I18N.locale)?I18N.locale:CONFIG.locales[0]);
@@ -501,6 +520,7 @@ skinGame(brandTheme(p.brand||{}));
 {const im=p.images||{},url=k=>typeof im[k]==="string"&&new RegExp("^/image/cc_[a-z0-9]{12}/"+k+"\\?v=\\d+$").test(im[k])?CONFIG.api+im[k]:"";
 const bg=url("background");if(bg){document.body.classList.add("bg-img");document.documentElement.style.setProperty("--bg-img",'url("'+bg+'")')}
 skinImages(url)}
+applySettings(p.settings&&typeof p.settings==="object"?p.settings:{},p);
 /* The logo, from the API, in place of the brand name (which becomes its alt text); the name comes back if the logo fails. */
 if(typeof p.logo==="string"&&/^\/logo\/cc_[a-z0-9]{12}\?v=\d+$/.test(p.logo)){const b=document.getElementById("brand"),img=document.createElement("img");img.src=CONFIG.api+p.logo;img.alt=CONFIG.brand.name;img.id="brand-logo";img.style.cssText="display:block;height:32px;max-width:160px;object-fit:contain;object-position:inline-start";img.onerror=()=>{img.remove();b.textContent=CONFIG.brand.name};b.textContent="";b.append(img)}
 return prizes}
@@ -515,8 +535,9 @@ if(!CONFIG.api)throw new Error("no API address");
 const r=await fetch(CONFIG.api+"/preview/"+PREVIEW,{signal:AbortSignal.timeout(15000)});
 if(!r.ok)throw new Error("HTTP "+r.status);
 const p=await r.json();
-if(p.gameId!==CONFIG.gameId){otherGame(p.gameId);return}
-usePreviewSetup(p)}
+/* Another game: open it, unless the editor frames this page (the client picked this game and has not saved it yet: the editor sends its setup). */
+if(p.gameId!==CONFIG.gameId){if(window.parent===window){otherGame(p.gameId);return}}
+else usePreviewSetup(p)}
 catch(_){previewFailed()}
 /* Framed by the account page's editor: ask it for the setup being edited (saved or not). */
 if(window.parent!==window)parent.postMessage({type:"promoable:preview-ready",id:PREVIEW},"*")}

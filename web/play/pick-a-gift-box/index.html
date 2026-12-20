@@ -47,8 +47,8 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border:1px solid var(--
 .qa-on .qa{display:block}
 .legal a{color:inherit}
 .qa button{font:inherit;font-size:12px;border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:4px 10px;cursor:pointer}
-.boxes{display:flex;justify-content:center;gap:16px;margin:40px 0 20px}
-.pick.box{width:min(24vw,88px);aspect-ratio:1/0.93;border-radius:var(--r-sm);position:relative;transition:transform var(--base) var(--ease)}
+.boxes{display:flex;flex-wrap:wrap;justify-content:center;gap:40px 16px;margin:40px 0 20px}
+.pick.box{width:min(24vw,var(--box-w,88px));aspect-ratio:1/0.93;border-radius:var(--r-sm);position:relative;transition:transform var(--base) var(--ease)}
 .box .lid{position:absolute;inset-inline:-6px;top:-18px;height:18px;border-radius:6px;background:inherit;filter:brightness(1.08);transition:transform var(--base) var(--ease)}
 .box .rib{position:absolute;inset-block:-18px 0;inset-inline-start:calc(50% - 5px);width:10px;background:var(--prize)}
 .box.on{transform:translateY(-6px);outline:3px solid var(--primary);outline-offset:4px}
@@ -58,10 +58,21 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border:1px solid var(--
 /* A brand picture on the boxes replaces the drawn lid and ribbon; the chosen box still lifts and the others dim. */
 .box.pic .lid,.box.pic .rib{display:none}
 .box.pic.open{transform:translateY(-10px) rotate(-6deg)}
+@keyframes gshake{0%,100%{transform:translateY(-6px) rotate(0)}20%,60%{transform:translateY(-6px) rotate(-8deg)}40%,80%{transform:translateY(-6px) rotate(8deg)}}
+.boxes.fx-shake .box.open{animation:gshake .45s 2}
+.boxes.fx-shake .box.open .lid{transition-delay:.9s}
+.boxes.fx-shake .box.open .rib{transition:opacity var(--base) .9s}
+.boxes.fx-pop .box.open{transform:scale(1.15)}
+.boxes.fx-pop .box.open .lid{transform:translateY(-46px) scale(.7);opacity:0;transition:transform var(--base) var(--ease),opacity var(--base)}
+.boxes.fx-pop .box.open .rib{opacity:0}
+.gift{display:flex;flex-direction:column;align-items:center;gap:4px}
+.gift-pic{width:72px;height:72px;object-fit:contain}
+@media (prefers-reduced-motion:reduce){.boxes .box.open{animation:none}}
 .gift{min-height:32px;font-weight:700;color:var(--primary-text,var(--primary));font-size:20px;margin-block-end:8px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}.card{animation:fade 300ms linear}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 /* END MODULE skin-pack/soft-studio.css */
+.prize-pic{display:block;width:112px;height:112px;object-fit:contain;margin:4px auto 0;border-radius:var(--r-sm)}
 </style>
 </head>
 <body>
@@ -329,8 +340,9 @@ const wait=ms=>new Promise(r=>setTimeout(r,reduced()?Math.min(ms,50):ms));
 const GiftRules={boxes:3,colors:["#FF8FAB","#6C5CE7","#7FD1C7"],openMs:900,image:""};
 const Game={screen(card,ctx){
 const t=ctx.t;
-let html="";for(let i=0;i<GiftRules.boxes;i++)html+=`<button class="pick box${GiftRules.image?" pic":""}" type="button" aria-pressed="false" aria-label="${t("box").replace("{n}",i+1)}" style="background:${GiftRules.image?`${GiftRules.colors[i%3]} url('${GiftRules.image}') center/cover no-repeat`:GiftRules.colors[i%3]}"><span class="lid"></span><span class="rib"></span></button>`;
-const d=card(`<h1>${t("playTitle")}</h1><p>${t("playSub")}</p><div class="boxes">${html}</div><div class="gift" aria-live="polite"></div><button class="btn" id="open" type="button" disabled>${t("open")}</button><p class="small" id="hint">${t("pickFirst")}</p><p class="err" role="alert"></p>`);
+const col=i=>(GiftRules.own||[])[i]||GiftRules.colors[i%3];
+let html="";for(let i=0;i<GiftRules.boxes;i++)html+=`<button class="pick box${GiftRules.image?" pic":""}" type="button" aria-pressed="false" aria-label="${t("box").replace("{n}",i+1)}" style="background:${GiftRules.image?`${col(i)} url('${GiftRules.image}') center/cover no-repeat`:col(i)}"><span class="lid"></span><span class="rib"></span></button>`;
+const d=card(`<h1>${t("playTitle")}</h1><p>${t("playSub")}</p><div class="boxes fx-${GiftRules.effect||"lid"}" style="--box-w:${GiftRules.size||88}px">${html}</div><div class="gift" aria-live="polite"></div><button class="btn" id="open" type="button" disabled>${t("open")}</button><p class="small" id="hint">${t("pickFirst")}</p><p class="err" role="alert"></p>`);
 const boxes=[...d.querySelectorAll(".box")],btn=d.querySelector("#open"),er=d.querySelector(".err"),gift=d.querySelector(".gift"),hint=d.querySelector("#hint");
 let sel=-1,locked=false;
 boxes.forEach((b,i)=>b.onclick=()=>{if(locked)return;sel=i;boxes.forEach((x,j)=>{x.classList.toggle("on",j===i);x.setAttribute("aria-pressed",j===i?"true":"false")});btn.disabled=false;hint.textContent=""});
@@ -339,7 +351,7 @@ if(sel<0||locked)return;locked=true;btn.disabled=true;btn.textContent=t("opening
 try{
 const r=await ctx.draw();
 boxes.forEach((x,j)=>{if(j!==sel)x.classList.add("dim")});
-boxes[sel].classList.add("open");gift.textContent=labelOf(r.prizeId);
+boxes[sel].classList.add("open");gift.textContent="";{const u=prizePic(r.prizeId);if(u)gift.append(picEl(u,"gift-pic"))}gift.append(document.createTextNode(labelOf(r.prizeId)));
 await wait(GiftRules.openMs);
 await ctx.finish(r)}
 catch(_){locked=false;btn.disabled=false;btn.textContent=t("open");er.textContent=t("errServer");ctx.fail()}};
@@ -418,6 +430,7 @@ if(!r.prizeId){const d=card(`<div class="badge">🙂</div><h1>${t("lost")}</h1><
 d.querySelector("button").onclick=()=>show("thanks");return d}
 const d=card(`<div class="badge">🎉</div>${again?`<div class="small" id="again">${t("playedWon")}</div>`:""}<h1 class="won">${t("won")}</h1><p style="color:var(--text);font-size:20px;font-weight:700"></p><p>${t("code")}</p><div class="code"></div><button class="btn ghost" id="cp" type="button">${t("copy")}</button><button class="btn" id="ct" type="button" style="margin-block-start:12px">${t("cont")}</button>`);
 d.querySelector("p").textContent=labelOf(r.prizeId);d.querySelector(".code").textContent=r.voucherCode;
+{const u=prizePic(r.prizeId);if(u)d.querySelector("h1.won").after(picEl(u,"prize-pic"))}
 const cp=d.querySelector("#cp");
 cp.onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(r.voucherCode):Promise.reject()).then(()=>{cp.textContent=t("copied")}).catch(()=>{getSelection().selectAllChildren(d.querySelector(".code"))})};
 d.querySelector("#ct").onclick=()=>show("thanks");return d},
@@ -471,6 +484,24 @@ if(B&&lum(B)>=.5)st.setProperty("--bg",B);
 return{P,S,mix,ink}}
 function skinImages(url){GiftRules.image=url("gift")}
 function skinGame({P,S,mix}){GiftRules.colors=[S,P,mix(P,S,.5)]}
+const GIFT_DEFAULT={boxes:GiftRules.boxes,openMs:GiftRules.openMs};
+function applySettings(st){
+GiftRules.boxes=Number.isInteger(st.boxes)&&st.boxes>=2&&st.boxes<=6?st.boxes:GIFT_DEFAULT.boxes;
+GiftRules.own=(Array.isArray(st.colors)?st.colors:[]).slice(0,6).map(setHex);
+GiftRules.effect=["shake","pop"].includes(st.effect)?st.effect:"lid";
+GiftRules.openMs=GiftRules.effect==="shake"&&!reduced()?GIFT_DEFAULT.openMs+900:GIFT_DEFAULT.openMs;
+GiftRules.size={small:64,medium:88,large:112}[st.size]||88;
+/* The texts that count the boxes follow the number chosen (the intro only when it is still the game's own). */
+const n=GiftRules.boxes;if(n!==3){
+const en={2:"Two",4:"Four",5:"Five",6:"Six"}[n],ar={2:"صندوقان. أحدهما لك.",4:"أربعة صناديق. واحد منها لك.",5:"خمسة صناديق. واحد منها لك.",6:"ستة صناديق. واحد منها لك."}[n];
+TEXT.en.playSub=en+" boxes. One is yours.";TEXT.ar.playSub=ar;
+if(TEXT.en.intro==="Pick one of three gift boxes for a chance to win coffee, discounts and more.")TEXT.en.intro="Pick one of "+en.toLowerCase()+" gift boxes for a chance to win coffee, discounts and more.";
+if(TEXT.ar.intro==="اختر صندوقًا من ثلاثة صناديق لتربح قهوة أو خصومات وأكثر.")TEXT.ar.intro=n===2?"اختر أحد الصندوقين لتربح قهوة أو خصومات وأكثر.":"اختر صندوقًا من "+{4:"أربعة",5:"خمسة",6:"ستة"}[n]+" صناديق لتربح قهوة أو خصومات وأكثر."}}
+/* Prize pictures and each game's own look (setup.gameSettings, server/src/accounts.js GAME_SETTINGS). */
+function inkOn(h){const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)),L=.2126*c[0]+.7152*c[1]+.0722*c[2];return 1.05/(L+.05)>=(L+.05)/.0905?"#FFFFFF":"#2D2A32"}
+function setHex(v){return /^#[0-9a-fA-F]{6}$/.test(v||"")?v:""}
+function prizePic(id){const p=(CONFIG.segments||CONFIG.prizes).find(s=>s.id===id);return p&&p.image||""}
+function picEl(u,cls){const im=document.createElement("img");im.src=u;im.alt="";im.className=cls;im.onerror=()=>im.remove();return im}
 function applySetup(p){
 const clean=v=>String(v||"").replace(/[<>&"]/g,"").slice(0,60);
 const lab=n=>({en:clean(n.en||n.ar),ar:clean(n.ar||n.en)});
@@ -480,9 +511,10 @@ CONFIG.locales=locales.length?locales:["en"];
 CONFIG.brand.name=clean(p.brand.name)||CONFIG.brand.name;
 CONFIG.brand.primaryColor=hex(p.brand.color)||CONFIG.brand.primaryColor;
 CONFIG.brand.secondaryColor=hex(p.brand.accent)||CONFIG.brand.secondaryColor;
-const prizes=p.prizes.slice(0,8).map(x=>({id:clean(x.id),label:lab(x.name),chance:Number(x.chance),dailyCap:x.dailyCap}));
+const pic=v=>typeof v==="string"&&/^\/image\/cc_[a-z0-9]{12}\/prize-[a-z0-9]{6}\?v=\d+$/.test(v)?CONFIG.api+v:"";
+const prizes=p.prizes.slice(0,8).map(x=>({id:clean(x.id),label:lab(x.name),chance:Number(x.chance),dailyCap:x.dailyCap,image:pic(x.image)}));
 const key=CONFIG.segments?"segments":"prizes";
-CONFIG[key]=prizes.map(x=>({id:x.id,label:x.label})).concat(CONFIG[key].filter(s=>s.id==="none"));
+CONFIG[key]=prizes.map(x=>({id:x.id,label:x.label,image:x.image})).concat(CONFIG[key].filter(s=>s.id==="none"));
 const problems=validatePublic(CONFIG);if(problems.length)throw new Error(problems.join("; "));
 document.getElementById("lang").hidden=CONFIG.locales.length<2;
 setLocale(CONFIG.locales.includes(I18N.locale)?I18N.locale:CONFIG.locales[0]);
@@ -502,6 +534,7 @@ skinGame(brandTheme(p.brand||{}));
 {const im=p.images||{},url=k=>typeof im[k]==="string"&&new RegExp("^/image/cc_[a-z0-9]{12}/"+k+"\\?v=\\d+$").test(im[k])?CONFIG.api+im[k]:"";
 const bg=url("background");if(bg){document.body.classList.add("bg-img");document.documentElement.style.setProperty("--bg-img",'url("'+bg+'")')}
 skinImages(url)}
+applySettings(p.settings&&typeof p.settings==="object"?p.settings:{},p);
 /* The logo, from the API, in place of the brand name (which becomes its alt text); the name comes back if the logo fails. */
 if(typeof p.logo==="string"&&/^\/logo\/cc_[a-z0-9]{12}\?v=\d+$/.test(p.logo)){const b=document.getElementById("brand"),img=document.createElement("img");img.src=CONFIG.api+p.logo;img.alt=CONFIG.brand.name;img.id="brand-logo";img.style.cssText="display:block;height:32px;max-width:160px;object-fit:contain;object-position:inline-start";img.onerror=()=>{img.remove();b.textContent=CONFIG.brand.name};b.textContent="";b.append(img)}
 return prizes}
@@ -516,8 +549,9 @@ if(!CONFIG.api)throw new Error("no API address");
 const r=await fetch(CONFIG.api+"/preview/"+PREVIEW,{signal:AbortSignal.timeout(15000)});
 if(!r.ok)throw new Error("HTTP "+r.status);
 const p=await r.json();
-if(p.gameId!==CONFIG.gameId){otherGame(p.gameId);return}
-usePreviewSetup(p)}
+/* Another game: open it, unless the editor frames this page (the client picked this game and has not saved it yet: the editor sends its setup). */
+if(p.gameId!==CONFIG.gameId){if(window.parent===window){otherGame(p.gameId);return}}
+else usePreviewSetup(p)}
 catch(_){previewFailed()}
 /* Framed by the account page's editor: ask it for the setup being edited (saved or not). */
 if(window.parent!==window)parent.postMessage({type:"promoable:preview-ready",id:PREVIEW},"*")}

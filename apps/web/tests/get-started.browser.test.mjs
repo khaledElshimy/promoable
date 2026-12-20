@@ -497,3 +497,62 @@ test('a live client downloads their players and gets each result on their own se
     await ctx.close();
   }
 });
+
+test('each game has its own look, and each prize may have a picture: in the live preview at once, saved per game', { skip }, async () => {
+  const { ctx, page, errors } = await open('/start/');
+  try {
+    await signUp(page, { email: 'look@brand.example' });
+    await page.waitForURL(/\/account\/$/);
+    await page.getByRole('button', { name: 'New campaign' }).click();
+    await page.getByLabel('Brand name, as players will see it').waitFor();
+    await next(page);
+    await page.getByRole('radio', { name: /Spin the Wheel/ }).check();
+    await page.getByRole('heading', { name: 'Customize your Spin the Wheel' }).waitFor();
+    await page.getByRole('button', { name: /4 Prizes/ }).click();
+    for (const [i, en, ar] of [[0, 'Free coffee', 'قهوة مجانية'], [1, 'Free cake', 'كيكة مجانية']]) {
+      await page.getByRole('button', { name: 'Add a prize' }).click();
+      await page.getByLabel('Name in English').nth(i).fill(en);
+      await page.getByLabel('Name in Arabic').nth(i).fill(ar);
+      await page.getByLabel('Chance to win (%)').nth(i).fill('50');
+      await page.getByLabel('Prizes per day').nth(i).fill('100');
+    }
+    await page.getByLabel('Choose a picture for prize 1').setInputFiles({ name: 'cup.png', mimeType: 'image/png', buffer: PNG });
+    await page.getByRole('img', { name: 'Picture of prize 1' }).waitFor();
+    assert.equal(await page.getByRole('img', { name: 'Picture of prize 2' }).count(), 0);
+
+    await page.getByRole('button', { name: /2 Game/ }).click();
+    assert.equal(await page.getByLabel('"Try again" slice code', { exact: true }).count(), 0, 'chances add up to 100%: no "try again" slice');
+    await page.getByLabel('Slice for Free coffee code', { exact: true }).fill('#112233');
+    await page.getByLabel('Spin length').selectOption('short');
+    const frame = () => page.frames().find((f) => /\/play\/spin-the-wheel\//.test(f.url()));
+    await (await (async () => { for (let i = 0; i < 100 && !frame(); i++) await page.waitForTimeout(100); return frame(); })())
+      .waitForFunction(() => WheelRules.spinMs === 3000 && WheelSkin.slice[0] === '#112233' && /\/prize-[a-z0-9]{6}\?v=\d+$/.test(CONFIG.segments[0].image), null, { timeout: 20000 });
+    const game = page.frameLocator('.live-preview iframe');
+    await game.locator('#go').click();
+    await game.locator('#nm').fill('Test');
+    await game.locator('#ph').fill('01012345678');
+    await game.locator('#tc').check();
+    await game.locator('form button[type=submit]').click();
+    await game.locator('svg.wheel path').first().waitFor();
+    assert.equal(await game.locator('svg.wheel path').count(), 2, 'one slice per prize');
+    assert.equal(await game.locator('svg.wheel path').first().getAttribute('fill'), '#112233');
+    assert.equal(await game.locator('svg.wheel image').count(), 1, 'the picture on its slice');
+
+    // Another game keeps its own look; the wheel's is kept for when it comes back.
+    await page.getByRole('radio', { name: /Scratch Card/ }).check();
+    await page.getByLabel('Coin size').selectOption('large');
+    for (let i = 0; i < 100 && !page.frames().some((f) => /\/play\/scratch-card\//.test(f.url())); i++) await page.waitForTimeout(100);
+    await page.frames().find((f) => /\/play\/scratch-card\//.test(f.url())).waitForFunction(() => ScratchRules.brush === 32, null, { timeout: 20000 });
+    await page.getByLabel('Cover color code', { exact: true }).fill('#222222');
+    await next(page);
+    await page.getByRole('heading', { name: 'Texts' }).waitFor();
+    const setup = (await db.query('SELECT setup FROM client_campaigns ORDER BY created_at DESC LIMIT 1')).rows[0].setup;
+    assert.deepEqual(setup.gameSettings, { 'spin-the-wheel': { colors: ['#112233'], spin: 'short' }, 'scratch-card': { coin: 'large', cover: '#222222' } });
+    assert.match(setup.prizes[0].key, /^[a-z0-9]{6}$/);
+    await page.getByRole('button', { name: /6 Review/ }).click();
+    assert.match(await page.locator('.review').textContent(), /LookCover #222222, large coin/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});

@@ -34,15 +34,78 @@ const STATUS = {
   paused: { label: 'Paused', text: 'Your game is paused. Players see a "not available yet" message.' },
 };
 // What changes at once on a live game, and what waits for the team (server/src/accounts.js, PLAY_KEYS).
-const CHANGE_RULE = 'Brand, logo and texts change on your live game at once. Changes to the game, languages, prizes, chances, prizes per day or dates go to our team first; players keep the current ones until we approve them, usually within one working day.';
+const CHANGE_RULE = 'Brand, logo, texts, pictures and each game\'s look change on your live game at once. Changes to the game, languages, prizes, chances, prizes per day or dates go to our team first; players keep the current ones until we approve them, usually within one working day.';
 const EMPTY = { brand: { name: '', color: '#FF7A6B', accent: '#2B2340', background: '' }, game: '', locales: ['en', 'ar'], prizes: [], startDate: '', endDate: '', notes: '', intro: { title: { en: '', ar: '' }, text: { en: '', ar: '' } }, texts: { en: {}, ar: {} }, termsUrl: { en: '', ar: '' } };
 const LOGO_MAX = 300 * 1024; // the API's limit (server/src/accounts.js)
 // Campaign images (server/src/accounts.js IMAGE_MAX): what each is called, its limit and a hint.
 const IMAGES = {
   background: { name: 'background image', max: 600 * 1024, note: 'Shown behind the game on every screen, cropped to fit. A calm, light photo or pattern works best, at least 1200 pixels wide.' },
   cover: { name: 'scratch cover', max: 300 * 1024, note: 'What players scratch off to see their prize, cropped to a wide card (about 3 by 2). Use a picture without see-through parts.' },
-  gift: { name: 'gift box picture', max: 300 * 1024, note: 'Shown on each of the three boxes, cropped to a square. Your product, packaging or a pattern in your colors.' },
+  gift: { name: 'gift box picture', max: 300 * 1024, note: 'Shown on each box, cropped to a square. Your product, packaging or a pattern in your colors.' },
+  back: { name: 'card back picture', max: 300 * 1024, note: 'Shown on the back of every card, cropped to a tall card (about 5 by 7). Your logo or a pattern works best.' },
+  card: { name: 'scratch card background', max: 300 * 1024, note: 'Under the cover, behind the prize, cropped to a wide card (about 3 by 2). The prize name shows on a white label over it.' },
 };
+const PRIZE_PIC_MAX = 200 * 1024; // a prize's picture (server/src/accounts.js IMAGE_MAX.prize)
+// A prize's key names its picture (server/src/accounts.js PRIZE_KEY), so it stays with the prize when others are removed.
+const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+// Each game's own look (server/src/accounts.js GAME_SETTINGS): the choices and what they are called.
+const SPIN = [['short', 'Short (3 seconds)'], ['', 'Normal (4.5 seconds)'], ['long', 'Long (7 seconds)']];
+const SIZE = [['small', 'Small'], ['', 'Medium'], ['large', 'Large']];
+const SPEED = [['quick', 'Quick'], ['', 'Normal'], ['slow', 'Slow']];
+const EFFECT = [['', 'The lid lifts'], ['shake', 'Shakes, then opens'], ['pop', 'Pops open']];
+// A short description of the look a client chose, for the Review step.
+function lookSummary(game, st) {
+  st = st || {};
+  const named = (list, v) => (list.find((x) => x[0] === v) || [])[1];
+  const out = [];
+  if (game === 'spin-the-wheel') {
+    if (st.spin) out.push('spin ' + named(SPIN, st.spin).toLowerCase());
+    if ((st.colors || []).some(Boolean) || st.noneColor) out.push('your own slice colors');
+    if (st.rim) out.push('your rim color');
+    if (st.logoCenter) out.push('logo in the middle');
+  } else if (game === 'scratch-card') {
+    if (st.cover) out.push('cover ' + st.cover);
+    if (st.coverText && (st.coverText.en || st.coverText.ar)) out.push('text on the cover');
+    if (st.reveal) out.push(`prize shows at ${st.reveal}% scratched`);
+    if (st.coin) out.push(st.coin + ' coin');
+    if (st.card) out.push('card ' + st.card);
+  } else if (game === 'card-flip') {
+    if (st.cards) out.push(st.cards + ' cards');
+    if (st.back) out.push('back ' + st.back);
+    if (st.front) out.push('front ' + st.front);
+    if (st.speed) out.push(st.speed + ' flip');
+  } else if (game === 'pick-a-gift-box') {
+    if (st.boxes) out.push(st.boxes + ' boxes');
+    if ((st.colors || []).some(Boolean)) out.push('your own box colors');
+    if (st.effect) out.push(named(EFFECT, st.effect).toLowerCase());
+    if (st.size) out.push(st.size + ' boxes');
+  }
+  if (!out.length) return 'The game\'s own';
+  const text = out.join(', ');
+  return text[0].toUpperCase() + text.slice(1);
+}
+
+// A color that may be left to the game: a picker, its code, and "Use default" once set.
+function ColorPick({ label, value, fallback, onChange }) {
+  return (
+    <label className="f"><span>{label}</span>
+      <span className="color">
+        <input type="color" aria-label={label + ' picker'} value={HEX.test(value || '') ? value : fallback} onChange={(e) => onChange(e.target.value.toUpperCase())} />
+        <input value={value || ''} placeholder="Default" onChange={(e) => onChange(e.target.value)} maxLength={7} aria-label={label + ' code'} />
+        {value && <button type="button" className="link" onClick={() => onChange('')}>Use default</button>}
+      </span>
+    </label>
+  );
+}
+function Choice({ label, value, options, onChange }) {
+  return (
+    <label className="f"><span>{label}</span>
+      <select value={value == null ? '' : String(value)} onChange={(e) => onChange(e.target.value)}>
+        {options.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
+      </select>
+    </label>
+  );
+}
 const gameName = (slug) => (GAMES.find((g) => g.slug === slug) || { name: slug || '—' }).name;
 const launched = (c) => !!c && (c.status === 'live' || c.status === 'paused');
 // What the editor shows: the setup, with any changes still waiting for the team.
@@ -76,7 +139,8 @@ function withDefaults(s) {
   v.texts = { en: Object.assign({}, tx.en), ar: Object.assign({}, tx.ar) };
   v.termsUrl = two(s && s.termsUrl);
   if (!v.brand.background) v.brand.background = '';
-  v.prizes = (v.prizes || []).map((p) => ({ name: { en: (p.name && p.name.en) || '', ar: (p.name && p.name.ar) || '' }, chance: p.chance == null ? '' : String(p.chance), dailyCap: p.dailyCap == null ? '' : String(p.dailyCap) }));
+  v.prizes = (v.prizes || []).map((p) => ({ key: (p.key && /^[a-z0-9]{6}$/.test(p.key)) ? p.key : newKey(), name: { en: (p.name && p.name.en) || '', ar: (p.name && p.name.ar) || '' }, chance: p.chance == null ? '' : String(p.chance), dailyCap: p.dailyCap == null ? '' : String(p.dailyCap) }));
+  v.gameSettings = JSON.parse(JSON.stringify((s && s.gameSettings) || {}));
   return v;
 }
 
@@ -86,7 +150,8 @@ function toApi(v) {
     brand: v.brand, game: v.game, locales: v.locales, startDate: v.startDate, endDate: v.endDate, notes: v.notes, intro: v.intro,
     texts: { en: Object.fromEntries(Object.entries(v.texts.en).filter(([, x]) => x.trim())), ar: Object.fromEntries(Object.entries(v.texts.ar).filter(([, x]) => x.trim())) },
     termsUrl: { en: v.termsUrl.en.trim(), ar: v.termsUrl.ar.trim() },
-    prizes: v.prizes.map((p) => ({ name: p.name, chance: p.chance === '' ? null : Number(p.chance), dailyCap: p.dailyCap === '' ? null : Number(p.dailyCap) })),
+    prizes: v.prizes.map((p) => ({ key: p.key, name: p.name, chance: p.chance === '' ? null : Number(p.chance), dailyCap: p.dailyCap === '' ? null : Number(p.dailyCap) })),
+    gameSettings: v.gameSettings,
   };
 }
 
@@ -263,11 +328,13 @@ function ResultsBox({ c }) {
 // as it is now, saved or not: prizes without a name or a chance are left out, as the API does.
 function shapeOf(c, v) {
   const keep = (o) => Object.fromEntries(Object.entries(o).filter(([, x]) => x && x.trim()));
+  const prizes = v.prizes.filter((p) => (p.name.en.trim() || p.name.ar.trim()) && Number(p.chance) > 0);
   return {
     id: c.id, gameId: v.game, locales: v.locales.length ? v.locales : ['en'],
     brand: { name: v.brand.name || 'Your brand', color: v.brand.color, accent: v.brand.accent, background: v.brand.background },
-    prizes: v.prizes.filter((p) => (p.name.en.trim() || p.name.ar.trim()) && Number(p.chance) > 0)
-      .map((p, i) => ({ id: 'p' + (i + 1), name: { en: p.name.en.trim(), ar: p.name.ar.trim() }, chance: Number(p.chance), dailyCap: Number(p.dailyCap) > 0 ? Math.round(Number(p.dailyCap)) : 1000 })),
+    prizes: prizes.map((p, i) => ({ id: 'p' + (i + 1), name: { en: p.name.en.trim(), ar: p.name.ar.trim() }, chance: Number(p.chance), dailyCap: Number(p.dailyCap) > 0 ? Math.round(Number(p.dailyCap)) : 1000, image: (c.images && c.images['prize-' + p.key]) || '' })),
+    noPrize: prizes.reduce((a, p) => a + Number(p.chance), 0) < 100 - 1e-9,
+    settings: (v.gameSettings && v.gameSettings[v.game]) || {},
     intro: v.intro, texts: { en: keep(v.texts.en), ar: keep(v.texts.ar) }, termsUrl: v.termsUrl,
     logo: c.logo || null, images: c.images || {},
   };
@@ -488,6 +555,25 @@ export default function Account() {
     setBusy(false);
   }
 
+  // A prize's picture: the prize is saved first (so its key is on the server), then its picture.
+  async function choosePrizePic(i, e) {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    setMessage('');
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) { setMessage('Please choose a PNG, JPEG or WebP image for the prize picture. SVG files are not accepted.'); return; }
+    if (file.size > PRIZE_PIC_MAX) { setMessage('Your prize picture is ' + Math.ceil(file.size / 1024) + ' KB. Please choose one of 200 KB or smaller.'); return; }
+    setBusy(true);
+    try {
+      const dataUrl = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
+      const c = await api('PUT', `/client/campaigns/${open.id}`, { setup: toApi(form) });
+      saved(open, c);
+      update(c);
+      update(await api('PUT', `/client/campaigns/${open.id}/image/prize-${form.prizes[i].key}`, { dataUrl }));
+    } catch (err) { setMessage(err.message || 'We could not read that file.'); }
+    setBusy(false);
+  }
+
   const imageBox = (kind) => {
     const { name, max, note } = IMAGES[kind];
     const src = open.images && open.images[kind];
@@ -526,6 +612,13 @@ export default function Account() {
   const setIntro = (part, l, v) => setForm((f) => Object.assign({}, f, { intro: Object.assign({}, f.intro, { [part]: Object.assign({}, f.intro[part], { [l]: v }) }) }));
   const setText = (l, k, v) => setForm((f) => Object.assign({}, f, { texts: Object.assign({}, f.texts, { [l]: Object.assign({}, f.texts[l], { [k]: v }) }) }));
   const setTerms = (l, v) => setForm((f) => Object.assign({}, f, { termsUrl: Object.assign({}, f.termsUrl, { [l]: v }) }));
+  const look = (form.gameSettings && form.gameSettings[form.game]) || {};
+  const setLook = (patch) => setForm((f) => {
+    const cur = Object.assign({}, (f.gameSettings || {})[f.game], patch);
+    for (const k of Object.keys(cur)) if (cur[k] === '' || cur[k] == null) delete cur[k];
+    return Object.assign({}, f, { gameSettings: Object.assign({}, f.gameSettings, { [f.game]: cur }) });
+  });
+  const setLookList = (k, i, v) => { const list = (look[k] || []).slice(); while (list.length <= i) list.push(''); list[i] = v; while (list.length && !list[list.length - 1]) list.pop(); setLook({ [k]: list.length ? list : '' }); };
   const toggleLocale = (l) => set({ locales: form.locales.includes(l) ? form.locales.filter((x) => x !== l) : form.locales.concat(l) });
 
   if (state === 'loading') return <p className="note" role="status">Loading your account…</p>;
@@ -680,8 +773,66 @@ export default function Account() {
                     </label>
                   ))}
                 </div>
-                {form.game === 'scratch-card' && imageBox('cover')}
-                {form.game === 'pick-a-gift-box' && imageBox('gift')}
+                {form.game && <h3 className="look-title">Customize your {gameName(form.game)}</h3>}
+                {form.game && <p className="note">All optional: leave anything as it is to use the game&apos;s own look in your brand colors. The preview shows each change as you make it, and a live game changes at once.</p>}
+                {form.game === 'spin-the-wheel' && (
+                  <div className="look">
+                    <p className="note">The wheel has one slice per prize: add 2 to 8 prizes in the Prizes step. When the chances add up to less than 100%, it also has a &quot;try again&quot; slice.</p>
+                    <Choice label="Spin length" value={look.spin} options={SPIN} onChange={(v) => setLook({ spin: v })} />
+                    <h4>Slice colors</h4>
+                    <div className="g2">
+                      {form.prizes.map((p, i) => (
+                        <ColorPick key={p.key} label={'Slice for ' + (p.name.en || p.name.ar || 'prize ' + (i + 1))} value={(look.colors || [])[i]} fallback={i % 2 ? form.brand.accent : form.brand.color} onChange={(v) => setLookList('colors', i, v)} />
+                      ))}
+                      {total < 100 && <ColorPick label='"Try again" slice' value={look.noneColor} fallback="#EEEEEE" onChange={(v) => setLook({ noneColor: v })} />}
+                    </div>
+                    {form.prizes.length === 0 && <p className="note">Add your prizes first, then choose a color for each slice.</p>}
+                    <ColorPick label="Rim and pointer color" value={look.rim} fallback="#2D2A32" onChange={(v) => setLook({ rim: v })} />
+                    <label className="ck"><input type="checkbox" checked={!!look.logoCenter} onChange={(e) => setLook({ logoCenter: e.target.checked || '' })} /><span>Show my logo in the middle of the wheel{open.logo ? '' : ' (upload your logo in the Brand step)'}</span></label>
+                  </div>
+                )}
+                {form.game === 'scratch-card' && (
+                  <div className="look">
+                    <h4>The cover</h4>
+                    <ColorPick label="Cover color" value={look.cover} fallback={form.brand.color} onChange={(v) => setLook({ cover: v })} />
+                    {imageBox('cover')}
+                    <div className="g2">
+                      {form.locales.includes('en') && <label className="f"><span>Text on the cover in English</span><input value={(look.coverText || {}).en || ''} maxLength={30} placeholder="Scratch here" onChange={(e) => setLook({ coverText: Object.assign({}, look.coverText, { en: e.target.value }) })} /></label>}
+                      {form.locales.includes('ar') && <label className="f"><span>Text on the cover in Arabic</span><input dir="rtl" lang="ar" value={(look.coverText || {}).ar || ''} maxLength={30} placeholder="خربش هنا" onChange={(e) => setLook({ coverText: Object.assign({}, look.coverText, { ar: e.target.value }) })} /></label>}
+                    </div>
+                    <h4>Scratching</h4>
+                    <label className="f"><span>How much to scratch before the prize shows by itself: {look.reveal || 60}%</span><input type="range" min="30" max="80" step="5" value={look.reveal || 60} onChange={(e) => setLook({ reveal: Number(e.target.value) === 60 ? '' : Number(e.target.value) })} /></label>
+                    <Choice label="Coin size" value={look.coin} options={SIZE} onChange={(v) => setLook({ coin: v })} />
+                    <h4>Under the cover</h4>
+                    <ColorPick label="Card background color" value={look.card} fallback="#FFFFFF" onChange={(v) => setLook({ card: v })} />
+                    {imageBox('card')}
+                  </div>
+                )}
+                {form.game === 'card-flip' && (
+                  <div className="look">
+                    <Choice label="Number of cards" value={look.cards} options={[['3', '3 cards'], ['', '6 cards'], ['9', '9 cards']]} onChange={(v) => setLook({ cards: v ? Number(v) : '' })} />
+                    <Choice label="Flip speed" value={look.speed} options={SPEED} onChange={(v) => setLook({ speed: v })} />
+                    <div className="g2">
+                      <ColorPick label="Card back color" value={look.back} fallback={form.brand.color} onChange={(v) => setLook({ back: v })} />
+                      <ColorPick label="Card front color" value={look.front} fallback="#FFFFFF" onChange={(v) => setLook({ front: v })} />
+                    </div>
+                    {imageBox('back')}
+                  </div>
+                )}
+                {form.game === 'pick-a-gift-box' && (
+                  <div className="look">
+                    <Choice label="Number of boxes" value={look.boxes} options={[['2', '2 boxes'], ['', '3 boxes'], ['4', '4 boxes'], ['5', '5 boxes'], ['6', '6 boxes']]} onChange={(v) => setLook({ boxes: v ? Number(v) : '' })} />
+                    <Choice label="Opening effect" value={look.effect} options={EFFECT} onChange={(v) => setLook({ effect: v })} />
+                    <Choice label="Box size" value={look.size} options={SIZE} onChange={(v) => setLook({ size: v })} />
+                    <h4>Box colors</h4>
+                    <div className="g2">
+                      {Array.from({ length: look.boxes || 3 }, (_, i) => (
+                        <ColorPick key={i} label={'Box ' + (i + 1)} value={(look.colors || [])[i]} fallback={[form.brand.accent, form.brand.color][i % 2]} onChange={(v) => setLookList('colors', i, v)} />
+                      ))}
+                    </div>
+                    {imageBox('gift')}
+                  </div>
+                )}
                 <h3>Languages</h3>
                 <label className="ck"><input type="checkbox" checked={form.locales.includes('en')} onChange={() => toggleLocale('en')} /><span>English</span></label>
                 <label className="ck"><input type="checkbox" checked={form.locales.includes('ar')} onChange={() => toggleLocale('ar')} /><span>Arabic (right to left)</span></label>
@@ -723,7 +874,7 @@ export default function Account() {
             {step === 3 && (
               <fieldset>
                 <legend><h2>Your prizes</h2></legend>
-                <p className="note">Vouchers or discounts. The chance is per play; prizes per day is the most given out each day (days start at midnight Cairo time).</p>
+                <p className="note">Vouchers or discounts. The chance is per play; prizes per day is the most given out each day (days start at midnight Cairo time).{form.game === 'spin-the-wheel' ? ' The wheel needs 2 to 8 prizes, one per slice.' : ''}</p>
                 {form.prizes.map((p, i) => (
                   <div className="prize" key={i}>
                     <h3>Prize {i + 1}</h3>
@@ -733,11 +884,20 @@ export default function Account() {
                       <label className="f"><span>Chance to win (%)</span><input type="number" inputMode="decimal" min="0.1" max="100" step="0.1" value={p.chance} onChange={(e) => setPrize(i, { chance: e.target.value })} /></label>
                       <label className="f"><span>Prizes per day</span><input type="number" inputMode="numeric" min="1" max="100000" step="1" value={p.dailyCap} onChange={(e) => setPrize(i, { dailyCap: e.target.value })} /></label>
                     </div>
+                    <div className="logo-row">
+                      {open.images && open.images['prize-' + p.key] ? <img className="logo-img prize-img" src={API + open.images['prize-' + p.key]} alt={'Picture of prize ' + (i + 1)} /> : <span className="logo-none">No picture</span>}
+                      <label className="btn sec file">
+                        {open.images && open.images['prize-' + p.key] ? 'Change picture' : 'Add a picture'}
+                        <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => choosePrizePic(i, e)} disabled={busy} aria-label={'Choose a picture for prize ' + (i + 1)} />
+                      </label>
+                      {open.images && open.images['prize-' + p.key] && <button type="button" className="link" onClick={() => removeImage('prize-' + p.key)} disabled={busy}>Remove picture</button>}
+                    </div>
+                    <p className="note">Optional: shown next to the prize name in the game and on the winner&apos;s screen. PNG, JPEG or WebP, up to 200 KB, square works best.</p>
                     <button type="button" className="link" onClick={() => set({ prizes: form.prizes.filter((_, j) => j !== i) })}>Remove prize {i + 1}</button>
                   </div>
                 ))}
                 {form.prizes.length < 8 && (
-                  <button type="button" className="btn sec" onClick={() => set({ prizes: form.prizes.concat({ name: { en: '', ar: '' }, chance: '', dailyCap: '' }) })}>Add a prize</button>
+                  <button type="button" className="btn sec" onClick={() => set({ prizes: form.prizes.concat({ key: newKey(), name: { en: '', ar: '' }, chance: '', dailyCap: '' }) })}>Add a prize</button>
                 )}
                 <p className={'total' + (total > 100 ? ' over' : '')}>
                   Chance of any prize: <strong>{Math.round(total * 10) / 10}%</strong>. No prize: <strong>{Math.max(0, Math.round((100 - total) * 10) / 10)}%</strong>.
@@ -763,8 +923,9 @@ export default function Account() {
                   <dt>Brand</dt><dd><span className="dotc" style={{ background: form.brand.color }} /> <span className="dotc" style={{ background: form.brand.accent }} /> {form.brand.name || '—'}</dd>
                   <dt>Logo</dt><dd>{open.logo ? <img className="logo-img sm" src={API + open.logo} alt={'Logo of ' + (form.brand.name || 'your brand')} /> : 'None'}</dd>
                   <dt>Game</dt><dd>{gameName(form.game)}</dd>
+                  {form.game && (<><dt>Look</dt><dd>{lookSummary(form.game, look)}</dd></>)}
                   {(() => {
-                    const shown = ['background', form.game === 'scratch-card' && 'cover', form.game === 'pick-a-gift-box' && 'gift'].filter((k) => k && open.images && open.images[k]);
+                    const shown = ['background', form.game === 'scratch-card' && 'cover', form.game === 'scratch-card' && 'card', form.game === 'pick-a-gift-box' && 'gift', form.game === 'card-flip' && 'back'].filter((k) => k && open.images && open.images[k]);
                     return shown.length ? <><dt>Images</dt><dd className="imgs">{shown.map((k) => <img key={k} className={'logo-img sm img-' + k} src={API + open.images[k]} alt={'Your ' + IMAGES[k].name} />)}</dd></> : null;
                   })()}
                   {(form.intro.title.en || form.intro.title.ar || form.intro.text.en || form.intro.text.ar) && (
@@ -790,6 +951,7 @@ export default function Account() {
                       <ul>
                         {form.prizes.map((p, i) => (
                           <li key={i}>
+                            {open.images && open.images['prize-' + p.key] && <img className="logo-img xs" src={API + open.images['prize-' + p.key]} alt="" />}
                             {p.name.en}{p.name.en && p.name.ar ? ' / ' : ''}<span dir="rtl" lang="ar">{p.name.ar}</span>: {p.chance || '?'}% chance, up to {p.dailyCap || '?'} a day
                           </li>
                         ))}

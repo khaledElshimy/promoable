@@ -102,8 +102,8 @@ test('the embed link loads nothing until the client launches the campaign', { sk
   assert.deepEqual(r.body, {
     id, gameId: 'scratch-card', locales: ['en', 'ar'],
     brand: { name: 'Café Nile', color: '#0B5D63', accent: '#F5B841', background: '' },
-    prizes: [{ id: 'p1', name: { en: 'Free karak', ar: 'كرك مجاني' } }, { id: 'p2', name: { en: '10% off', ar: 'خصم ١٠٪' } }],
-    intro: SETUP.intro, texts: { en: {}, ar: {} }, termsUrl: { en: '', ar: '' }, logo: null, images: {}, termsVersion: 'terms_2026_12', startDate: '2026-12-20', endDate: '2026-12-31', state: 'active',
+    prizes: [{ id: 'p1', name: { en: 'Free karak', ar: 'كرك مجاني' }, image: '' }, { id: 'p2', name: { en: '10% off', ar: 'خصم ١٠٪' }, image: '' }],
+    intro: SETUP.intro, texts: { en: {}, ar: {} }, termsUrl: { en: '', ar: '' }, logo: null, images: {}, settings: {}, noPrize: true, termsVersion: 'terms_2026_12', startDate: '2026-12-20', endDate: '2026-12-31', state: 'active',
   }, 'names only: no chances, caps, notes or client details');
   assert.equal((await call('GET', '/campaign/cc_aaaaaaaaaaaa')).status, 404);
 });

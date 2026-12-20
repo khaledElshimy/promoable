@@ -64,7 +64,7 @@ const upload = async (page, label, file, alt) => {
 
 async function client() {
   const browser = await chromium.launch({ slowMo: 120 });
-  const { ctx, page } = await context(browser, 'client', { width: 1280, height: 800 });
+  const { ctx, page } = await context(browser, 'client', { width: 1280, height: 800 }, {}, 'marketer');
   const email = `sabeel-${Date.now().toString(36)}@example.com`;
   const password = crypto.randomBytes(12).toString('base64url');
   keep({ email, password });
@@ -411,7 +411,7 @@ async function changes() {
 }
 
 
-// The marketer's account after launch: the four live games, the embed code, when to close a pop-up,
+// The marketer's account after launch: the four live games, the game link (client id + game id), when to close a pop-up,
 // and where results go (postback address, the secret blurred, the deliveries).
 async function tour() {
   const browser = await chromium.launch({ slowMo: 100 });
@@ -422,20 +422,21 @@ async function tour() {
     await page.evaluate((t) => localStorage.setItem('promoable.session', t), s.token);
     await page.goto(WEB + '/account/');
     await page.locator('ul.camps li').first().waitFor();
-    await caption(page, 'Sabeel\'s account: four live campaigns, one per game (the first was set up in the video before; the other three are copies with their own texts)');
+    await caption(page, 'Sabeel\'s account: four live campaigns, one per game, set up as in the video before (the other three are copies with their own texts)');
     await pause(6000);
     await page.locator('ul.camps li').filter({ hasText: /scratch/i }).getByRole('button', { name: 'Manage' }).click().catch(() => page.locator('ul.camps li').first().getByRole('button', { name: 'Manage' }).click());
     await page.locator('.live-box').waitFor();
     await page.locator('.live-box').scrollIntoViewIfNeeded();
-    await caption(page, 'The live campaign: its game link, and the embed code Sabeel\'s developer puts on the website and in the apps');
-    await pause(5000);
-    await page.locator('.live-box details summary').click();
+    await caption(page, 'The game link: Sabeel\'s client id, then the game id. Sabeel opens it in an iframe on the website and in a WebView in the apps');
+    await pause(6000);
+    await caption(page, 'One link per game: change the game id at the end (scratch-card, spin-the-wheel, card-flip, pick-a-gift-box) to open another of Sabeel\'s games');
+    await pause(6000);
+    await page.locator('.live-box details summary').first().click();
     await caption(page, 'For pop-ups: the game says each step, and when it is done, so the page knows when to close it');
     await pause(6000);
     await page.locator('.results-box').scrollIntoViewIfNeeded();
     await caption(page, 'Results: Sabeel\'s server address gets one signed POST per play. The signing secret stays on their server (blurred here)');
     await pause(6000);
-    await page.locator('#live-code').scrollIntoViewIfNeeded().catch(() => {});
   } finally {
     await finish(ctx, page, '1b-account-tour');
     await browser.close();

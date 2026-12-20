@@ -20,7 +20,7 @@ const CARDS = [
     ['Marketer', '#E85D4A', 'sets up and runs the campaigns in Promoable'], ['Player', '#2F7A68', 'plays on Sabeel\'s website or app and gets a code'],
     ['Sabeel\'s server', '#8A4B2A', 'receives each result as a signed postback'], ['Marketer · CSV', '#3B5BA9', 'downloads the players any time']]],
   ['1 · The marketer sets up a campaign', 'Sign-up, six steps with a live preview, launch, the postback address'],
-  ['2 · The account after launch', 'Four live games, the embed code, where the results go'],
+  ['2 · The account after launch', 'Four live games, one link per game, where the results go'],
   ['3 · A test postback', 'Promoable signs a test play; Sabeel\'s server checks the signature'],
   ['4 · A player on Sabeel\'s website, and Sabeel\'s server', 'Left: the player. Right: the postback arriving, with the same code'],
   ['5 · The same in Arabic', 'Right-to-left page and games'],

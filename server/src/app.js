@@ -295,8 +295,10 @@ function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignore
       if (pb) return send(pb[0], pb[1]);
       const mine = await accounts.route(req, url, (max) => readBody(req, max), clientIp(req));
       if (mine && mine[2]) {
-        // A logo: public, cached for 5 minutes (the URL changes when the logo does), never run as a page.
-        Object.assign(headers, { 'Cache-Control': 'public, max-age=300', 'Content-Security-Policy': "default-src 'none'", 'Cross-Origin-Resource-Policy': 'cross-origin' });
+        // A logo or image: public, cached for 5 minutes (the URL changes when the image does), never run as a page.
+        // Vary: Origin always, so a copy cached from a plain <img> (no CORS header) is never reused for the
+        // scratch card's canvas, which loads the same URL with CORS and would fall back to the default cover.
+        Object.assign(headers, { 'Cache-Control': 'public, max-age=300', 'Content-Security-Policy': "default-src 'none'", 'Cross-Origin-Resource-Policy': 'cross-origin', Vary: 'Origin' });
         return send(mine[0], mine[1], mine[2]);
       }
       if (mine) return send(mine[0], mine[1]);

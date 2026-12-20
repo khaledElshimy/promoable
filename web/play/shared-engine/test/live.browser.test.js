@@ -42,7 +42,7 @@ test.before(async () => {
     if (p === '/host.html') { // a client's page with the embed code
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
       res.end(`<!DOCTYPE html><body style="margin:0"><iframe id="f" src="/embed/?c=${ID}&locale=ar" style="width:390px;height:300px;border:0"></iframe>
-<script>window.heights=[];addEventListener("message",e=>{if(e.data&&e.data.type==="promoable:height"){heights.push(e.data);document.getElementById("f").style.height=e.data.height+"px"}})</script></body>`);
+<script>window.heights=[];window.steps=[];addEventListener("message",e=>{if(e.data&&e.data.type==="promoable:step")steps.push(e.data);if(e.data&&e.data.type==="promoable:height"){heights.push(e.data);document.getElementById("f").style.height=e.data.height+"px"}})</script></body>`);
       return;
     }
     if (p.endsWith('/')) p += 'index.html';
@@ -202,3 +202,36 @@ test('in an iframe, the game tells the host page its height, which settles inste
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+for (const game of Object.keys(GAMES)) {
+  test(`${game}: in an iframe, the game tells the host page each step and when it is done, without personal data`, { skip }, async () => {
+    const { ctx, page, errors } = await context(campaign(game), { width: 600, height: 900 });
+    try {
+      await page.goto(base + '/host.html');
+      let f;
+      await page.waitForFunction(() => window.steps.length > 0);
+      f = page.frames().find((x) => x.url().includes('/' + game + '/'));
+      await play(f, game);
+      await f.click('#ct');
+      await f.waitForSelector('.badge');
+      await page.waitForFunction(() => window.steps.some((x) => x.step === 'thanks'));
+      const steps = await page.evaluate(() => window.steps);
+      assert.deepEqual(steps.map((x) => x.step), ['intro', 'lead', 'play', 'reveal', 'thanks']);
+      assert.ok(steps.every((x) => x.campaignId === ID && x.gameId === game));
+      assert.deepEqual(steps.map((x) => x.done), [false, false, false, false, true], 'done only on the thank-you screen');
+      assert.equal(steps.find((x) => x.step === 'reveal').won, true);
+      const text = JSON.stringify(steps);
+      assert.ok(!text.includes(CODE) && !text.includes('01012345678') && !text.includes('هناء'), 'no code, phone or name');
+
+      await page.evaluate(() => { window.steps = []; });
+      await f.evaluate(() => location.reload());
+      await page.waitForFunction(() => window.steps.length > 0);
+      const again = await page.evaluate(() => window.steps[0]);
+      assert.equal(again.step, 'played', 'a returning player is done straight away');
+      assert.equal(again.done, true);
+      assert.deepEqual(errors, []);
+    } finally {
+      await ctx.close();
+    }
+  });
+}

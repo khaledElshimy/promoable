@@ -171,7 +171,7 @@ async function setUp(page, { images = false } = {}) {
   await page.getByLabel('Name in Arabic').nth(1).fill('خصم ٢٠٪');
   await page.getByLabel('Chance to win (%)').nth(1).fill('25');
   await page.getByLabel('Prizes per day').nth(1).fill('200');
-  assert.match(await page.locator('.total').textContent(), /Chance of any prize: 35%\. No prize: 65%\./);
+  await page.locator('.total', { hasText: 'Chance of any prize: 35%. No prize: 65%.' }).waitFor(); // after the page has updated
   await next(page);
   await page.getByLabel('Start date').fill('2026-12-30');
   await page.getByLabel('End date').fill('2027-01-15');

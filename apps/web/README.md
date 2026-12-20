@@ -23,7 +23,9 @@ password, terms consent, optional news consent) or signs in, then lands on `/acc
 
 1. **Brand**: name, two colors, an optional light page background and an optional logo (PNG, JPEG or WebP, up to 300 KB, saved as soon as it is chosen).
 2. **Game**: one of the four games, and English and/or Arabic.
-3. **Texts** (all optional): intro title and line, the game's buttons and messages (the game's own text is the hint), and a link to the client's own terms, per language.
+3. **Texts** (all optional), one language at a time, grouped by screen (start, form, result, thank you): intro title and line, the game's buttons and messages (the game's own text is the hint), and a link to the client's own terms.
+
+Beside the steps (below them on a phone), a **live preview** frames the game's preview link (`?preview=<id>`). When the game says it is ready (`promoable:preview-ready`), the editor sends it the setup being edited, saved or not (`promoable:preview`, same shape as `GET /preview/:id`), and again after each change; the game starts again at its first screen. Its language switch also picks the language of the Texts step.
 4. **Prizes**: up to 8, each with its name per language, chance to win (%) and prizes per day.
 5. **Dates**: start and end, and notes for the team.
 6. **Review**: check and **Launch game**.

@@ -143,6 +143,19 @@ ol.steps{list-style:none}
 .preview-box>div:first-child{flex:1 1 320px;min-width:0}
 .preview-box h3{margin:0 0 4px}
 .preview-box .btn{padding:10px 18px;font-size:14px}
+/* Editor: the settings and, beside them, the game as players will see it (below them on a phone). */
+.edit-grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
+.edit-main{min-width:0}
+.live-preview{position:sticky;top:16px;padding:16px}
+.live-preview iframe{display:block;width:100%;height:min(720px,calc(100vh - 140px));min-height:560px;border:1px solid #E7E1D8;border-radius:18px;background:#FFF8F3}
+.lp-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.lp-head h3{margin:0}
+.lp-empty{margin:24px 0;text-align:center}
+.lang-switch{display:inline-flex;border:1px solid #E7E1D8;border-radius:999px;padding:3px;gap:2px;background:#fff}
+.lang-switch button{border:0;background:none;border-radius:999px;padding:6px 14px;font:inherit;font-size:14px;cursor:pointer;color:inherit}
+.lang-switch button.sel{background:#2B2340;color:#fff}
+fieldset>.lang-switch{margin:4px 0 4px}
+@media (max-width:900px){.edit-grid{grid-template-columns:minmax(0,1fr)}.live-preview{position:static}.live-preview iframe{height:640px}}
 .cta{text-align:center}
 .cta .row{justify-content:center;margin-top:16px}
 footer{padding:40px 0;color:var(--mute);font-size:14px;border-top:2px solid var(--line);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}

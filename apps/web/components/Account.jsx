@@ -3,7 +3,7 @@
 // (brand and logo, game and intro text, prizes, dates, review). Every step saves a draft; "Launch game" puts it live
 // at once. After launch the client can still edit it: brand, logo and texts change at once, while changes to the
 // game, languages, prizes, chances, limits or dates wait for the team (server/src/accounts.js).
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { api, setToken, getToken, API, download } from '../lib/api';
 import { GAMES, PLAY_BASE } from '../lib/content';
@@ -250,6 +250,72 @@ function ResultsBox({ c }) {
   );
 }
 
+// The setup as the game's preview takes it (the same shape as GET /preview/:id), built from the form
+// as it is now, saved or not: prizes without a name or a chance are left out, as the API does.
+function shapeOf(c, v) {
+  const keep = (o) => Object.fromEntries(Object.entries(o).filter(([, x]) => x && x.trim()));
+  return {
+    id: c.id, gameId: v.game, locales: v.locales.length ? v.locales : ['en'],
+    brand: { name: v.brand.name || 'Your brand', color: v.brand.color, accent: v.brand.accent, background: v.brand.background },
+    prizes: v.prizes.filter((p) => (p.name.en.trim() || p.name.ar.trim()) && Number(p.chance) > 0)
+      .map((p, i) => ({ id: 'p' + (i + 1), name: { en: p.name.en.trim(), ar: p.name.ar.trim() }, chance: Number(p.chance), dailyCap: Number(p.dailyCap) > 0 ? Math.round(Number(p.dailyCap)) : 1000 })),
+    intro: v.intro, texts: { en: keep(v.texts.en), ar: keep(v.texts.ar) }, termsUrl: v.termsUrl,
+    logo: c.logo || null, images: c.images || {},
+  };
+}
+
+// English / Arabic switch, for the preview and the Texts step (one shared choice).
+function LangSwitch({ label, locales, value, onChange }) {
+  if (locales.length < 2) return null;
+  return (
+    <div className="lang-switch" role="radiogroup" aria-label={label}>
+      {locales.map((l) => (
+        <button key={l} type="button" role="radio" aria-checked={value === l} className={value === l ? 'sel' : ''} onClick={() => onChange(l)} lang={l} dir={l === 'ar' ? 'rtl' : 'ltr'}>
+          {l === 'ar' ? 'العربية' : 'English'}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// The game itself, beside the settings (below them on a phone). It loads the preview link, then gets each
+// change the client makes from here, before it is saved, and starts again at its first screen.
+function LivePreview({ c, form, locale, onLocale }) {
+  const frame = useRef(null);
+  const [ready, setReady] = useState(0); // counts the frame's "ready" messages: each new load gets the setup again
+  const game = GAMES.find((g) => g.slug === form.game);
+  const src = game ? previewUrl(c.id, { game: form.game }, 'en') : '';
+  const target = typeof window === 'undefined' ? '*' : new URL(PLAY_BASE.replace(/\/?$/, '/'), window.location.href).origin;
+  useEffect(() => { setReady(0); }, [src]);
+  useEffect(() => {
+    const onMessage = (e) => {
+      if (frame.current && e.source === frame.current.contentWindow && e.data && e.data.type === 'promoable:preview-ready' && e.data.id === c.id) setReady((n) => n + 1);
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [c.id]);
+  const setup = JSON.stringify(shapeOf(c, form));
+  useEffect(() => {
+    if (!ready || !frame.current) return undefined;
+    const t = setTimeout(() => frame.current && frame.current.contentWindow.postMessage({ type: 'promoable:preview', setup: JSON.parse(setup), locale }, target), 250);
+    return () => clearTimeout(t);
+  }, [ready, setup, locale, target]);
+  return (
+    <aside className="card live-preview" aria-label="Live preview">
+      <div className="lp-head">
+        <h3>Live preview</h3>
+        <LangSwitch label="Preview language" locales={form.locales} value={locale} onChange={onLocale} />
+      </div>
+      {game ? (
+        <>
+          <iframe ref={frame} key={src} src={src} title={'Preview of your ' + game.name} loading="lazy" />
+          <p className="note">Updates as you type, before you save. Prizes and codes are samples and nothing is saved. Play it through to see the form, the result and the thank-you screen.</p>
+        </>
+      ) : <p className="note lp-empty">Choose a game to see it here.</p>}
+    </aside>
+  );
+}
+
 function Badge({ status }) {
   return <span className={'status s-' + status}>{(STATUS[status] || { label: status }).label}</span>;
 }
@@ -264,6 +330,7 @@ export default function Account() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [notice, setNotice] = useState(''); // what a save did, on a launched game
+  const [lang, setLang] = useState('en'); // the language shown in the preview and the Texts step
 
   async function load(selectId) {
     try {
@@ -548,7 +615,7 @@ export default function Account() {
             <div>
               <h3>Preview your game</h3>
               <p>{canPreview(form)
-                ? 'See your game with your brand and prizes, as players will. Prizes and codes are samples and nothing is saved. You can share the link with your team.'
+                ? 'Open your game in its own tab, to try it on your phone or share the link with your team. It shows what you last saved. Prizes and codes are samples and nothing is saved.'
                 : 'Choose a game and add a prize with a name and a chance, then preview it here.'}</p>
             </div>
             <div className="row">
@@ -560,7 +627,8 @@ export default function Account() {
             </div>
           </div>
 
-          <div className="card">
+          <div className="edit-grid">
+          <div className="card edit-main">
             {step === 0 && (
               <fieldset>
                 <legend><h2>Your brand</h2></legend>
@@ -609,33 +677,36 @@ export default function Account() {
               </fieldset>
             )}
 
-            {step === 2 && (
-              <fieldset>
-                <legend><h2>Texts</h2></legend>
-                <p className="note">All optional. Leave a box empty to keep the game&apos;s own text, shown in grey. Changes show on your live game at once.</p>
-                <h3>Intro screen</h3>
-                <p className="note">The first thing players see. Leave it empty to use the game&apos;s own title and line.</p>
-                <div className="g2">
-                  {form.locales.includes('en') && <label className="f"><span>Title in English</span><input value={form.intro.title.en} onChange={(e) => setIntro('title', 'en', e.target.value)} maxLength={40} placeholder="Spin and win with us" /></label>}
-                  {form.locales.includes('ar') && <label className="f"><span>Title in Arabic</span><input dir="rtl" lang="ar" value={form.intro.title.ar} onChange={(e) => setIntro('title', 'ar', e.target.value)} maxLength={40} placeholder="العب واكسب معنا" /></label>}
-                  {form.locales.includes('en') && <label className="f"><span>Line under the title in English</span><textarea rows={2} value={form.intro.text.en} onChange={(e) => setIntro('text', 'en', e.target.value)} maxLength={160} placeholder="One try for a chance to win a voucher." /></label>}
-                  {form.locales.includes('ar') && <label className="f"><span>Line under the title in Arabic</span><textarea dir="rtl" lang="ar" rows={2} value={form.intro.text.ar} onChange={(e) => setIntro('text', 'ar', e.target.value)} maxLength={160} placeholder="محاولة واحدة لفرصة الفوز بقسيمة." /></label>}
-                </div>
-                <h3>Buttons and messages</h3>
-                {TEXT_FIELDS.map(([k, label, max, en, ar]) => (
-                  <div className="g2" key={k}>
-                    {form.locales.includes('en') && <label className="f"><span>{label} in English</span><input value={form.texts.en[k] || ''} onChange={(e) => setText('en', k, e.target.value)} maxLength={max} placeholder={en} /></label>}
-                    {form.locales.includes('ar') && <label className="f"><span>{label} in Arabic</span><input dir="rtl" lang="ar" value={form.texts.ar[k] || ''} onChange={(e) => setText('ar', k, e.target.value)} maxLength={max} placeholder={ar} /></label>}
-                  </div>
-                ))}
-                <h3>Your terms</h3>
-                <p className="note">A link to your own terms and conditions, shown under the form. Players still agree to Promoable&apos;s terms and privacy policy.</p>
-                <div className="g2">
-                  {form.locales.includes('en') && <label className="f"><span>Terms link in English</span><input type="url" inputMode="url" dir="ltr" value={form.termsUrl.en} onChange={(e) => setTerms('en', e.target.value)} maxLength={300} placeholder="https://yourbrand.com/terms" /></label>}
-                  {form.locales.includes('ar') && <label className="f"><span>Terms link in Arabic</span><input type="url" inputMode="url" dir="ltr" value={form.termsUrl.ar} onChange={(e) => setTerms('ar', e.target.value)} maxLength={300} placeholder="https://yourbrand.com/ar/terms" /></label>}
-                </div>
-              </fieldset>
-            )}
+            {step === 2 && (() => {
+              const l = form.locales.includes(lang) ? lang : (form.locales[0] || 'en');
+              const L = l === 'ar' ? 'Arabic' : 'English';
+              const rtl = l === 'ar' ? { dir: 'rtl', lang: 'ar' } : {};
+              const field = (k) => {
+                const [, label, max, en, ar] = TEXT_FIELDS.find((x) => x[0] === k);
+                return <label className="f" key={k}><span>{label} in {L}</span><input {...rtl} value={form.texts[l][k] || ''} onChange={(e) => setText(l, k, e.target.value)} maxLength={max} placeholder={l === 'ar' ? ar : en} /></label>;
+              };
+              return (
+                <fieldset>
+                  <legend><h2>Texts</h2></legend>
+                  <p className="note">All optional. Leave a box empty to keep the game&apos;s own text, shown in grey. Changes show on your live game at once.</p>
+                  <LangSwitch label="Text language" locales={form.locales} value={l} onChange={setLang} />
+                  <h3>Start screen</h3>
+                  <label className="f"><span>Title in {L}</span><input {...rtl} value={form.intro.title[l]} onChange={(e) => setIntro('title', l, e.target.value)} maxLength={40} placeholder={l === 'ar' ? 'العب واكسب معنا' : 'Spin and win with us'} /></label>
+                  <label className="f"><span>Line under the title in {L}</span><textarea {...rtl} rows={2} value={form.intro.text[l]} onChange={(e) => setIntro('text', l, e.target.value)} maxLength={160} placeholder={l === 'ar' ? 'محاولة واحدة لفرصة الفوز بقسيمة.' : 'One try for a chance to win a voucher.'} /></label>
+                  {field('start')}
+                  <h3>Form</h3>
+                  {field('formTitle')}{field('formSub')}{field('marketing')}{field('next')}
+                  <h3>Result</h3>
+                  {field('won')}{field('lost')}{field('lostSub')}
+                  <h3>Thank you</h3>
+                  {field('thanks')}{field('thanksWon')}{field('thanksLost')}
+                  <h3>Your terms</h3>
+                  <p className="note">A link to your own terms and conditions, shown under the form. Players still agree to Promoable&apos;s terms and privacy policy.</p>
+                  <label className="f"><span>Terms link in {L}</span><input type="url" inputMode="url" dir="ltr" value={form.termsUrl[l]} onChange={(e) => setTerms(l, e.target.value)} maxLength={300} placeholder={l === 'ar' ? 'https://yourbrand.com/ar/terms' : 'https://yourbrand.com/terms'} /></label>
+                  {form.locales.length > 1 && <p className="note">Switch to {l === 'ar' ? 'English' : 'Arabic'} above to write the {l === 'ar' ? 'English' : 'Arabic'} texts.</p>}
+                </fieldset>
+              );
+            })()}
 
             {step === 3 && (
               <fieldset>
@@ -729,6 +800,8 @@ export default function Account() {
               {step === REVIEW && !isLive && <button type="button" className="btn pri" onClick={launch} disabled={busy}>{busy ? 'Launching…' : 'Launch game'}</button>}
               {step === REVIEW && isLive && <button type="button" className="btn pri" onClick={() => save()} disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>}
             </div>
+          </div>
+          <LivePreview c={open} form={form} locale={form.locales.includes(lang) ? lang : (form.locales[0] || 'en')} onLocale={setLang} />
           </div>
         </div>
       )}

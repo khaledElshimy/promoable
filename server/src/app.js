@@ -269,7 +269,7 @@ function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignore
     };
     try {
       if (req.method === 'OPTIONS') {
-        Object.assign(headers, { 'Access-Control-Allow-Methods': 'POST, GET, PUT, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '600' });
+        Object.assign(headers, { 'Access-Control-Allow-Methods': 'POST, GET, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '600' });
         res.writeHead(204, headers); res.end(); return;
       }
       if (req.method === 'GET' && url.pathname === '/health') {

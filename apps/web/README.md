@@ -29,11 +29,16 @@ password, terms consent, optional news consent) or signs in, then lands on `/acc
 
 Each step saves a draft. **Preview in English / Preview in Arabic** (shown once there is a game and a prize with a
 name and a chance) saves, then opens the game page with `?preview=<campaign id>`: the client's brand, colours and
-prizes, intro text and logo, played with the page's mock, nothing saved. The campaign then shows its status: With our team, Changes requested (with the team's note;
-the client edits and sends again) or Live, with the game link, an Arabic link and an iframe embed code to copy. The embed link
-(`<play>/embed/?c=<campaign id>`) opens whichever game the campaign uses and plays for real; the game
-tells the frame its height through the small script in the embed code. The API side is `server/src/accounts.js`.
-The sign-in token is kept in the browser's localStorage. The calendar booking was removed on 19 Dec 2026.
+prizes, intro text and logo, played with the page's mock, nothing saved. **Launch game** puts it live at once (no
+review since 20 Dec 2026): the account then shows the game link, an Arabic link and an iframe embed code to copy, and
+**Pause game** / **Restart game**. The embed link (`<play>/embed/?c=<campaign id>`) opens whichever game the campaign
+uses and plays for real; the game tells the frame its height through the small script in the embed code.
+
+A live campaign stays editable. Brand, logo and texts change on the live game at once. Changes to the game,
+languages, prizes, chances, prizes per day or dates show as **Waiting for our team** (with **Withdraw these
+changes**) until the team approves them; players keep the current ones meanwhile. If the team turns them down, or
+pauses the game, the client sees the team's note. The API side is `server/src/accounts.js`. The sign-in token is kept
+in the browser's localStorage. The calendar booking was removed on 19 Dec 2026.
 
 Every campaign also has **Your players**: **Download players (CSV)** (any time, the same columns as the team's
 export) and **Send each result to your server**: an https address for a signed postback per play, with its signing

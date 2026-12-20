@@ -28,7 +28,7 @@ Campaigns come from `config/*.json` (config format v1). Changing a campaign is a
 | `POST /auth/logout` | Ends the sign-in of the token sent |
 | `GET /me` | `{ client, campaigns: [...] }`. Header `Authorization: Bearer <token from signup or login>` |
 | `POST /client/campaigns` | New draft `{ setup? }`. Same header |
-| `GET`, `PUT /client/campaigns/:id` | Read, or save `{ setup }` (only while `draft` or `changes_requested`; 409 otherwise) |
+| `GET`, `PUT /client/campaigns/:id` | Read, or save `{ setup }`. Before launch: any draft. Once launched: the setup must be complete; brand, logo, intro and notes change at once, and changes to `game`, `locales`, `prizes`, `startDate` or `endDate` go to `pending` for the team (sending the current values withdraws them) |
 | `PUT /client/campaigns/:id/logo` | `{ dataUrl: "data:image/png;base64,..." }` (PNG, JPEG or WebP, up to 300 KB; the bytes are checked, SVG is refused), or `{ dataUrl: null }` to remove it. Same rules as saving. The campaign then has `logo: "/logo/:id?v=..."` |
 | `GET /campaign/:id` | Public: what a live game loads (the embed link). Like the preview but prize names only, plus `termsVersion`, `startDate`, `endDate` and `state` (`upcoming`, `active` or `ended`, by Cairo days). 409 `not live` until the team puts it live |
 | `GET /logo/:id` | Public: the logo image, with its real type, cached 5 minutes, never run as a page |
@@ -36,10 +36,12 @@ Campaigns come from `config/*.json` (config format v1). Changing a campaign is a
 | `GET`, `PUT /client/campaigns/:id/postback` | The postback address, secret and last 20 deliveries; or save `{ url: "https://..." }` (`""` turns it off). Any status, so it can be ready before launch |
 | `POST /client/campaigns/:id/postback/secret` | A new signing secret; the old one stops working |
 | `POST /client/campaigns/:id/postback/test` | Sends a signed test postback now: `{ test: { ok, code, error }, ... }`. At most 10 in 10 minutes |
-| `POST /client/campaigns/:id/submit` | Sends it to the team (status `submitted`); 400 with what is missing |
+| `POST /client/campaigns/:id/launch` | Puts it live at once, no review (status `live`); 400 with what is missing |
+| `POST /client/campaigns/:id/pause`, `/resume` | The client stops and restarts their game. A game the team paused only the team can resume |
+| `DELETE /client/campaigns/:id/pending` | Withdraws the changes waiting for the team |
 | `GET /preview/:id` | Public, no sign-in: `{ id, gameId, locales, brand: { name, color, accent }, prizes: [{ id, name: { en, ar }, chance, dailyCap }], intro: { title: { en, ar }, text: { en, ar } }, logo }` for the preview link; 409 until the setup has a game and a prize with a name and a chance. Never the client's details or notes |
-| `GET /admin/client-campaigns?status=submitted` | Campaigns for the team to check, with the client's details. Admin header |
-| `POST /admin/client-campaigns/:id/review` | `{ decision: "live", link: "https://..." }` or `{ decision: "changes_requested", note }`. Admin header |
+| `GET /admin/client-campaigns?pending=1` | Campaigns with changes waiting for the team (also `?status=live`, `paused`, `draft`), with the client's details. Admin header |
+| `POST /admin/client-campaigns/:id/review` | `{ decision: "approve_changes" }`, `{ decision: "reject_changes", note }`, `{ decision: "pause", note? }` or `{ decision: "resume" }`; for older `submitted` campaigns also `live` (with an optional `link`) and `changes_requested`. Admin header |
 
 Errors are `{ "error": "..." }` with 400 (bad request, the same messages as the mock), 401 (admin token or sign-in), 403 (`campaign not active`: outside `startDate`/`endDate`), 404 or 500.
 
@@ -62,24 +64,29 @@ Staging settings in `render.yaml`:
 
 ## Client accounts and campaign setup (the website's Get started)
 
-`server/src/accounts.js`. A client creates an account on the website (`/start/`), sets up a campaign (brand, game, languages, prizes with chance and prizes per day, dates, notes) and sends it for review. Every campaign is checked by the team before players can reach it:
+`server/src/accounts.js`. A client creates an account on the website (`/start/`), sets up a campaign (brand, logo, game, languages, intro text, prizes with chance and prizes per day, dates, notes) and **launches it themselves** (since 20 Dec 2026, no review first):
 
-`draft` → `submitted` → `live`, or `submitted` → `changes_requested` → `submitted` again. The client cannot edit while it is `submitted` or `live`.
+`draft` → `live` ⇄ `paused`. After launch the client can still change it. Brand, logo, intro text and notes change on the live game at once. Changes to the game, languages, prizes, chances, prizes per day or dates are kept in `pending` until the team approves them; players keep the current ones meanwhile, and the preview link shows the pending ones. The team can also pause any campaign (`paused_by = 'team'`), which only the team can resume. Older rows may still be `submitted` or `changes_requested`; the client can launch those.
 
 **Preview link.** At any status the client can open their game with their brand, colours and prizes: `<play page>/<game>/?preview=<campaign id>` (add `&locale=ar` for Arabic). The game page reads `GET /preview/:id`, plays with its built-in mock and sends nothing else: no lead, no event, no real voucher. Anyone with the link can open it, so the client can share it with their team; campaign ids are random. Brand names, prize names and the intro text (`setup.intro`: a title of up to 40 characters and a line of up to 160, per language, both optional) cannot contain `<` or `>`. The preview shows the intro text instead of the game's own, and the logo in place of the brand name in the top bar (the name becomes its alt text, and comes back if the logo cannot load).
 
 The team's side, with the admin token, until there is an admin screen:
 
 ```sh
-# Campaigns waiting for a check
-curl -H "Authorization: Bearer $ADMIN_TOKEN" "https://<service>.onrender.com/admin/client-campaigns?status=submitted"
-# Ask for changes (the client sees the note)
-curl -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" -d '{"decision":"changes_requested","note":"Please lower the coffee chance to 5%."}' "https://<service>.onrender.com/admin/client-campaigns/<id>/review"
-# Put it live: it plays at the embed link straight away
-curl -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" -d '{"decision":"live"}' "https://<service>.onrender.com/admin/client-campaigns/<id>/review"
+# Changes waiting for a check (prizes, chances, limits, dates, game, languages of live games)
+curl -H "Authorization: Bearer $ADMIN_TOKEN" "https://<service>.onrender.com/admin/client-campaigns?pending=1"
+# Approve them: players get the new prizes and dates now
+curl -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" -d '{"decision":"approve_changes"}' "https://<service>.onrender.com/admin/client-campaigns/<id>/review"
+# Turn them down (the client sees the note; the game keeps its current prizes)
+curl -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" -d '{"decision":"reject_changes","note":"Please keep the free drink under 40%."}' "https://<service>.onrender.com/admin/client-campaigns/<id>/review"
+# Pause a game now (players see "not available"), and restart it
+curl -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" -d '{"decision":"pause","note":"Checking your prize terms."}' "https://<service>.onrender.com/admin/client-campaigns/<id>/review"
+curl -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" -d '{"decision":"resume"}' "https://<service>.onrender.com/admin/client-campaigns/<id>/review"
+# Every live game
+curl -H "Authorization: Bearer $ADMIN_TOKEN" "https://<service>.onrender.com/admin/client-campaigns?status=live"
 ```
 
-"Live" makes the campaign playable straight away, with nothing to copy by hand. The API builds its config v1 from the client's setup each time a player plays (`liveConfig` in `accounts.js`): each chance becomes a weight out of 10000, the rest is "no prize", daily caps as set, and dates are whole Cairo days. Each win gets a new unique code such as `CAFE-7KQ2M9XP` (up to 4 letters of the brand name, then 8 characters without look-alikes), kept in `vouchers` under pool `gen:<campaign id>`. The client's website account shows the embed link `<play page>/embed/?c=<campaign id>` and an iframe code. A `link` in the review is optional; when given, it replaces the embed link (for a game hosted somewhere else). `GET /admin/leads.csv?campaignId=<campaign id>` works for live client campaigns.
+A live campaign plays straight away, with nothing to copy by hand. The API builds its config v1 from the client's setup each time a player plays (`liveConfig` in `accounts.js`): each chance becomes a weight out of 10000, the rest is "no prize", daily caps as set, and dates are whole Cairo days. Each win gets a new unique code such as `CAFE-7KQ2M9XP` (up to 4 letters of the brand name, then 8 characters without look-alikes), kept in `vouchers` under pool `gen:<campaign id>`. The client's website account shows the embed link `<play page>/embed/?c=<campaign id>` and an iframe code. `GET /admin/leads.csv?campaignId=<campaign id>` works for live client campaigns.
 
 ## Client results: CSV and postback
 

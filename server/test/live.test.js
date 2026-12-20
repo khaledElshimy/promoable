@@ -59,18 +59,19 @@ const SETUP = {
   startDate: '2026-12-20', endDate: '2026-12-31',
 };
 
-// A client with a campaign sent for review. Returns { token, id }.
+// A client with a campaign set up but not launched yet. Returns { token, id }.
 async function submitted(setup = SETUP) {
   const su = await call('POST', '/auth/signup', {
     name: 'Mona Client', email: `mona${ipn}@brand.example`, company: 'Brand Co', password: 'correct horse battery', consent: true, termsVersion: TERMS_VERSION,
   });
   const token = su.body.token;
   const id = (await call('POST', '/client/campaigns', { setup }, { token })).body.id;
-  const s = await call('POST', `/client/campaigns/${id}/submit`, {}, { token });
-  assert.equal(s.status, 200, JSON.stringify(s.body));
+  tokens[id] = token;
   return { token, id };
 }
-const goLive = (id) => call('POST', `/admin/client-campaigns/${id}/review`, { decision: 'live' }, { headers: ADMIN_H });
+// The client launches (no review since 20 Dec 2026). Returns the campaign as the API gives it.
+let tokens = {};
+const goLive = async (id) => { const r = await call('POST', `/client/campaigns/${id}/launch`, {}, { token: tokens[id] }); return r; };
 
 const C = (id) => ({ campaignId: id, gameId: 'scratch-card' });
 const ev = (c, type, sessionId, extra = {}) => Object.assign({ type, schema_version: '1', gameId: c.gameId, campaignId: c.campaignId, sessionId, ts: clock.t, locale: 'ar' }, extra);
@@ -83,7 +84,7 @@ async function play(c, sessionId, phone) {
   return call('POST', '/events', ev(c, 'score', sessionId, { value: 1 }));
 }
 
-test('the embed link loads nothing until the team puts the campaign live; no link is needed to do so', { skip }, async () => {
+test('the embed link loads nothing until the client launches the campaign', { skip }, async () => {
   const { id } = await submitted();
   const before = await call('GET', `/campaign/${id}`);
   assert.equal(before.status, 409);
@@ -173,8 +174,9 @@ test('codes start WIN- when the brand name has no Latin letters; a non-live id c
   assert.match(r.body.voucherCode, /^WIN-[A-Z2-9]{8}$/);
 });
 
-test('a link given by the team still replaces the embed link', { skip }, async () => {
+test('a link given by the team still replaces the embed link (older campaigns sent for review)', { skip }, async () => {
   const { id, token } = await submitted();
+  await db.query("UPDATE client_campaigns SET status = 'submitted' WHERE id = $1", [id]);
   const r = await call('POST', `/admin/client-campaigns/${id}/review`, { decision: 'live', link: 'https://brand.example/game' }, { headers: ADMIN_H });
   assert.equal(r.body.link, 'https://brand.example/game');
   assert.equal((await call('GET', '/me', undefined, { token })).body.campaigns[0].link, 'https://brand.example/game');

@@ -1,6 +1,6 @@
 // "Get started" in a browser: the exported website (out/) talking to the real API (server/src)
 // and Postgres. A client creates an account, sets up a campaign in five steps, sends it for review;
-// the team asks for changes or puts it live. Needs TEST_DATABASE_URL (wiped), Playwright with
+// launches it, then changes it while it is live. Needs TEST_DATABASE_URL (wiped), Playwright with
 // Chromium, the server's dependencies (cd server && npm ci), and a build made by `npm test`
 // (API address https://api.invalid, which this test sends to the local API).
 import { test, before, after, beforeEach } from 'node:test';
@@ -146,7 +146,7 @@ async function setUp(page) {
 }
 
 for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop', width: 1280, height: 900 }]) {
-  test(`${vp.name}: Get started, create an account, set up a campaign in five steps and send it; the team puts it live`, { skip }, async () => {
+  test(`${vp.name}: Get started, create an account, set up a campaign in five steps and launch it`, { skip }, async () => {
     const { ctx, page, errors } = await open('/', vp);
     try {
       await page.locator('nav.top').getByRole('link', { name: 'Get started' }).click();
@@ -176,7 +176,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop',
       assert.equal(await page.getByRole('button', { name: 'Remove logo' }).count(), 1);
       await setUp(page);
 
-      await page.getByRole('heading', { name: 'Check and send' }).waitFor();
+      await page.getByRole('heading', { name: 'Check and launch' }).waitFor();
       const review = await page.locator('.review dl').textContent();
       assert.equal(await page.locator('.review img.logo-img').count(), 1, 'review shows the logo');
       for (const s of ['Win with Café Nile', 'اكسب مع كافيه النيل محاولة واحدة لمشروب مجاني.', 'Café Nile', 'Scratch Card', 'English, Arabic', 'قهوة مجانية', '10% chance, up to 50 a day', '2026-12-30 to 2027-01-15']) assert.ok(review.includes(s), `review shows ${s}`);
@@ -195,19 +195,19 @@ for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop',
       assert.deepEqual(preview.intro, { title: { en: 'Win with Café Nile', ar: 'اكسب مع كافيه النيل' }, text: { en: '', ar: 'محاولة واحدة لمشروب مجاني.' } });
       assert.ok(Buffer.from(await (await fetch(apiBase + preview.logo)).arrayBuffer()).equals(PNG), 'the preview links the uploaded logo');
 
-      await page.getByRole('button', { name: 'Send for review' }).click();
-      await page.locator('.banner .status', { hasText: 'With our team' }).waitFor();
-      assert.match(await page.locator('.banner').textContent(), /within one working day/);
-      assert.equal(await page.getByRole('button', { name: /Save and continue|Send for review/ }).count(), 0, 'nothing to edit while the team checks it');
+      assert.match(await page.locator('.review').textContent(), /plays for real at its link straight away/);
+      await page.getByRole('button', { name: 'Launch game' }).click();
+      await page.locator('.banner .status', { hasText: 'Live' }).waitFor();
+      assert.equal(await page.locator('p.msg.ok[role=status]').textContent(), 'Your game is live. Share the link below or embed it in your site.');
 
       const row = (await db.query('SELECT * FROM client_campaigns')).rows[0];
-      assert.equal(row.status, 'submitted');
+      assert.equal(row.status, 'live');
       assert.equal(row.setup.brand.color, '#0B5D63');
       assert.equal(row.setup.game, 'scratch-card');
       assert.deepEqual(row.setup.prizes.map((p) => [p.name.ar, p.chance, p.dailyCap]), [['قهوة مجانية', 10, 50], ['خصم ٢٠٪', 25, 200]]);
 
-      // The team puts it live (no link needed); the client sees the embed link and code after a reload.
-      assert.equal((await admin('POST', `/admin/client-campaigns/${row.id}/review`, { decision: 'live' })).status, 200);
+      // Live straight away, with no review; after a reload too.
+      assert.equal((await (await fetch(apiBase + '/campaign/' + row.id)).json()).brand.name, 'Café Nile');
       await page.reload();
       await page.locator('.banner .status', { hasText: 'Live' }).waitFor();
       const embed = `${siteBase}/play/embed/?c=${row.id}`;
@@ -233,29 +233,68 @@ for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop',
   });
 }
 
-test('changes requested: the client sees the team\'s note, edits the campaign and sends it again', { skip }, async () => {
+test('a live game: the brand changes at once, a prize change waits for the team, the client can withdraw it or pause the game', { skip }, async () => {
   const { ctx, page, errors } = await open('/start/');
   try {
     await signUp(page);
     await page.getByRole('button', { name: 'New campaign' }).click();
     await setUp(page);
-    await page.getByRole('button', { name: 'Send for review' }).click();
-    await page.locator('.banner .status', { hasText: 'With our team' }).waitFor();
+    await page.getByRole('button', { name: 'Launch game' }).click();
+    await page.locator('.banner .status', { hasText: 'Live' }).waitFor();
     const id = (await db.query('SELECT id FROM client_campaigns')).rows[0].id;
-    await admin('POST', `/admin/client-campaigns/${id}/review`, { decision: 'changes_requested', note: 'Please lower the coffee chance to 5%.' });
+    const live = async () => (await fetch(apiBase + '/campaign/' + id)).json();
 
-    await page.reload();
-    await page.locator('.banner .status', { hasText: 'Changes requested' }).waitFor();
-    assert.match(await page.locator('.review-note').textContent(), /From our team: Please lower the coffee chance to 5%\./);
-    await page.getByRole('button', { name: /3 Prizes/ }).click();
-    await page.getByLabel('Chance to win (%)').first().fill('5');
+    // The brand name: on the live game at once.
+    await page.getByRole('button', { name: /1 Brand/ }).click();
+    await page.getByLabel('Brand name, as players will see it').fill('Café Nile Zamalek');
     await next(page);
-    await page.getByRole('button', { name: /5 Review/ }).click();
-    await page.getByRole('button', { name: 'Send for review' }).click();
-    await page.locator('.banner .status', { hasText: 'With our team' }).waitFor();
-    const row = (await db.query('SELECT status, setup FROM client_campaigns')).rows[0];
-    assert.equal(row.status, 'submitted');
-    assert.equal(row.setup.prizes[0].chance, 5);
+    await page.locator('p.msg.ok', { hasText: 'Your live game shows the changes now.' }).waitFor();
+    assert.equal((await live()).brand.name, 'Café Nile Zamalek');
+
+    // A prize chance: waits for the team; players keep 10%; the step shows the new value.
+    await page.getByRole('button', { name: /3 Prizes/ }).click();
+    await page.getByLabel('Chance to win (%)').first().fill('40');
+    await next(page);
+    await page.locator('.banner.pending').waitFor();
+    assert.match(await page.locator('.banner.pending').textContent(), /You changed the prizes\. Players keep the current ones until we approve/);
+    assert.equal(await page.locator('p.msg.ok').textContent(), 'Saved. Your brand and texts are live now. Your other changes are waiting for our team.');
+    assert.equal((await (await fetch(apiBase + '/preview/' + id)).json()).prizes[0].chance, 40, 'the preview shows the change');
+    let row = (await db.query('SELECT setup, pending FROM client_campaigns')).rows[0];
+    assert.deepEqual([row.setup.prizes[0].chance, row.pending.prizes[0].chance], [10, 40]);
+    await page.reload();
+    await page.getByRole('button', { name: /3 Prizes/ }).click();
+    assert.equal(await page.getByLabel('Chance to win (%)').first().inputValue(), '40', 'after a reload too');
+
+    // Withdrawn: nothing waits any more, and the form is back to 10%.
+    await page.getByRole('button', { name: 'Withdraw these changes' }).click();
+    await page.locator('p.msg.ok', { hasText: 'Your changes were withdrawn.' }).waitFor();
+    assert.equal(await page.locator('.banner.pending').count(), 0);
+    assert.equal(await page.getByLabel('Chance to win (%)').first().inputValue(), '10');
+
+    // Turned down by the team, with a note the client sees.
+    await page.getByLabel('Chance to win (%)').first().fill('60');
+    await next(page);
+    await page.locator('.banner.pending').waitFor();
+    assert.equal((await admin('POST', `/admin/client-campaigns/${id}/review`, { decision: 'reject_changes', note: '60% is too high; please keep it under 40%.' })).status, 200);
+    await page.reload();
+    await page.locator('.review-note', { hasText: 'Our team did not accept your last change: 60% is too high; please keep it under 40%.' }).waitFor();
+
+    // Paused by the client: players see "not available"; restarted.
+    await page.getByRole('button', { name: 'Pause game' }).click();
+    await page.locator('.banner .status', { hasText: 'Paused' }).waitFor();
+    assert.equal((await fetch(apiBase + '/campaign/' + id)).status, 409);
+    await page.getByRole('button', { name: 'Restart game' }).click();
+    await page.locator('.banner .status', { hasText: 'Live' }).waitFor();
+    assert.equal((await fetch(apiBase + '/campaign/' + id)).status, 200);
+    // Paused by the team: the client cannot restart it.
+    await admin('POST', `/admin/client-campaigns/${id}/review`, { decision: 'pause', note: 'Checking your prize terms.' });
+    await page.reload();
+    await page.locator('.review-note', { hasText: 'Paused by our team: Checking your prize terms. Please contact us to restart it.' }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Restart game' }).count(), 0);
+    await page.getByRole('button', { name: 'All campaigns' }).click();
+    assert.match(await page.locator('.camps').textContent(), /Café Nile Zamalek.*Paused.*Manage/s);
+    row = (await db.query('SELECT status, paused_by FROM client_campaigns')).rows[0];
+    assert.deepEqual(row, { status: 'paused', paused_by: 'team' });
     assert.deepEqual(errors, []);
   } finally {
     await ctx.close();
@@ -268,7 +307,7 @@ test('mistakes are explained: chances over 100%, a missing game, an existing ema
     await signUp(page);
     await page.getByRole('button', { name: 'New campaign' }).click();
     await page.getByRole('button', { name: /5 Review/ }).click();
-    await page.getByRole('button', { name: 'Send for review' }).click();
+    await page.getByRole('button', { name: 'Launch game' }).click();
     assert.equal(await alertText(page), 'Choose a game.');
 
     await page.getByRole('button', { name: /3 Prizes/ }).click();
@@ -334,8 +373,7 @@ test('a live client downloads their players and gets each result on their own se
     prizes: [{ name: { en: 'Free karak', ar: 'كرك مجاني' }, chance: 100, dailyCap: 100 }], startDate: '2026-12-19', endDate: '2026-12-31',
   };
   const { id } = await call('POST', '/client/campaigns', { setup }, token);
-  await call('POST', `/client/campaigns/${id}/submit`, {}, token);
-  assert.equal((await admin('POST', `/admin/client-campaigns/${id}/review`, { decision: 'live' })).status, 200);
+  assert.equal((await call('POST', `/client/campaigns/${id}/launch`, {}, token)).status, 'live');
   // One player, in Arabic, before any postback address is set.
   const ev = (type, extra) => call('POST', '/events', Object.assign({ type, schema_version: '1', gameId: 'scratch-card', campaignId: id, sessionId: 's1', ts: NOW, locale: 'ar' }, extra));
   await ev('start');
@@ -353,7 +391,7 @@ test('a live client downloads their players and gets each result on their own se
     await page.goto(siteBase + '/');
     await page.evaluate((t) => localStorage.setItem('promoable.session', t), token);
     await page.goto(siteBase + '/account/');
-    await page.getByRole('button', { name: 'View', exact: true }).click();
+    await page.getByRole('button', { name: 'Manage', exact: true }).click();
     await page.locator('.results-box').waitFor();
 
     // The CSV: the player, their consents and their code, with a byte order mark for Excel.

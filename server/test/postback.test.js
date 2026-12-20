@@ -75,8 +75,7 @@ async function client(tag) {
 }
 async function liveCampaign(tag = 'mona') {
   const x = await client(tag);
-  assert.equal((await call('POST', `/client/campaigns/${x.id}/submit`, {}, { token: x.token })).status, 200);
-  assert.equal((await call('POST', `/admin/client-campaigns/${x.id}/review`, { decision: 'live' }, { headers: ADMIN_H })).status, 200);
+  assert.equal((await call('POST', `/client/campaigns/${x.id}/launch`, {}, { token: x.token })).status, 200);
   return x;
 }
 

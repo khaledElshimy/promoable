@@ -1,0 +1,232 @@
+'use strict';
+// Self-serve launch (20 Dec 2026): the client launches without a review. On a live campaign,
+// brand, logo and texts change at once; changes to the game, languages, prizes, chances, limits
+// or dates wait for the team while players keep the current ones. Client and team can pause.
+// Against a real Postgres: set TEST_DATABASE_URL (the database is wiped).
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const { createDb } = require('../src/db');
+const { createApp } = require('../src/app');
+const { loadCampaigns } = require('../src/campaigns');
+const { TERMS_VERSION } = require('../src/accounts');
+
+const URL_ = process.env.TEST_DATABASE_URL;
+const skip = URL_ ? false : 'TEST_DATABASE_URL is not set';
+const ADMIN_H = { Authorization: 'Bearer test-admin-token' };
+const NOON = Date.parse('2026-12-20T10:00:00Z'); // Sunday 20 Dec 2026, 12:00 Cairo
+const clock = { t: NOON, r: null };
+let db, base, server, ipn = 0;
+
+test.before(async () => {
+  if (skip) return;
+  db = createDb(URL_, { max: 20 });
+  server = http.createServer(createApp({
+    db, campaigns: loadCampaigns().campaigns, adminToken: 'test-admin-token', now: () => clock.t, rand: () => (clock.r == null ? Math.random() : clock.r),
+  }));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  base = 'http://127.0.0.1:' + server.address().port;
+});
+test.after(async () => { if (server) server.close(); if (db) await db.end(); });
+test.beforeEach(async () => {
+  if (skip) return;
+  clock.t = NOON; clock.r = null;
+  await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  await db.migrate();
+});
+
+async function call(method, path, body, { token, headers = {} } = {}) {
+  ipn += 1;
+  const h = Object.assign({ 'Content-Type': 'application/json', 'X-Forwarded-For': `10.4.${ipn >> 8 & 255}.${ipn & 255}` }, headers);
+  if (token) h.Authorization = 'Bearer ' + token;
+  const r = await fetch(base + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
+  const text = await r.text();
+  let json = null; try { json = JSON.parse(text); } catch { /* not json */ }
+  return { status: r.status, body: json };
+}
+const admin = (id, body) => call('POST', `/admin/client-campaigns/${id}/review`, body, { headers: ADMIN_H });
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+const SETUP = {
+  brand: { name: 'Café Nile', color: '#0B5D63', accent: '#F5B841' },
+  game: 'scratch-card', locales: ['en', 'ar'],
+  intro: { title: { en: 'Win with Café Nile', ar: 'اكسب مع كافيه النيل' }, text: { en: '', ar: '' } },
+  prizes: [{ name: { en: 'Free karak', ar: 'كرك مجاني' }, chance: 30, dailyCap: 100 }],
+  startDate: '2026-12-20', endDate: '2026-12-31',
+};
+
+async function client(tag = 'mona') {
+  const su = await call('POST', '/auth/signup', {
+    name: 'Mona Client', email: `${tag}${ipn}@brand.example`, company: 'Brand Co', password: 'correct horse battery', consent: true, termsVersion: TERMS_VERSION,
+  });
+  return su.body.token;
+}
+async function launched(setup = SETUP) {
+  const token = await client();
+  const id = (await call('POST', '/client/campaigns', { setup }, { token })).body.id;
+  const r = await call('POST', `/client/campaigns/${id}/launch`, {}, { token });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  return { token, id, campaign: r.body };
+}
+const ev = (id, type, sessionId, extra = {}) => Object.assign({ type, schema_version: '1', gameId: 'scratch-card', campaignId: id, sessionId, ts: clock.t, locale: 'en' }, extra);
+async function play(id, sessionId, phone) {
+  const st = await call('POST', '/events', ev(id, 'start', sessionId));
+  if (st.status !== 200) return st;
+  await call('POST', '/leads', { schema_version: '1', campaignId: id, gameId: 'scratch-card', sessionId, ts: clock.t, name: 'Omar Test', phone, consent: true, termsVersion: 'terms_2026_12', marketing: false });
+  return call('POST', '/events', ev(id, 'score', sessionId, { value: 1 }));
+}
+
+test('the client launches a complete setup and it plays at once, with no review', { skip }, async () => {
+  const token = await client();
+  const id = (await call('POST', '/client/campaigns', { setup: { brand: { name: 'Café Nile' } } }, { token })).body.id;
+  const early = await call('POST', `/client/campaigns/${id}/launch`, {}, { token });
+  assert.deepEqual([early.status, early.body.error], [400, 'brand color is required']);
+  const noAr = clone(SETUP); noAr.prizes[0].name.ar = '';
+  assert.equal((await call('PUT', `/client/campaigns/${id}`, { setup: noAr }, { token })).status, 200, 'a draft may be unfinished');
+  assert.equal((await call('POST', `/client/campaigns/${id}/launch`, {}, { token })).body.error, 'prize 1 needs a name in Arabic');
+  assert.equal((await call('GET', `/campaign/${id}`)).status, 409, 'not playable before launch');
+
+  await call('PUT', `/client/campaigns/${id}`, { setup: SETUP }, { token });
+  const other = await client('omar');
+  assert.equal((await call('POST', `/client/campaigns/${id}/launch`, {}, { token: other })).status, 404);
+  const r = await call('POST', `/client/campaigns/${id}/launch`, {}, { token });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.status, 'live');
+  assert.equal(r.body.launchedAt, new Date(NOON).toISOString());
+  assert.deepEqual([r.body.pending, r.body.pausedBy], [null, null]);
+  assert.equal((await call('POST', `/client/campaigns/${id}/launch`, {}, { token })).status, 409, 'once');
+  assert.equal((await call('GET', `/campaign/${id}`)).status, 200);
+  clock.r = 0.9;
+  const won = await play(id, 's1', '01012345678');
+  assert.equal(won.status, 200, JSON.stringify(won.body));
+  assert.equal(won.body.prizeId, 'p1');
+});
+
+test('on a live game, brand and texts change at once; prize and date changes wait for the team', { skip }, async () => {
+  const { token, id } = await launched();
+  const look = clone(SETUP);
+  look.brand = { name: 'Café Nile Zamalek', color: '#123456', accent: '#ABCDEF' };
+  look.intro.title.ar = 'العب واكسب';
+  const a = await call('PUT', `/client/campaigns/${id}`, { setup: look }, { token });
+  assert.equal(a.status, 200, JSON.stringify(a.body));
+  assert.equal(a.body.pending, null, 'nothing to review');
+  const live1 = (await call('GET', `/campaign/${id}`)).body;
+  assert.deepEqual([live1.brand.name, live1.brand.color, live1.intro.title.ar], ['Café Nile Zamalek', '#123456', 'العب واكسب']);
+
+  // A bigger chance, a second prize and a later end date: held for the team.
+  const more = clone(look);
+  more.prizes = [{ name: { en: 'Free karak', ar: 'كرك مجاني' }, chance: 50, dailyCap: 100 }, { name: { en: 'Free cake', ar: 'كيكة مجانية' }, chance: 10, dailyCap: 5 }];
+  more.endDate = '2027-01-15';
+  more.intro.text.en = 'One try each.';
+  const b = await call('PUT', `/client/campaigns/${id}`, { setup: more }, { token });
+  assert.equal(b.status, 200);
+  assert.deepEqual(b.body.pending, { game: 'scratch-card', locales: ['en', 'ar'], prizes: more.prizes, startDate: '2026-12-20', endDate: '2027-01-15' });
+  assert.equal(b.body.pendingAt, new Date(NOON).toISOString());
+  assert.deepEqual(b.body.setup.prizes, SETUP.prizes, 'players keep the current prizes');
+  assert.equal(b.body.setup.endDate, '2026-12-31');
+  assert.equal(b.body.setup.intro.text.en, 'One try each.', 'the text changed at once all the same');
+  const live2 = (await call('GET', `/campaign/${id}`)).body;
+  assert.deepEqual(live2.prizes.map((p) => p.name.en), ['Free karak']);
+  assert.equal(live2.endDate, '2026-12-31');
+  assert.deepEqual((await call('GET', `/preview/${id}`)).body.prizes.map((p) => [p.name.en, p.chance]), [['Free karak', 50], ['Free cake', 10]], 'the preview shows the changes');
+  clock.r = 0.5; // "no prize" comes first: 0.5 loses with 70% no prize, wins p1 once it is 40%
+  assert.equal((await play(id, 's1', '01012345678')).body.prizeId, null, 'the draw uses the current chances');
+
+  // Saving again with the same changes keeps their time; a look change alone does not drop them.
+  clock.t += 60e3;
+  more.brand.name = 'Café Nile';
+  const c = await call('PUT', `/client/campaigns/${id}`, { setup: more }, { token });
+  assert.equal(c.body.pendingAt, new Date(NOON).toISOString());
+  assert.equal(c.body.setup.brand.name, 'Café Nile');
+
+  // The team sees it, and approves: the new prizes and dates reach players.
+  const list = await call('GET', '/admin/client-campaigns?pending=1', undefined, { headers: ADMIN_H });
+  assert.deepEqual(list.body.campaigns.map((x) => x.id), [id]);
+  assert.equal(list.body.campaigns[0].client.company, 'Brand Co');
+  assert.equal((await call('GET', '/admin/client-campaigns?pending=1')).status, 401);
+  const ok = await admin(id, { decision: 'approve_changes' });
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.equal(ok.body.pending, null);
+  assert.deepEqual(ok.body.setup.prizes, more.prizes);
+  assert.equal(ok.body.setup.endDate, '2027-01-15');
+  assert.equal(ok.body.setup.intro.text.en, 'One try each.');
+  assert.deepEqual((await call('GET', `/campaign/${id}`)).body.prizes.map((p) => p.name.en), ['Free karak', 'Free cake']);
+  clock.r = 0.5;
+  assert.equal((await play(id, 's2', '01112345678')).body.prizeId, 'p1', 'now drawn with 50%');
+  assert.equal((await admin(id, { decision: 'approve_changes' })).body.error, 'no changes are waiting for review');
+});
+
+test('the team can turn changes down with a note; the client can withdraw them', { skip }, async () => {
+  const { token, id } = await launched();
+  const more = clone(SETUP); more.prizes[0].chance = 90;
+  await call('PUT', `/client/campaigns/${id}`, { setup: more }, { token });
+  assert.equal((await admin(id, { decision: 'reject_changes' })).body.error, 'say what to change in the note');
+  const no = await admin(id, { decision: 'reject_changes', note: '90% is too high for a free drink; please keep it under 40%.' });
+  assert.equal(no.status, 200);
+  const seen = (await call('GET', `/client/campaigns/${id}`, undefined, { token })).body;
+  assert.deepEqual([seen.pending, seen.pendingNote, seen.setup.prizes[0].chance], [null, '90% is too high for a free drink; please keep it under 40%.', 30]);
+
+  // A new change clears the note; withdrawing it (or sending the current values) leaves nothing waiting.
+  more.prizes[0].chance = 35;
+  const again = await call('PUT', `/client/campaigns/${id}`, { setup: more }, { token });
+  assert.deepEqual([again.body.pending.prizes[0].chance, again.body.pendingNote], [35, null]);
+  const back = await call('PUT', `/client/campaigns/${id}`, { setup: SETUP }, { token });
+  assert.equal(back.body.pending, null, 'the current values withdraw the change');
+  await call('PUT', `/client/campaigns/${id}`, { setup: more }, { token });
+  const w = await call('DELETE', `/client/campaigns/${id}/pending`, undefined, { token });
+  assert.deepEqual([w.status, w.body.pending], [200, null]);
+  assert.equal((await call('DELETE', `/client/campaigns/${id}/pending`, undefined, { token: await client('omar') })).status, 404);
+});
+
+test('a live game must stay complete; new dates must not be over already', { skip }, async () => {
+  const { token, id } = await launched();
+  const none = clone(SETUP); none.prizes = [];
+  assert.equal((await call('PUT', `/client/campaigns/${id}`, { setup: none }, { token })).body.error, 'add at least one prize');
+  const noName = clone(SETUP); noName.brand.name = '';
+  assert.equal((await call('PUT', `/client/campaigns/${id}`, { setup: noName }, { token })).body.error, 'brand name is required');
+  const past = clone(SETUP); past.startDate = '2026-12-01'; past.endDate = '2026-12-10';
+  assert.equal((await call('PUT', `/client/campaigns/${id}`, { setup: past }, { token })).body.error, 'the end date has already passed');
+  // Adding Arabic to an English-only game needs Arabic prize names, and waits for review with them.
+  const { token: t2, id: id2 } = await launched(Object.assign(clone(SETUP), { locales: ['en'], prizes: [{ name: { en: 'Free karak', ar: '' }, chance: 30, dailyCap: 100 }] }));
+  const ar = Object.assign(clone(SETUP), { locales: ['en', 'ar'], prizes: [{ name: { en: 'Free karak', ar: '' }, chance: 30, dailyCap: 100 }] });
+  assert.equal((await call('PUT', `/client/campaigns/${id2}`, { setup: ar }, { token: t2 })).body.error, 'prize 1 needs a name in Arabic');
+  ar.prizes[0].name.ar = 'كرك مجاني';
+  const r = await call('PUT', `/client/campaigns/${id2}`, { setup: ar }, { token: t2 });
+  assert.deepEqual([r.status, r.body.pending.locales, r.body.setup.locales], [200, ['en', 'ar'], ['en']]);
+  assert.deepEqual((await call('GET', `/campaign/${id2}`)).body.locales, ['en']);
+});
+
+test('the client pauses and resumes their game; a game the team paused only the team resumes', { skip }, async () => {
+  const { token, id } = await launched();
+  assert.equal((await call('POST', `/client/campaigns/${id}/resume`, {}, { token })).body.error, 'this game is not paused');
+  const p = await call('POST', `/client/campaigns/${id}/pause`, {}, { token });
+  assert.deepEqual([p.status, p.body.status, p.body.pausedBy], [200, 'paused', 'client']);
+  assert.equal((await call('GET', `/campaign/${id}`)).status, 409, 'players see "not available"');
+  assert.equal((await play(id, 's1', '01012345678')).body.error, 'unknown campaign');
+  const look = clone(SETUP); look.brand.name = 'Café Nile 2';
+  assert.equal((await call('PUT', `/client/campaigns/${id}`, { setup: look }, { token })).body.setup.brand.name, 'Café Nile 2', 'editable while paused');
+  assert.equal((await call('POST', `/client/campaigns/${id}/resume`, {}, { token })).body.status, 'live');
+  assert.equal((await call('GET', `/campaign/${id}`)).status, 200);
+
+  const tp = await admin(id, { decision: 'pause', note: 'Paused while we check the prize terms.' });
+  assert.deepEqual([tp.status, tp.body.status, tp.body.pausedBy, tp.body.reviewNote], [200, 'paused', 'team', 'Paused while we check the prize terms.']);
+  assert.equal((await call('POST', `/client/campaigns/${id}/resume`, {}, { token })).body.error, 'our team paused this game; please contact us to restart it');
+  assert.equal((await admin(id, { decision: 'pause' })).status, 409);
+  const tr = await admin(id, { decision: 'resume' });
+  assert.deepEqual([tr.body.status, tr.body.pausedBy, tr.body.reviewNote], ['live', null, null]);
+  assert.equal((await call('POST', `/client/campaigns/${id}/pause`, {}, { token: await client('omar') })).status, 404);
+  assert.match((await admin(id, { decision: 'nope' })).body.error, /^decision must be one of approve_changes, reject_changes, pause, resume/);
+});
+
+test('older campaigns sent for review: the client can launch them, or the team can still decide', { skip }, async () => {
+  const token = await client();
+  const ids = [];
+  for (let i = 0; i < 2; i += 1) ids.push((await call('POST', '/client/campaigns', { setup: SETUP }, { token })).body.id);
+  await db.query("UPDATE client_campaigns SET status = 'submitted', submitted_at = now() WHERE id = ANY($1)", [ids]);
+  assert.equal((await call('PUT', `/client/campaigns/${ids[0]}`, { setup: SETUP }, { token })).status, 200, 'editable');
+  assert.equal((await call('POST', `/client/campaigns/${ids[0]}/launch`, {}, { token })).body.status, 'live');
+  const old = await admin(ids[1], { decision: 'live' });
+  assert.deepEqual([old.status, old.body.status], [200, 'live']);
+  assert.ok(old.body.launchedAt);
+  assert.equal((await admin(ids[1], { decision: 'live' })).body.error, 'campaign is live, not submitted');
+});

@@ -1,7 +1,8 @@
 'use client';
 // The client's account: their campaigns, and the campaign setup in five steps
-// (brand and logo, game and intro text, prizes, dates, review). Every step saves a draft; "Send for review" hands it to
-// the team, who check it and put it live (server/src/accounts.js).
+// (brand and logo, game and intro text, prizes, dates, review). Every step saves a draft; "Launch game" puts it live
+// at once. After launch the client can still edit it: brand, logo and texts change at once, while changes to the
+// game, languages, prizes, chances, limits or dates wait for the team (server/src/accounts.js).
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, setToken, getToken, API, download } from '../lib/api';
@@ -10,15 +11,29 @@ import { GAMES, PLAY_BASE } from '../lib/content';
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH || '';
 const STEPS = ['Brand', 'Game', 'Prizes', 'Dates', 'Review'];
 const STATUS = {
-  draft: { label: 'Draft', text: 'Finish the setup and send it to our team.' },
-  submitted: { label: 'With our team', text: 'We are checking your campaign. We aim to reply within one working day.' },
-  changes_requested: { label: 'Changes requested', text: 'Our team asked for a few changes. Edit the campaign and send it again.' },
+  draft: { label: 'Draft', text: 'Finish the setup and launch your game. It plays for real as soon as you launch it.' },
+  submitted: { label: 'Ready to launch', text: 'Check your campaign and launch it when you are ready.' },
+  changes_requested: { label: 'Draft', text: 'Edit your campaign and launch it when you are ready.' },
   live: { label: 'Live', text: 'Your game is live. Share the link or embed it in your site.' },
+  paused: { label: 'Paused', text: 'Your game is paused. Players see a "not available yet" message.' },
 };
+// What changes at once on a live game, and what waits for the team (server/src/accounts.js, PLAY_KEYS).
+const CHANGE_RULE = 'Brand, logo and texts change on your live game at once. Changes to the game, languages, prizes, chances, prizes per day or dates go to our team first; players keep the current ones until we approve them, usually within one working day.';
 const EMPTY = { brand: { name: '', color: '#FF7A6B', accent: '#2B2340' }, game: '', locales: ['en', 'ar'], prizes: [], startDate: '', endDate: '', notes: '', intro: { title: { en: '', ar: '' }, text: { en: '', ar: '' } } };
 const LOGO_MAX = 300 * 1024; // the API's limit (server/src/accounts.js)
 const gameName = (slug) => (GAMES.find((g) => g.slug === slug) || { name: slug || '—' }).name;
-const editable = (c) => c && (c.status === 'draft' || c.status === 'changes_requested');
+const launched = (c) => !!c && (c.status === 'live' || c.status === 'paused');
+// What the editor shows: the setup, with any changes still waiting for the team.
+function pendingList(c) {
+  const p = c.pending, s = c.setup, out = [];
+  if (p.game !== s.game) out.push('the game');
+  if (JSON.stringify(p.locales) !== JSON.stringify(s.locales)) out.push('the languages');
+  if (JSON.stringify(p.prizes) !== JSON.stringify(s.prizes)) out.push('the prizes');
+  if (p.startDate !== s.startDate || p.endDate !== s.endDate) out.push('the dates');
+  if (!out.length) return 'your game settings';
+  return out.length === 1 ? out[0] : out.slice(0, -1).join(', ') + ' and ' + out[out.length - 1];
+}
+const formOf = (c) => withDefaults(c.pending ? Object.assign({}, c.setup, c.pending) : c.setup);
 // The preview needs a game and at least one prize with a name and a chance (server/src/accounts.js, GET /preview/:id).
 const canPreview = (v) => !!v.game && v.prizes.some((p) => (p.name.en.trim() || p.name.ar.trim()) && Number(p.chance) > 0);
 function previewUrl(id, v, locale) {
@@ -61,7 +76,7 @@ function liveLinks(c, brand) {
   return { link, linkAr: c.link ? null : link + '&locale=ar', code };
 }
 
-function LiveBox({ c, brand }) {
+function LiveBox({ c, brand, onPause, busy }) {
   const [copied, setCopied] = useState('');
   const { link, linkAr, code } = liveLinks(c, brand);
   async function copy(what, text, id) {
@@ -83,6 +98,8 @@ function LiveBox({ c, brand }) {
       <label className="f"><span>Embed code</span><textarea id="live-code" readOnly rows={5} value={code} onFocus={(e) => e.target.select()} dir="ltr" /></label>
       <div className="row"><button type="button" className="btn sec" onClick={() => copy('code', code, 'live-code')}>Copy embed code</button></div>
       <p className="note" role="status">{copied === 'link' ? 'Link copied.' : copied === 'code' ? 'Embed code copied.' : copied === 'select' ? 'Selected: press Ctrl+C or ⌘C to copy.' : ''}</p>
+      <div className="row"><button type="button" className="btn sec" onClick={onPause} disabled={busy}>Pause game</button></div>
+      <p className="note">Pausing stops new plays at once (players see &quot;not available yet&quot;). You can restart it any time.</p>
     </div>
   );
 }
@@ -218,6 +235,7 @@ export default function Account() {
   const [form, setForm] = useState(withDefaults(null));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [notice, setNotice] = useState(''); // what a save did, on a launched game
 
   async function load(selectId) {
     try {
@@ -238,9 +256,9 @@ export default function Account() {
 
   function select(c, top = true) {
     setOpen(c);
-    setForm(withDefaults(c.setup));
-    setStep(editable(c) ? 0 : 4);
-    setMessage('');
+    setForm(formOf(c));
+    setStep(launched(c) ? 4 : 0);
+    setMessage(''); setNotice('');
     history.replaceState(null, '', '#' + c.id);
     if (top) window.scrollTo(0, 0);
   }
@@ -269,24 +287,50 @@ export default function Account() {
 
   const update = (c) => { setOpen(c); setCampaigns((list) => list.map((x) => (x.id === c.id ? c : x))); };
 
+  // Says what a save did to a launched game: changed at once, or waiting for the team.
+  function saved(before, c) {
+    if (!launched(c)) return;
+    if (c.pending && JSON.stringify(c.pending) !== JSON.stringify(before.pending)) setNotice('Saved. Your brand and texts are live now. Your other changes are waiting for our team.');
+    else if (!c.pending && before.pending) setNotice('Saved. No changes are waiting for our team any more.');
+    else setNotice('Saved. Your live game shows the changes now.');
+  }
+
   async function save(next) {
-    setBusy(true); setMessage('');
+    setBusy(true); setMessage(''); setNotice('');
     try {
-      update(await api('PUT', `/client/campaigns/${open.id}`, { setup: toApi(form) }));
+      const c = await api('PUT', `/client/campaigns/${open.id}`, { setup: toApi(form) });
+      saved(open, c);
+      update(c);
       if (next != null) { setStep(next); window.scrollTo(0, 0); }
     } catch (e) { setMessage(e.message); }
     setBusy(false);
   }
 
+  async function act(path, method = 'POST', done = '') {
+    setBusy(true); setMessage(''); setNotice('');
+    try {
+      const c = await api(method, `/client/campaigns/${open.id}${path}`);
+      update(c);
+      setForm(formOf(c));
+      if (done) setNotice(done);
+      window.scrollTo(0, 0);
+    } catch (e) { setMessage(e.message); }
+    setBusy(false);
+  }
+  const pause = () => act('/pause', 'POST', 'Your game is paused.');
+  const resume = () => act('/resume', 'POST', 'Your game is live again.');
+  const withdraw = () => act('/pending', 'DELETE', 'Your changes were withdrawn. Players keep the current prizes and dates.');
+
   // Saves first (when the campaign can still change), so the preview shows what is on screen.
   // The tab opens straight away, before the save, so the browser does not block it as a pop-up.
   async function openPreview(locale) {
     const url = previewUrl(open.id, form, locale);
-    if (!editable(open)) { window.open(url, '_blank', 'noopener'); return; }
     const w = window.open('', '_blank');
     setBusy(true); setMessage('');
     try {
-      update(await api('PUT', `/client/campaigns/${open.id}`, { setup: toApi(form) }));
+      const c = await api('PUT', `/client/campaigns/${open.id}`, { setup: toApi(form) });
+      saved(open, c);
+      update(c);
       if (w) { w.opener = null; w.location.href = url; } else window.location.assign(url);
     } catch (e) {
       if (w) w.close();
@@ -317,11 +361,12 @@ export default function Account() {
     setBusy(false);
   }
 
-  async function submit() {
-    setBusy(true); setMessage('');
+  async function launch() {
+    setBusy(true); setMessage(''); setNotice('');
     try {
       await api('PUT', `/client/campaigns/${open.id}`, { setup: toApi(form) });
-      update(await api('POST', `/client/campaigns/${open.id}/submit`));
+      update(await api('POST', `/client/campaigns/${open.id}/launch`));
+      setNotice('Your game is live. Share the link below or embed it in your site.');
       window.scrollTo(0, 0);
     } catch (e) { setMessage(e.message); }
     setBusy(false);
@@ -347,7 +392,7 @@ export default function Account() {
   if (state === 'error') return <p className="msg" role="alert">{message} <button type="button" className="link" onClick={() => { setState('loading'); load(); }}>Try again</button></p>;
 
   const total = form.prizes.reduce((a, p) => a + (Number(p.chance) || 0), 0);
-  const locked = !editable(open);
+  const isLive = launched(open);
 
   return (
     <div className="account">
@@ -368,7 +413,7 @@ export default function Account() {
           {campaigns.length === 0 && (
             <div className="card">
               <h3>Set up your first campaign</h3>
-              <p>Five short steps: your brand, a game, your prizes, the dates, then send it to our team. Your progress is saved after each step.</p>
+              <p>Five short steps: your brand, a game, your prizes, the dates, then launch it. Your progress is saved after each step, and your game plays for real as soon as you launch it.</p>
             </div>
           )}
           <ul className="camps">
@@ -379,7 +424,7 @@ export default function Account() {
                   <p>{gameName(c.setup.game)}{c.setup.startDate ? `, ${c.setup.startDate} to ${c.setup.endDate || '…'}` : ''}</p>
                 </div>
                 <Badge status={c.status} />
-                <button type="button" className="btn sec" onClick={() => select(c)}>{editable(c) ? 'Continue setup' : 'View'}</button>
+                <button type="button" className="btn sec" onClick={() => select(c)}>{launched(c) ? 'Manage' : 'Continue setup'}</button>
               </li>
             ))}
           </ul>
@@ -393,12 +438,28 @@ export default function Account() {
             <Badge status={open.status} />
             <p>{STATUS[open.status].text}</p>
             {open.status === 'changes_requested' && open.reviewNote && <p className="review-note"><strong>From our team:</strong> {open.reviewNote}</p>}
+            {open.status === 'paused' && open.pausedBy === 'team' && <p className="review-note"><strong>Paused by our team{open.reviewNote ? ':' : '.'}</strong> {open.reviewNote || ''} Please contact us to restart it.</p>}
+            {open.status === 'paused' && open.pausedBy !== 'team' && <div className="row"><button type="button" className="btn pri" onClick={resume} disabled={busy}>Restart game</button></div>}
           </div>
+          {notice && <p className="msg ok" role="status">{notice}</p>}
 
-          {open.status === 'live' && <LiveBox c={open} brand={form.brand.name} />}
+          {open.pending && (
+            <div className="card banner pending" role="status">
+              <h3>Waiting for our team</h3>
+              <p>You changed {pendingList(open)}. Players keep the current ones until we approve, usually within one working day. The steps below show your changes.</p>
+              <div className="row"><button type="button" className="btn sec" onClick={withdraw} disabled={busy}>Withdraw these changes</button></div>
+            </div>
+          )}
+          {!open.pending && open.pendingNote && (
+            <div className="card banner s-changes_requested" role="status">
+              <p className="review-note"><strong>Our team did not accept your last change:</strong> {open.pendingNote}</p>
+            </div>
+          )}
+
+          {open.status === 'live' && <LiveBox c={open} brand={form.brand.name} onPause={pause} busy={busy} />}
           <ResultsBox c={open} />
 
-          {!locked && (
+          {(
             <ol className="wizard" aria-label="Setup steps">
               {STEPS.map((s, i) => (
                 <li key={s}>
@@ -427,7 +488,7 @@ export default function Account() {
           </div>
 
           <div className="card">
-            {!locked && step === 0 && (
+            {step === 0 && (
               <fieldset>
                 <legend><h2>Your brand</h2></legend>
                 <label className="f"><span>Brand name, as players will see it</span><input value={form.brand.name} onChange={(e) => setBrand({ name: e.target.value })} maxLength={60} /></label>
@@ -451,7 +512,7 @@ export default function Account() {
               </fieldset>
             )}
 
-            {!locked && step === 1 && (
+            {step === 1 && (
               <fieldset>
                 <legend><h2>Choose a game</h2></legend>
                 <div className="pick" role="radiogroup" aria-label="Game">
@@ -478,7 +539,7 @@ export default function Account() {
               </fieldset>
             )}
 
-            {!locked && step === 2 && (
+            {step === 2 && (
               <fieldset>
                 <legend><h2>Your prizes</h2></legend>
                 <p className="note">Vouchers or discounts. The chance is per play; prizes per day is the most given out each day (days start at midnight Cairo time).</p>
@@ -503,7 +564,7 @@ export default function Account() {
               </fieldset>
             )}
 
-            {!locked && step === 3 && (
+            {step === 3 && (
               <fieldset>
                 <legend><h2>Dates</h2></legend>
                 <div className="g2">
@@ -516,7 +577,7 @@ export default function Account() {
 
             {step === 4 && (
               <div className="review">
-                <h2>{locked ? 'Your campaign' : 'Check and send'}</h2>
+                <h2>{isLive ? 'Your campaign' : 'Check and launch'}</h2>
                 <dl>
                   <dt>Brand</dt><dd><span className="dotc" style={{ background: form.brand.color }} /> <span className="dotc" style={{ background: form.brand.accent }} /> {form.brand.name || '—'}</dd>
                   <dt>Logo</dt><dd>{open.logo ? <img className="logo-img sm" src={API + open.logo} alt={'Logo of ' + (form.brand.name || 'your brand')} /> : 'None'}</dd>
@@ -543,19 +604,19 @@ export default function Account() {
                   <dt>Dates</dt><dd>{form.startDate || '—'} to {form.endDate || '—'}</dd>
                   {form.notes && (<><dt>Notes</dt><dd>{form.notes}</dd></>)}
                 </dl>
-                {!locked && <p className="note">After you send it, our team checks your prizes, odds and terms, then puts the game live and sends you its link. You can&apos;t edit the campaign while we check it.</p>}
+                {!isLive && <p className="note">When you launch, your game plays for real at its link straight away: each player can play once with their phone number, and each winner gets a unique code. You can still change it afterwards. {CHANGE_RULE}</p>}
+                {isLive && <p className="note">{CHANGE_RULE}</p>}
               </div>
             )}
 
             {message && <p className="msg" role="alert">{message}</p>}
 
-            {!locked && (
-              <div className="row nav-steps">
-                {step > 0 && <button type="button" className="btn sec" onClick={() => save(step - 1)} disabled={busy}>Back</button>}
-                {step < 4 && <button type="button" className="btn pri" onClick={() => save(step + 1)} disabled={busy}>{busy ? 'Saving…' : 'Save and continue'}</button>}
-                {step === 4 && <button type="button" className="btn pri" onClick={submit} disabled={busy}>{busy ? 'Sending…' : 'Send for review'}</button>}
-              </div>
-            )}
+            <div className="row nav-steps">
+              {step > 0 && <button type="button" className="btn sec" onClick={() => save(step - 1)} disabled={busy}>Back</button>}
+              {step < 4 && <button type="button" className="btn pri" onClick={() => save(step + 1)} disabled={busy}>{busy ? 'Saving…' : 'Save and continue'}</button>}
+              {step === 4 && !isLive && <button type="button" className="btn pri" onClick={launch} disabled={busy}>{busy ? 'Launching…' : 'Launch game'}</button>}
+              {step === 4 && isLive && <button type="button" className="btn pri" onClick={() => save()} disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>}
+            </div>
           </div>
         </div>
       )}

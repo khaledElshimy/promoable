@@ -1,0 +1,29 @@
+{
+  "_about": "Sabeel Cafe is a made-up test brand for trying Promoable end to end. Not a real business.",
+  "company": "Sabeel Cafe (test brand)",
+  "brand": { "name": "Sabeel Cafe", "color": "#8A4B2A", "accent": "#E9B44C", "background": "#FFF6EA" },
+  "game": "scratch-card",
+  "locales": ["en", "ar"],
+  "intro": {
+    "title": { "en": "Scratch and win at Sabeel", "ar": "خربش واكسب مع سبيل" },
+    "text": { "en": "One card per person: a free drink, a pastry or a discount.", "ar": "بطاقة واحدة لكل شخص: مشروب مجاني أو معجنات أو خصم." }
+  },
+  "texts": {
+    "en": { "start": "Scratch now", "formTitle": "Where do we send your prize?", "won": "You won!", "lost": "Not this time", "thanks": "Thank you!", "thanksWon": "Show this code at any Sabeel branch.", "thanksLost": "See you at Sabeel soon." },
+    "ar": { "start": "خربش الآن", "formTitle": "أين نرسل جائزتك؟", "won": "مبروك، ربحت!", "lost": "ليس هذه المرة", "thanks": "شكرًا لك!", "thanksWon": "اعرض هذا الرمز في أي فرع من فروع سبيل.", "thanksLost": "نراك قريبًا في سبيل." }
+  },
+  "termsPath": { "en": "/terms", "ar": "/ar/terms" },
+  "prizes": [
+    { "name": { "en": "Free karak tea", "ar": "شاي كرك مجاني" }, "chance": 40, "dailyCap": 100 },
+    { "name": { "en": "Free pastry", "ar": "معجنات مجانية" }, "chance": 25, "dailyCap": 60 },
+    { "name": { "en": "20% off your order", "ar": "خصم ٢٠٪ على طلبك" }, "chance": 20, "dailyCap": 200 }
+  ],
+  "startDate": "2026-12-20",
+  "endDate": "2027-01-15",
+  "testPlayers": [
+    { "where": "web, English", "name": "Sabeel Test One", "phone": "01099991770" },
+    { "where": "web, Arabic", "name": "اختبار سبيل", "phone": "01099991771" },
+    { "where": "Android app", "name": "Sabeel Android", "phone": "01099991772" },
+    { "where": "iOS app", "name": "Sabeel iPhone", "phone": "01099991773" }
+  ]
+}

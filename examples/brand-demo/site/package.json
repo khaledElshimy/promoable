@@ -1,0 +1,7 @@
+{
+  "name": "sabeel-cafe-test-site",
+  "private": true,
+  "description": "A made-up brand's website with its Promoable game embedded, and its postback receiver. No dependencies.",
+  "scripts": { "start": "node server.js", "test": "node --test test/" },
+  "engines": { "node": ">=20" }
+}

@@ -309,13 +309,19 @@ async function web() {
 // The Android app: the screen is recorded on the emulator, and the app's web view is driven from
 // here through its debug port (debug builds only) with Playwright's Android driver.
 async function android() {
-  const { execFileSync, spawn } = require('node:child_process');
-  const adb = (...a) => execFileSync(process.env.ADB || 'adb', a, { encoding: 'utf8' }).trim();
+  const { execFileSync } = require('node:child_process');
+  // On some Macs an adb call is now and then killed (signal 9) for no reason of its own: try it again.
+  const adb = (...a) => {
+    for (let i = 0; ; i++) {
+      try { return execFileSync(process.env.ADB || 'adb', a, { encoding: 'utf8' }).trim(); } catch (e) { if (e.signal !== 'SIGKILL' || i >= 4) throw e; }
+    }
+  };
   const pkg = 'com.promoable.sabeel.test';
   adb('shell', 'pm', 'clear', pkg); // a fresh install: no earlier play remembered
-  const rec = spawn(process.env.ADB || 'adb', ['shell', 'screenrecord', '--time-limit', '170', '/sdcard/sabeel.mp4']);
-  await pause(1000);
-  adb('shell', 'am', 'start', '-W', '-n', pkg + '/com.promoable.sabeel.MainActivity');
+  // The screen recorder runs on the device on its own, so a dropped adb connection cannot stop it half-way.
+  adb('shell', 'rm -f /sdcard/sabeel.mp4; nohup screenrecord --time-limit 170 /sdcard/sabeel.mp4 >/dev/null 2>&1 &');
+  await pause(1500);
+  adb('shell', 'am', 'start', '-n', pkg + '/com.promoable.sabeel.MainActivity'); // no -W: the web view is waited for below
   const [device] = await _android.devices();
   if (!device) throw new Error('no Android device: start the emulator first');
   const page = await (await device.webView({ pkg }, { timeout: 60000 })).page();
@@ -331,7 +337,9 @@ async function android() {
       let up = ''; try { up = adb('shell', 'pidof', 'screenrecord'); } catch {}
       if (!up) break; await pause(500);
     }
-    rec.kill(); await pause(1000);
+    await pause(1000);
+    const size = Number(adb('shell', 'stat', '-c', '%s', '/sdcard/sabeel.mp4') || 0);
+    if (!size) throw new Error('the screen recording on the device is empty');
     adb('pull', '/sdcard/sabeel.mp4', path.join(OUT, '4-android.mp4'));
     console.log('saved 4-android.mp4');
     await device.close().catch(() => {});

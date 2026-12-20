@@ -308,6 +308,7 @@ session={id:newId(),t0:Date.now(),spin:null,spinning:false};
 try{await send("start")}catch(e){session=null;throw e}},
 lead(f){return post("/leads",{schema_version:"1",campaignId:CONFIG.campaignId,gameId:CONFIG.gameId,sessionId:session.id,ts:Date.now(),name:f.name,phone:f.phone,consent:true,termsVersion:CONFIG.termsVersion,marketing:!!f.marketing})},
 spin(){
+if(!session)return Promise.reject(new Error("no active session"));
 if(session.spin)return session.spin;
 /* Mark the device as played only once the server has drawn: a failed draw must not lock the player out. */
 session.spinning=true;
@@ -571,7 +572,7 @@ function previewFailed(){const app=document.getElementById("app");app.innerHTML=
    then, while the account page's editor frames this page, each change the client makes there, before
    it is saved. The demo's texts and settings are kept aside, so a removed text or image goes back to the default. */
 let PREVIEW_BASE=null;
-function usePreviewSetup(p,locale){
+function usePreviewSetup(p,locale,screen){
 if(!PREVIEW_BASE)PREVIEW_BASE={text:JSON.stringify(TEXT),config:JSON.stringify(CONFIG)};
 else{const t=JSON.parse(PREVIEW_BASE.text),c=JSON.parse(PREVIEW_BASE.config);
 for(const l of ["en","ar"]){for(const k of Object.keys(TEXT[l]))delete TEXT[l][k];Object.assign(TEXT[l],t[l])}
@@ -580,18 +581,26 @@ const st=document.documentElement.style;for(const v of ["--bg","--bg-img","--pri
 if(typeof ScratchSkin!=="undefined")ScratchSkin.image=null}
 forgetPreview();
 if(locale==="en"||locale==="ar")I18N.locale=locale;
+/* No prize with a name and a chance yet: the game's sample prizes, so the client sees their game (brand, look, texts) while setting it up. */
+if(!Array.isArray(p.prizes)||!p.prizes.length){const base=JSON.parse(PREVIEW_BASE.config),list=(base.segments||base.prizes).filter(s=>s.id!=="none");
+p=Object.assign({},p,{prizes:list.map(s=>({id:s.id,name:s.label,chance:Math.floor(100/(list.length+1)),dailyCap:1000,image:""})),noPrize:true})}
 /* Chances are percentages; the engine takes whole weights, so 1% = 100 out of 10000. */
 const prizes=applySetup(p).map(x=>({id:x.id,label:x.label,weight:Math.max(1,Math.round(x.chance*100)),dailyCap:Number.isInteger(x.dailyCap)&&x.dailyCap>0?x.dailyCap:1000,voucherPool:"pool_preview"}));
 MockAPI.usePreview({configVersion:"1",campaignId:CONFIG.campaignId,gameId:CONFIG.gameId,termsVersion:CONFIG.termsVersion,
 brand:{name:CONFIG.brand.name,logoUrl:"",primaryColor:CONFIG.brand.primaryColor,secondaryColor:CONFIG.brand.secondaryColor},
 noPrizeWeight:Math.max(0,10000-prizes.reduce((a,x)=>a+x.weight,0)),prizes});
 document.getElementById("lang").disabled=false;
-UI.show("intro")}
+Engine.end(); /* each new setup starts a fresh (sample) play */
+/* screen "play": straight to the game itself, with a sample player (all in the built-in mock, nothing is sent),
+   so the client sees each change to the game's look as they make it. */
+const gen=++PREVIEW_GEN;UI.show("intro");
+if(screen==="play")Engine.begin().then(()=>Engine.lead({name:"Preview",phone:"01000000000",marketing:false})).then(()=>{if(gen===PREVIEW_GEN)UI.show("play")}).catch(()=>{});}
+let PREVIEW_GEN=0;
 /* Only the page that frames this preview may send it a setup, only for this campaign and game. What it
    sends goes through applySetup, which cleans every value as it does the API's, and nothing is saved. */
 if(PREVIEW&&window.parent!==window)addEventListener("message",e=>{
 const d=e.data;if(e.source!==window.parent||!d||d.type!=="promoable:preview"||!d.setup||d.setup.id!==PREVIEW||d.setup.gameId!==CONFIG.gameId)return;
-try{usePreviewSetup(d.setup,d.locale)}catch(_){previewFailed()}});
+try{usePreviewSetup(d.setup,d.locale,d.screen)}catch(_){previewFailed()}});
 const LIVE_TEXT={
 en:{loading:"Loading the game…",notLive:"This game is not available yet. Please check back soon.",upcoming:"This game starts on {d}. Please come back then.",ended:"This game has ended. Thank you for your interest.",fail:"We could not load the game. Please check your connection and try again."},
 ar:{loading:"جارٍ تحميل اللعبة…",notLive:"هذه اللعبة غير متاحة بعد. يرجى العودة قريبًا.",upcoming:"تبدأ هذه اللعبة يوم {d}. يرجى العودة حينها.",ended:"انتهت هذه اللعبة. شكرًا لاهتمامك.",fail:"تعذّر تحميل اللعبة. تحقّق من اتصالك وحاول مرة أخرى."}};

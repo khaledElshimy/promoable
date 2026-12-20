@@ -36,8 +36,16 @@ async function caption(page, text) {
   }, text).catch(() => {});
 }
 
-async function context(browser, name, viewport, extra = {}) {
+// Whose view the video shows (top corner), and the postback secret blurred on every Promoable page.
+const VIEW = { marketer: ['Marketer · Promoable account', '#E85D4A'], player: ['Player', '#2F7A68'], brand: ['Sabeel\'s server', '#8A4B2A'], sheet: ['Marketer · the CSV file', '#3B5BA9'] };
+function marks(view) {
+  const [label, color] = VIEW[view] || ['', ''];
+  return `addEventListener('DOMContentLoaded',()=>{const st=document.createElement('style');st.textContent='#pb-secret{filter:blur(6px)}';document.head.append(st);
+${label ? `const b=document.createElement('div');b.id='rec-view';b.textContent=${JSON.stringify(label)};b.style.cssText='position:fixed;top:8px;left:8px;z-index:2147483647;pointer-events:none;background:${color};color:#fff;font:700 13px/1 system-ui,sans-serif;padding:7px 11px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.25);direction:ltr';if(window===top)document.documentElement.append(b);` : ''}})`;
+}
+async function context(browser, name, viewport, extra = {}, view = '') {
   const ctx = await browser.newContext(Object.assign({ viewport, timezoneId: 'Africa/Cairo', recordVideo: { dir: path.join(OUT, '.raw', name), size: viewport }, acceptDownloads: true }, extra));
+  await ctx.addInitScript(marks(view));
   const page = await ctx.newPage();
   page.setDefaultTimeout(90000);
   return { ctx, page };
@@ -164,7 +172,7 @@ async function client() {
 // The account page, already signed in (the token from the client part).
 async function account(browser, name, viewport) {
   const s = load();
-  const { ctx, page } = await context(browser, name, viewport);
+  const { ctx, page } = await context(browser, name, viewport, {}, 'marketer');
   await page.goto(WEB + '/');
   await page.evaluate((t) => localStorage.setItem('promoable.session', t), s.token);
   await page.goto(WEB + '/account/#' + s.id);
@@ -312,21 +320,52 @@ async function android() {
 async function results() {
   const browser = await chromium.launch({ slowMo: 120 });
   const s = load();
-  const { ctx, page } = await context(browser, 'results', { width: 1280, height: 800 });
+  const srv = await context(browser, 'server', { width: 1280, height: 800 }, {}, 'brand');
   try {
-    await page.goto(`${SITE}/results?key=${s.resultsKey}`);
-    await caption(page, '17 · The brand\'s server got one signed postback per play: web, Arabic web, Android and iPhone');
-    await pause(7000);
+    await srv.page.goto(`${SITE}/results?key=${s.resultsKey}`);
+    await caption(srv.page, '17 · Sabeel\'s server: one signed postback per play, from the website, the Arabic website, Android and iPhone');
+    await pause(8000);
+  } finally {
+    await finish(srv.ctx, srv.page, '6-server-summary');
+  }
+  const { ctx, page } = await context(browser, 'results', { width: 1280, height: 800 }, {}, 'marketer');
+  try {
     await page.goto(WEB + '/');
     await page.evaluate((t) => localStorage.setItem('promoable.session', t), s.token);
     await page.goto(WEB + '/account/#' + s.id);
     await page.locator('.results-box').scrollIntoViewIfNeeded();
-    await caption(page, '18 · In Promoable: every delivery, and the players as a CSV that opens in Excel with Arabic intact');
+    await caption(page, '18 · In Promoable: every delivery to Sabeel\'s server, and the scratch card\'s players as a CSV (each game has its own)');
     await pause(2500);
     const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download players (CSV)' }).click()]);
     await file.saveAs(path.join(OUT, 'sabeel-players.csv'));
-    await pause(3000);
+    await pause(2000);
+  } finally {
+    await finish(ctx, page, '6-results');
+  }
+  await sheet(browser, path.join(OUT, 'sabeel-players.csv'));
+  await browser.close();
+}
 
+// Sets the scratch card's English start button through the API (the account page does the same).
+async function setStart(s, text) {
+  const API = process.env.PROMOABLE_API || 'https://promoable-api-staging.onrender.com';
+  const h = { Authorization: 'Bearer ' + s.token, 'Content-Type': 'application/json' };
+  const c = await (await fetch(`${API}/client/campaigns/${s.id}`, { headers: h })).json();
+  c.setup.texts.en.start = text;
+  const r = await fetch(`${API}/client/campaigns/${s.id}`, { method: 'PUT', headers: h, body: JSON.stringify({ setup: c.setup }) });
+  if (!r.ok) console.error('could not put the start button back:', r.status);
+}
+
+// Running the campaign after launch: a live text change, a prize change for review, pause and restart.
+async function changes() {
+  const browser = await chromium.launch({ slowMo: 120 });
+  const s = load();
+  const { ctx, page } = await context(browser, 'changes', { width: 1280, height: 800 }, {}, 'marketer');
+  try {
+    await page.goto(WEB + '/');
+    await page.evaluate((t) => localStorage.setItem('promoable.session', t), s.token);
+    await page.goto(WEB + '/account/#' + s.id);
+    await page.locator('.banner .status').waitFor();
     await caption(page, '19 · A live text change shows on the game at once');
     await page.getByRole('button', { name: /3 Texts/ }).click();
     await page.getByLabel('Start button in English', { exact: true }).fill('Scratch to win');
@@ -352,22 +391,137 @@ async function results() {
     await page.getByRole('button', { name: 'Pause game' }).click();
     await page.locator('.banner .status', { hasText: 'Paused' }).waitFor();
     await pause(2000);
-    const site = await ctx.newPage();
-    await site.goto(SITE + '/');
-    await caption(site, '22 · The brand\'s website while paused: "not available yet"');
+    await page.goto(SITE + '/'); // same tab, so it is in the video
+    await page.locator('.games button[data-game="scratch-card"]').click();
+    await page.frameLocator('#pop iframe').locator('#msg, #app').first().waitFor();
+    await pause(1500);
+    await caption(page, '22 · Sabeel\'s website while paused: the scratch card says it is not available yet');
     await pause(5000);
-    await site.close();
+    await page.goto(WEB + '/account/#' + s.id);
+    await page.locator('.banner .status', { hasText: 'Paused' }).waitFor();
     await caption(page, '23 · Restart: the game plays again');
     await page.getByRole('button', { name: 'Restart game' }).click();
     await page.locator('.banner .status', { hasText: 'Live' }).waitFor();
     await pause(3000);
   } finally {
-    await finish(ctx, page, '6-results-and-changes');
+    await finish(ctx, page, '7-changes');
+    await setStart(s, C.texts.en.start); // put the start button back, off camera
     await browser.close();
   }
 }
 
-const parts = { client, test: testPostback, web, android, results };
+
+// The marketer's account after launch: the four live games, the embed code, when to close a pop-up,
+// and where results go (postback address, the secret blurred, the deliveries).
+async function tour() {
+  const browser = await chromium.launch({ slowMo: 100 });
+  const s = load();
+  const { ctx, page } = await context(browser, 'tour', { width: 1280, height: 800 }, {}, 'marketer');
+  try {
+    await page.goto(WEB + '/');
+    await page.evaluate((t) => localStorage.setItem('promoable.session', t), s.token);
+    await page.goto(WEB + '/account/');
+    await page.locator('ul.camps li').first().waitFor();
+    await caption(page, 'Sabeel\'s account: four live campaigns, one per game (the first was set up in the video before; the other three are copies with their own texts)');
+    await pause(6000);
+    await page.locator('ul.camps li').filter({ hasText: /scratch/i }).getByRole('button', { name: 'Manage' }).click().catch(() => page.locator('ul.camps li').first().getByRole('button', { name: 'Manage' }).click());
+    await page.locator('.live-box').waitFor();
+    await page.locator('.live-box').scrollIntoViewIfNeeded();
+    await caption(page, 'The live campaign: its game link, and the embed code Sabeel\'s developer puts on the website and in the apps');
+    await pause(5000);
+    await page.locator('.live-box details summary').click();
+    await caption(page, 'For pop-ups: the game says each step, and when it is done, so the page knows when to close it');
+    await pause(6000);
+    await page.locator('.results-box').scrollIntoViewIfNeeded();
+    await caption(page, 'Results: Sabeel\'s server address gets one signed POST per play. The signing secret stays on their server (blurred here)');
+    await pause(6000);
+    await page.locator('#live-code').scrollIntoViewIfNeeded().catch(() => {});
+  } finally {
+    await finish(ctx, page, '1b-account-tour');
+    await browser.close();
+  }
+}
+
+// The player and Sabeel's server at the same moment, recorded side by side: the play on the left,
+// the postback arriving on the right a few seconds after the result shows.
+async function live() {
+  const locale = process.env.LOCALE === 'ar' ? 'ar' : 'en';
+  const games = locale === 'ar' ? ['card-flip', 'pick-a-gift-box'] : ['scratch-card', 'spin-the-wheel'];
+  const who = C.testPlayers[locale === 'ar' ? 1 : 0];
+  const s = load();
+  const browser = await chromium.launch({ slowMo: 80 });
+  const H = 844;
+  const p = await context(browser, 'live-player-' + locale, { width: 390, height: H }, { isMobile: true }, 'player');
+  const b = await context(browser, 'live-brand-' + locale, { width: 890, height: H }, {}, 'brand');
+  try {
+    await b.ctx.addInitScript(`addEventListener('DOMContentLoaded',()=>{const st=document.createElement('style');st.textContent='main{max-width:none}tbody tr:first-child{background:#fff4d1}table{font-size:12px}';document.head.append(st)})`);
+    await b.page.goto(`${SITE}/results?key=${s.resultsKey}`);
+    await caption(b.page, 'Sabeel\'s server: the postbacks it received (refreshes every 5 seconds)');
+    await p.page.goto(SITE + (locale === 'ar' ? '/ar' : '/'));
+    const label = locale === 'ar' ? 'Arabic website' : 'Brand website';
+    for (const id of games) await play(p.page, { id, name: who.name, phone: who.phone, locale, label });
+    await caption(p.page, `${label}: the code the player got is the code Sabeel's server just received`);
+    await pause(7000);
+  } finally {
+    await finish(p.ctx, p.page, `3-live-player-${locale}`);
+    await finish(b.ctx, b.page, `3-live-brand-${locale}`);
+    await browser.close();
+  }
+}
+
+// The downloaded CSV, opened as a sheet: the real file's rows and columns, each column explained.
+const COLS = {
+  created_at_cairo: 'when the player sent the form (Cairo time)', name: 'the name they typed, Arabic kept as Arabic', phone: 'their mobile, in +20 format',
+  terms_consent: 'they accepted the terms (required)', terms_version: 'which terms text they accepted', marketing_consent: 'they asked for offers (optional)',
+  prize_id: 'the prize they won (p1, p2, p3) or none', voucher_code: 'their unique code, the same one sent in the postback',
+};
+function parseCsv(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  text = text.replace(/^\uFEFF/, '');
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }
+    else if (c === '"') q = true; else if (c === ',') { row.push(cell); cell = ''; } else if (c === '\n') { row.push(cell.replace(/\r$/, '')); rows.push(row); row = []; cell = ''; } else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+async function sheet(browser, file) {
+  const rows = parseCsv(fs.readFileSync(file, 'utf8')); // exactly as in the file
+  const { ctx, page } = await context(browser, 'sheet', { width: 1280, height: 800 }, {}, 'sheet');
+  try {
+    const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const letters = rows[0].map((_, i) => String.fromCharCode(65 + i));
+    await page.setContent(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+body{margin:0;font:13px/1.3 -apple-system,system-ui,sans-serif;background:#fff}.bar{background:#1F6E43;color:#fff;padding:12px 16px 10px 140px;font-weight:600}
+.bar small{opacity:.85;font-weight:400;margin-left:10px}.wrap{overflow:auto;height:calc(100vh - 150px)}table{border-collapse:collapse}
+td,th{border:1px solid #d9d9d9;padding:5px 9px;white-space:nowrap}th{background:#f3f3f3;color:#555;font-weight:500}tr.h td{font-weight:700;background:#fafafa}
+td.n,th.n{background:#f3f3f3;color:#777;text-align:center;min-width:28px}.on{background:#fff4c2!important;outline:2px solid #E9B44C}
+.explain{position:fixed;left:0;right:0;bottom:56px;padding:10px 16px;font:600 16px/1.4 system-ui;background:#eef6f0;border-top:1px solid #cfe5d6;color:#1F3B2C}
+</style></head><body><div class="bar">${esc(path.basename(file))}<small>downloaded from Promoable: ${rows.length - 1} player${rows.length === 2 ? '' : 's'}, ${rows[0].length} columns, UTF-8 so Excel shows Arabic</small></div>
+<div class="wrap"><table><tr><th class="n"></th>${letters.map((l) => `<th>${l}</th>`).join('')}</tr>
+${rows.map((r, i) => `<tr class="${i === 0 ? 'h' : ''}"><td class="n">${i + 1}</td>${r.map((c, j) => `<td data-col="${j}" ${/[\u0600-\u06FF]/.test(c) ? 'dir="rtl"' : ''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>
+<div class="explain" id="ex">One row per player who sent the form, oldest first.</div></body></html>`);
+    await caption(page, '18b · The players file as a sheet: the same file a marketer opens in Excel or Google Sheets');
+    await pause(5000);
+    for (let j = 0; j < rows[0].length; j++) {
+      await page.evaluate(([j, text]) => {
+        document.querySelectorAll('.on').forEach((e) => e.classList.remove('on'));
+        document.querySelectorAll(`td[data-col="${j}"]`).forEach((e) => e.classList.add('on'));
+        document.getElementById('ex').textContent = text;
+      }, [j, `${String.fromCharCode(65 + j)} · ${rows[0][j]}: ${COLS[rows[0][j]] || ''}`]);
+      await pause(2600);
+    }
+    await page.evaluate(() => { document.querySelectorAll('.on').forEach((e) => e.classList.remove('on')); document.getElementById('ex').textContent = 'Every voucher code here was also sent to Sabeel\'s server in the postback, so staff can check a code at the counter.'; });
+    await pause(5000);
+  } finally {
+    await finish(ctx, page, '6a-csv-sheet');
+  }
+}
+
+async function sheetOnly() { const browser = await chromium.launch(); try { await sheet(browser, process.env.CSV || path.join(OUT, 'sabeel-players.csv')); } finally { await browser.close(); } }
+async function restore() { await setStart(load(), C.texts.en.start); }
+const parts = { restore, sheet: sheetOnly, client, tour, test: testPostback, web, live, android, results, changes };
 const part = process.argv[2];
 if (!parts[part]) { console.error('usage: node record.js ' + Object.keys(parts).join('|')); process.exit(2); }
 parts[part]().catch((e) => { console.error(e); process.exit(1); });

@@ -188,8 +188,13 @@ async function testPostback() {
       await pause(8000); // the free test server may still be waking up
     }
     await pause(2500);
-    await page.goto(`${SITE}/results?key=${s.resultsKey}`);
-    await caption(page, '13 · On the brand\'s server: the test arrived, and its signature checks out');
+    const health = await (await fetch(SITE + '/health')).json();
+    if (health.secret) {
+      await page.goto(`${SITE}/results?key=${s.resultsKey}`);
+      await caption(page, '13 · On the brand\'s server: the test arrived, and its signature checks out');
+    } else {
+      await caption(page, '13 · The brand\'s server answered 200: the test arrived (it checks signatures once its secrets are set)');
+    }
     await pause(5000);
   } finally {
     await finish(ctx, page, '2-test-postback');

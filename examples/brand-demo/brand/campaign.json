@@ -53,7 +53,8 @@
         "ar": "شاي كرك مجاني"
       },
       "chance": 40,
-      "dailyCap": 100
+      "dailyCap": 100,
+      "picture": "prize-karak.png"
     },
     {
       "name": {
@@ -61,7 +62,8 @@
         "ar": "معجنات مجانية"
       },
       "chance": 25,
-      "dailyCap": 60
+      "dailyCap": 60,
+      "picture": "prize-pastry.png"
     },
     {
       "name": {
@@ -69,7 +71,8 @@
         "ar": "خصم ٢٠٪ على طلبك"
       },
       "chance": 20,
-      "dailyCap": 200
+      "dailyCap": 200,
+      "picture": "prize-discount.png"
     }
   ],
   "startDate": "2026-12-20",
@@ -78,22 +81,22 @@
     {
       "where": "web, English",
       "name": "Sabeel Test One",
-      "phone": "01099991770"
+      "phone": "01099991800"
     },
     {
       "where": "web, Arabic",
       "name": "اختبار سبيل",
-      "phone": "01099991771"
+      "phone": "01099991801"
     },
     {
       "where": "Android app",
       "name": "Sabeel Android",
-      "phone": "01099991772"
+      "phone": "01099991802"
     },
     {
       "where": "iOS app",
       "name": "Sabeel iPhone",
-      "phone": "01099991773"
+      "phone": "01099991803"
     }
   ],
   "games": {
@@ -165,6 +168,64 @@
       "start": {
         "en": "Pick a box",
         "ar": "اختر علبة"
+      }
+    }
+  },
+  "looks": {
+    "_about": "Each game's own look (setup.gameSettings) and its pictures, as the marketer sets them in the Game step. A null picture is removed (the gift box shows its four colours, not one picture).",
+    "scratch-card": {
+      "settings": {
+        "coverText": {
+          "en": "Scratch here",
+          "ar": "خربش هنا"
+        },
+        "reveal": 50,
+        "coin": "large"
+      },
+      "images": {
+        "cover": "cover.png",
+        "card": "card-bg.png"
+      }
+    },
+    "spin-the-wheel": {
+      "settings": {
+        "colors": [
+          "#8A4B2A",
+          "#E9B44C",
+          "#2F7A68"
+        ],
+        "noneColor": "#FFF6EA",
+        "spin": "long",
+        "logoCenter": true,
+        "rim": "#5A2F18"
+      },
+      "images": {}
+    },
+    "card-flip": {
+      "settings": {
+        "cards": 6,
+        "back": "#8A4B2A",
+        "front": "#FFF6EA",
+        "speed": "slow"
+      },
+      "images": {
+        "back": "card-back.png"
+      }
+    },
+    "pick-a-gift-box": {
+      "settings": {
+        "boxes": 4,
+        "colors": [
+          "#8A4B2A",
+          "#E9B44C",
+          "#2F7A68",
+          "#C0603A"
+        ],
+        "effect": "shake",
+        "size": "large"
+      },
+      "images": {
+        "gift": null
       }
     }
   }

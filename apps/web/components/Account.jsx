@@ -37,6 +37,12 @@ const STATUS = {
 const CHANGE_RULE = 'Brand, logo and texts change on your live game at once. Changes to the game, languages, prizes, chances, prizes per day or dates go to our team first; players keep the current ones until we approve them, usually within one working day.';
 const EMPTY = { brand: { name: '', color: '#FF7A6B', accent: '#2B2340', background: '' }, game: '', locales: ['en', 'ar'], prizes: [], startDate: '', endDate: '', notes: '', intro: { title: { en: '', ar: '' }, text: { en: '', ar: '' } }, texts: { en: {}, ar: {} }, termsUrl: { en: '', ar: '' } };
 const LOGO_MAX = 300 * 1024; // the API's limit (server/src/accounts.js)
+// Campaign images (server/src/accounts.js IMAGE_MAX): what each is called, its limit and a hint.
+const IMAGES = {
+  background: { name: 'background image', max: 600 * 1024, note: 'Shown behind the game on every screen, cropped to fit. A calm, light photo or pattern works best, at least 1200 pixels wide.' },
+  cover: { name: 'scratch cover', max: 300 * 1024, note: 'What players scratch off to see their prize, cropped to a wide card (about 3 by 2). Use a picture without see-through parts.' },
+  gift: { name: 'gift box picture', max: 300 * 1024, note: 'Shown on each of the three boxes, cropped to a square. Your product, packaging or a pattern in your colors.' },
+};
 const gameName = (slug) => (GAMES.find((g) => g.slug === slug) || { name: slug || '—' }).name;
 const launched = (c) => !!c && (c.status === 'live' || c.status === 'paused');
 // What the editor shows: the setup, with any changes still waiting for the team.
@@ -383,6 +389,49 @@ export default function Account() {
     setBusy(false);
   }
 
+  // Background, scratch cover or gift box picture: saved on its own as soon as it is chosen, like the logo.
+  async function chooseImage(kind, e) {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    setMessage('');
+    const { name, max } = IMAGES[kind];
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) { setMessage('Please choose a PNG, JPEG or WebP image for the ' + name + '. SVG files are not accepted.'); return; }
+    if (file.size > max) { setMessage('Your ' + name + ' is ' + Math.ceil(file.size / 1024) + ' KB. Please choose one of ' + max / 1024 + ' KB or smaller.'); return; }
+    setBusy(true);
+    try {
+      const dataUrl = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
+      update(await api('PUT', `/client/campaigns/${open.id}/image/${kind}`, { dataUrl }));
+    } catch (err) { setMessage(err.message || 'We could not read that file.'); }
+    setBusy(false);
+  }
+
+  async function removeImage(kind) {
+    setBusy(true); setMessage('');
+    try { update(await api('PUT', `/client/campaigns/${open.id}/image/${kind}`, { dataUrl: null })); } catch (err) { setMessage(err.message); }
+    setBusy(false);
+  }
+
+  const imageBox = (kind) => {
+    const { name, max, note } = IMAGES[kind];
+    const src = open.images && open.images[kind];
+    const Name = name[0].toUpperCase() + name.slice(1);
+    return (
+      <>
+        <h3>{Name} (optional)</h3>
+        <div className="logo-row">
+          {src ? <img className={'logo-img img-' + kind} src={API + src} alt={'Your ' + name} /> : <span className="logo-none">No {name} yet</span>}
+          <label className="btn sec file">
+            {src ? 'Change ' + name : 'Upload ' + name}
+            <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => chooseImage(kind, e)} disabled={busy} aria-label={'Choose a ' + name} />
+          </label>
+          {src && <button type="button" className="link" onClick={() => removeImage(kind)} disabled={busy}>Remove {name}</button>}
+        </div>
+        <p className="note">PNG, JPEG or WebP, up to {max / 1024} KB. {note} It shows on your live game at once.</p>
+      </>
+    );
+  };
+
   async function launch() {
     setBusy(true); setMessage(''); setNotice('');
     try {
@@ -535,6 +584,7 @@ export default function Account() {
                   {open.logo && <button type="button" className="link" onClick={removeLogo} disabled={busy}>Remove logo</button>}
                 </div>
                 <p className="note">PNG, JPEG or WebP, up to 300 KB. A wide logo on a transparent background works best; it shows at the top of the game in place of your brand name.</p>
+                {imageBox('background')}
               </fieldset>
             )}
 
@@ -550,6 +600,8 @@ export default function Account() {
                     </label>
                   ))}
                 </div>
+                {form.game === 'scratch-card' && imageBox('cover')}
+                {form.game === 'pick-a-gift-box' && imageBox('gift')}
                 <h3>Languages</h3>
                 <label className="ck"><input type="checkbox" checked={form.locales.includes('en')} onChange={() => toggleLocale('en')} /><span>English</span></label>
                 <label className="ck"><input type="checkbox" checked={form.locales.includes('ar')} onChange={() => toggleLocale('ar')} /><span>Arabic (right to left)</span></label>
@@ -628,6 +680,10 @@ export default function Account() {
                   <dt>Brand</dt><dd><span className="dotc" style={{ background: form.brand.color }} /> <span className="dotc" style={{ background: form.brand.accent }} /> {form.brand.name || '—'}</dd>
                   <dt>Logo</dt><dd>{open.logo ? <img className="logo-img sm" src={API + open.logo} alt={'Logo of ' + (form.brand.name || 'your brand')} /> : 'None'}</dd>
                   <dt>Game</dt><dd>{gameName(form.game)}</dd>
+                  {(() => {
+                    const shown = ['background', form.game === 'scratch-card' && 'cover', form.game === 'pick-a-gift-box' && 'gift'].filter((k) => k && open.images && open.images[k]);
+                    return shown.length ? <><dt>Images</dt><dd className="imgs">{shown.map((k) => <img key={k} className={'logo-img sm img-' + k} src={API + open.images[k]} alt={'Your ' + IMAGES[k].name} />)}</dd></> : null;
+                  })()}
                   {(form.intro.title.en || form.intro.title.ar || form.intro.text.en || form.intro.text.ar) && (
                     <><dt>Intro</dt><dd>
                       {form.locales.includes('en') && (form.intro.title.en || form.intro.text.en) && <p><strong>{form.intro.title.en}</strong> {form.intro.text.en}</p>}

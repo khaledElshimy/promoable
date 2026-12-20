@@ -119,11 +119,24 @@ const next = (page) => page.getByRole('button', { name: 'Save and continue' }).c
 const noSideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
 // Brand, game, prizes and dates, filled in from the brand step.
-async function setUp(page) {
+// images: also upload a background (Brand step) and a scratch cover (Game step), and check each shows.
+async function upload(page, label, alt) {
+  await page.getByLabel(label).setInputFiles({ name: 'pic.png', mimeType: 'image/png', buffer: PNG });
+  const shown = page.getByRole('img', { name: alt });
+  await shown.waitFor();
+  assert.ok(await shown.evaluate((i) => i.complete && i.naturalWidth > 0), alt + ' shows');
+}
+async function setUp(page, { images = false } = {}) {
   await page.getByLabel('Brand name, as players will see it').fill('Café Nile');
   await page.getByLabel('Main color code').fill('#0B5D63');
+  if (images) await upload(page, 'Choose a background image', 'Your background image');
   await next(page);
+  assert.equal(await page.getByLabel('Choose a scratch cover').count(), 0, 'no cover before the scratch card is chosen');
   await page.getByRole('radio', { name: /Scratch Card/ }).check();
+  if (images) {
+    await upload(page, 'Choose a scratch cover', 'Your scratch cover');
+    assert.equal(await page.getByLabel('Choose a gift box picture').count(), 0, 'only the chosen game\'s image');
+  }
   await next(page);
   await page.getByLabel('Title in English', { exact: true }).fill('Win with Café Nile');
   await page.getByLabel('Title in Arabic', { exact: true }).fill('اكسب مع كافيه النيل');
@@ -170,7 +183,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop',
       assert.ok(await page.getByRole('button', { name: 'Preview in English' }).isDisabled(), 'no preview before a game and a prize');
 
       // Logo: the wrong kind or size is explained; a PNG is saved straight away and shown.
-      const file = page.locator('input[type=file]');
+      const file = page.locator('.logo-row input[type=file]').first();
       await file.setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') });
       assert.equal(await alertText(page), 'Please choose a PNG, JPEG or WebP image. SVG files are not accepted.');
       await file.setInputFiles({ name: 'big.png', mimeType: 'image/png', buffer: Buffer.concat([PNG, Buffer.alloc(310 * 1024)]) });
@@ -180,11 +193,11 @@ for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop',
       await shown.waitFor();
       assert.ok(await shown.evaluate((i) => i.complete && i.naturalWidth > 0), 'the uploaded logo shows');
       assert.equal(await page.getByRole('button', { name: 'Remove logo' }).count(), 1);
-      await setUp(page);
+      await setUp(page, { images: true });
 
       await page.getByRole('heading', { name: 'Check and launch' }).waitFor();
       const review = await page.locator('.review dl').textContent();
-      assert.equal(await page.locator('.review img.logo-img').count(), 1, 'review shows the logo');
+      assert.equal(await page.locator('.review img.logo-img').count(), 3, 'review shows the logo, the background and the cover');
       for (const s of ['Win with Café Nile', 'اكسب مع كافيه النيل محاولة واحدة لمشروب مجاني.', 'Café Nile', 'Scratch Card', 'English, Arabic', 'قهوة مجانية', '10% chance, up to 50 a day', '2026-12-30 to 2027-01-15', 'Your own: 1 in English, 2 in Arabic', 'https://cafenile.example/terms']) assert.ok(review.includes(s), `review shows ${s}`);
       assert.ok((await noSideways(page)) <= 0, 'no sideways scrolling on the review');
 
@@ -202,6 +215,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop',
       assert.deepEqual(preview.texts, { en: { start: 'Play now' }, ar: { start: 'العب الآن', thanksWon: 'اعرض هذا الرمز في أي فرع.' } });
       assert.deepEqual(preview.termsUrl, { en: 'https://cafenile.example/terms', ar: '' });
       assert.ok(Buffer.from(await (await fetch(apiBase + preview.logo)).arrayBuffer()).equals(PNG), 'the preview links the uploaded logo');
+      assert.deepEqual(Object.keys(preview.images).sort(), ['background', 'cover']);
+      assert.ok(Buffer.from(await (await fetch(apiBase + preview.images.cover)).arrayBuffer()).equals(PNG), 'the preview links the uploaded cover');
 
       assert.match(await page.locator('.review').textContent(), /plays for real at its link straight away/);
       await page.getByRole('button', { name: 'Launch game' }).click();

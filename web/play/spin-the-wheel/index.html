@@ -13,6 +13,9 @@
 *{box-sizing:border-box}
 html,body{margin:0}
 body{font-family:Inter,system-ui,sans-serif;line-height:1.4;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center}
+/* A campaign's background image, behind the page; the top bar gets a card behind it so it stays readable. */
+body.bg-img::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--bg-img) center/cover no-repeat}
+body.bg-img header{background:var(--surface);border-radius:0 0 var(--r-lg) var(--r-lg);box-shadow:var(--sh-card);margin-bottom:12px}
 html[lang=ar] body{font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;line-height:1.6}
 header{width:100%;max-width:480px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:16px}
 .logo{font-weight:700;color:var(--primary-text,var(--primary));font-size:20px;display:block;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
@@ -466,6 +469,7 @@ st.setProperty("--on-primary",ink(P));
 {let T=P,k=0;const cr=h=>(1.05)/(lum(h)+.05);while(cr(T)<4.5&&k<10){k+=1;T=mix(P,"#2D2A32",k/10)}st.setProperty("--primary-text",T)}
 if(B&&lum(B)>=.5)st.setProperty("--bg",B);
 return{P,S,mix,ink}}
+function skinImages(){} /* the wheel takes only the page background */
 function skinGame({P,S,mix,ink}){WheelSkin.colors=[P,S,mix(P,"#FFFFFF",.55),mix(S,"#FFFFFF",.5),mix(P,S,.5)];WheelSkin.ink=WheelSkin.colors.map(ink);WheelSkin.hub=P}
 function applySetup(p){
 const clean=v=>String(v||"").replace(/[<>&"]/g,"").slice(0,60);
@@ -494,6 +498,10 @@ for(const l of ["en","ar"]){const o=TX[l]||{};for(const k of Object.keys(TEXT_LI
 {const tu=p.termsUrl||{},tl={};for(const l of ["en","ar"]){const u=String(tu[l]||"");if(/^https:\/\/[^\s<>"]{4,300}$/.test(u))tl[l]=u}
 if(Object.keys(tl).length)CONFIG.legal=Object.assign({},CONFIG.legal,{termsUrl:Object.assign({},(CONFIG.legal||{}).termsUrl,tl)})}
 skinGame(brandTheme(p.brand||{}));
+/* Campaign images, from the API: a page background (every game), the scratch cover and the gift box picture. */
+{const im=p.images||{},url=k=>typeof im[k]==="string"&&new RegExp("^/image/cc_[a-z0-9]{12}/"+k+"\\?v=\\d+$").test(im[k])?CONFIG.api+im[k]:"";
+const bg=url("background");if(bg){document.body.classList.add("bg-img");document.documentElement.style.setProperty("--bg-img",'url("'+bg+'")')}
+skinImages(url)}
 /* The logo, from the API, in place of the brand name (which becomes its alt text); the name comes back if the logo fails. */
 if(typeof p.logo==="string"&&/^\/logo\/cc_[a-z0-9]{12}\?v=\d+$/.test(p.logo)){const b=document.getElementById("brand"),img=document.createElement("img");img.src=CONFIG.api+p.logo;img.alt=CONFIG.brand.name;img.id="brand-logo";img.style.cssText="display:block;height:32px;max-width:160px;object-fit:contain;object-position:inline-start";img.onerror=()=>{img.remove();b.textContent=CONFIG.brand.name};b.textContent="";b.append(img)}
 return prizes}

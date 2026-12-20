@@ -230,7 +230,7 @@ test('preview: public brand, game and prizes of a draft, without the client\'s d
     ],
     intro: { title: { en: '', ar: '' }, text: { en: '', ar: '' } },
     texts: { en: {}, ar: {} }, termsUrl: { en: '', ar: '' },
-    logo: null,
+    logo: null, images: {},
   }, 'company name and default colours fill in; a prize without a chance is left out; no notes or email');
   assert.equal((await call('GET', '/preview/cc_aaaaaaaaaaaa')).status, 404);
   assert.equal((await call('GET', '/preview/cc_SHORT')).status, 404, 'malformed id');

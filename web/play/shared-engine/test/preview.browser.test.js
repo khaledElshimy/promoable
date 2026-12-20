@@ -37,6 +37,8 @@ const setup = (gameId, extra = {}) => Object.assign({
 
 // A 1x1 PNG, as GET /logo/:id serves it.
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4f70000000049454e44ae426082', 'hex');
+// An 8x8 red PNG, as GET /image/:id/:kind serves a campaign image.
+const RED = Buffer.from('89504e470d0a1a0a0000000d49484452000000080000000808020000004b6d29dc0000001149444154789c633821a78115310c2d0900884e4381c4c81cb40000000049454e44ae426082', 'hex');
 const INTRO = {
   title: { en: 'Win with Café Nile', ar: 'اكسب مع كافيه النيل' },
   text: { en: 'One try for a free drink.', ar: 'محاولة واحدة لمشروب مجاني.' },
@@ -63,7 +65,7 @@ test.before(async () => {
 test.after(async () => { if (browser) await browser.close(); if (server) server.close(); });
 
 // A page whose API answers GET /preview/:id with `answer` (an object, or a status number).
-async function open(game, query, answer, width = 390) {
+async function open(game, query, answer, width = 390, opts = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   const errors = [], calls = [];
@@ -73,6 +75,8 @@ async function open(game, query, answer, width = 390) {
     const u = new URL(route.request().url());
     calls.push(route.request().method() + ' ' + u.pathname);
     const cors = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' };
+    const im = u.pathname.match(new RegExp('^/image/' + ID + '/(background|cover|gift)$'));
+    if (im) return opts.missing ? route.fulfill({ status: 404, headers: cors, body: '{"error":"no image"}' }) : route.fulfill({ status: 200, headers: { 'Content-Type': 'image/png', 'Access-Control-Allow-Origin': '*' }, body: RED });
     if (u.pathname === '/logo/' + ID) return route.fulfill({ status: 200, headers: { 'Content-Type': 'image/png' }, body: PNG });
     if (u.pathname === '/preview/' + ID) {
       const a = typeof answer === 'function' ? answer() : answer;
@@ -341,5 +345,74 @@ test('a dark main colour keeps white button text; a dark background is ignored',
     assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--primary-text').trim()), '#0B5D63', 'a dark main colour is used as it is');
   } finally {
     await ctx.close();
+  }
+});
+
+// Campaign images: the background behind every game, the scratch card's cover and the gift box picture.
+const IMAGES = { background: `/image/${ID}/background?v=1`, cover: `/image/${ID}/cover?v=1`, gift: `/image/${ID}/gift?v=1` };
+for (const game of Object.keys(GAMES)) {
+  test(`${game}: the client's images show, in English and Arabic, and the game still plays`, { skip }, async () => {
+    for (const locale of ['en', 'ar']) {
+      const { ctx, page, errors } = await open(game, locale === 'ar' ? '&locale=ar' : '', setup(game, { images: IMAGES }));
+      try {
+        await page.waitForSelector('#go');
+        assert.equal(await page.evaluate(() => document.body.classList.contains('bg-img')), true);
+        const bg = await page.evaluate(() => getComputedStyle(document.body, '::before').backgroundImage);
+        assert.ok(bg.includes(`/image/${ID}/background?v=1`), 'the background image is behind the page: ' + bg);
+        assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('header')).backgroundColor), 'rgb(255, 255, 255)', 'the top bar stays readable');
+        await page.click('#go');
+        await page.fill('#nm', 'Test Player');
+        await page.fill('#ph', '01012345678');
+        await page.check('#tc');
+        await page.click('form button[type=submit]');
+        await page.waitForSelector('form', { state: 'detached' });
+        if (game === 'scratch-card') {
+          assert.equal((await page.textContent('#app p')).trim(), locale === 'ar' ? 'خربش البطاقة لتكشف جائزتك' : 'Scratch the card to reveal your prize', 'not "silver" on a branded card');
+          await page.waitForSelector('#all:not([disabled])');
+          await page.waitForFunction(() => ScratchSkin.image && ScratchSkin.image.complete); // eslint-disable-line no-undef
+          // The canvas stays readable (the image came with CORS) and shows the image, not the stripes.
+          const px = await page.evaluate(() => { const c = document.querySelector('.sc canvas'); return [...c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 1, 1).data]; });
+          assert.deepEqual(px, [200, 30, 40, 255]);
+        }
+        if (game === 'pick-a-gift-box') {
+          const boxes = await page.evaluate(() => [...document.querySelectorAll('.box')].map((b) => [b.classList.contains('pic'), getComputedStyle(b).backgroundImage, getComputedStyle(b.querySelector('.lid')).display]));
+          assert.equal(boxes.length, 3);
+          for (const [pic, img, lid] of boxes) {
+            assert.equal(pic, true);
+            assert.ok(img.includes(`/image/${ID}/gift?v=1`), img);
+            assert.equal(lid, 'none', 'the drawn lid gives way to the picture');
+          }
+        }
+        await GAMES[game].draw(page);
+        await page.waitForSelector('.code', { timeout: 15000 });
+        assert.ok((await page.textContent('#app')).includes(locale === 'ar' ? 'كرك مجاني' : 'Free karak'));
+        assert.deepEqual(errors, []);
+      } finally {
+        await ctx.close();
+      }
+    }
+  });
+}
+
+test('images that cannot load, or links that are not campaign images, leave the game as it was', { skip }, async () => {
+  for (const [images, opts] of [
+    [IMAGES, { missing: true }],
+    [{ background: 'https://evil.example/x.png', cover: `/image/cc_zzzzzzzzzzzz/cover?v=1`, gift: '/logo/' + ID + '?v=1' }, {}],
+  ]) {
+    for (const game of ['scratch-card', 'pick-a-gift-box']) {
+      const { ctx, page, errors } = await open(game, '', setup(game, { images }), 390, opts);
+      try {
+        await page.waitForSelector('#go');
+        const hasBg = await page.evaluate(() => document.body.classList.contains('bg-img'));
+        assert.equal(hasBg, !!opts.missing, 'only a real campaign image path is used');
+        await toDraw(page, game).catch(() => {});
+        if (game === 'scratch-card') assert.equal(await page.evaluate(() => ScratchSkin.image), null, 'the coloured cover stays'); // eslint-disable-line no-undef
+        if (game === 'pick-a-gift-box') assert.equal(await page.locator('.box.pic').count(), opts.missing ? 3 : 0);
+        await page.waitForSelector('.code', { timeout: 15000 });
+        assert.deepEqual(errors, []);
+      } finally {
+        await ctx.close();
+      }
+    }
   }
 });

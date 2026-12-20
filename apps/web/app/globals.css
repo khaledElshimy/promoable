@@ -177,6 +177,13 @@ footer a{color:var(--mute);margin-inline-start:18px}
 .logo-img{display:block;height:56px;max-width:200px;object-fit:contain;background:#fff;border:1px solid #E7E1D8;border-radius:10px;padding:6px}
 .logo-img.sm{height:36px;max-width:140px;padding:4px}
 .logo-none{color:#6B6375;font-size:14px}
+/* Campaign images: shown cropped, in the shape the game uses them. */
+.logo-img.img-background{width:120px;height:72px;max-width:none;object-fit:cover;padding:0}
+.logo-img.img-cover{width:96px;height:64px;max-width:none;object-fit:cover;padding:0}
+.logo-img.img-gift{width:64px;height:64px;max-width:none;object-fit:cover;padding:0}
+.logo-img.sm.img-background,.logo-img.sm.img-cover,.logo-img.sm.img-gift{height:40px;width:auto;aspect-ratio:3/2}
+.logo-img.sm.img-gift{aspect-ratio:1}
+.imgs{display:flex;gap:8px;flex-wrap:wrap}
 .btn.file{position:relative;overflow:hidden;cursor:pointer}
 .btn.file input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
 .btn.file:focus-within{outline:3px solid #2B2340;outline-offset:2px}

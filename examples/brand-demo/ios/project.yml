@@ -1,0 +1,40 @@
+# Sabeel Cafe (a made-up test brand): iOS app with the brand's page and its Promoable game.
+# Make the Xcode project with:  xcodegen generate   (https://github.com/yonaskolb/XcodeGen)
+name: SabeelCafe
+options:
+  bundleIdPrefix: com.promoable.sabeel
+  deploymentTarget: { iOS: "17.0" }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGNING_ALLOWED: "NO"
+targets:
+  SabeelCafe:
+    type: application
+    platform: iOS
+    sources: [SabeelCafe]
+    info:
+      path: SabeelCafe/Info.plist
+      properties:
+        CFBundleDisplayName: Sabeel Cafe
+        UILaunchScreen: {}
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, ar]
+        SiteURL: https://sabeel-cafe-test.onrender.com
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.promoable.sabeel.test
+        GENERATE_INFOPLIST_FILE: "NO"
+  SabeelCafeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [SabeelCafeUITests]
+    dependencies: [{ target: SabeelCafe }]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_TARGET_NAME: SabeelCafe
+schemes:
+  SabeelCafe:
+    build: { targets: { SabeelCafe: all, SabeelCafeUITests: [test] } }
+    test: { targets: [SabeelCafeUITests] }

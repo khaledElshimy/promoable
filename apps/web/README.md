@@ -21,11 +21,12 @@ Copy lives in `lib/content.js`. Prices are placeholders and "Promoable" is the w
 Every call to action leads to `/start/`. A client creates an account (name, company, work email, optional phone,
 password, terms consent, optional news consent) or signs in, then lands on `/account/`:
 
-1. **Brand**: name, two colors and an optional logo (PNG, JPEG or WebP, up to 300 KB, saved as soon as it is chosen).
-2. **Game**: one of the four games, English and/or Arabic, and optional intro text (a title and a line per language).
-3. **Prizes**: up to 8, each with its name per language, chance to win (%) and prizes per day.
-4. **Dates**: start and end, and notes for the team.
-5. **Review**: check and **Send for review**.
+1. **Brand**: name, two colors, an optional light page background and an optional logo (PNG, JPEG or WebP, up to 300 KB, saved as soon as it is chosen).
+2. **Game**: one of the four games, and English and/or Arabic.
+3. **Texts** (all optional): intro title and line, the game's buttons and messages (the game's own text is the hint), and a link to the client's own terms, per language.
+4. **Prizes**: up to 8, each with its name per language, chance to win (%) and prizes per day.
+5. **Dates**: start and end, and notes for the team.
+6. **Review**: check and **Launch game**.
 
 Each step saves a draft. **Preview in English / Preview in Arabic** (shown once there is a game and a prize with a
 name and a chance) saves, then opens the game page with `?preview=<campaign id>`: the client's brand, colours and

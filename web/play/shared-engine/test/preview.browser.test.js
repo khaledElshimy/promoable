@@ -274,3 +274,72 @@ test('if the logo cannot load, the brand name shows instead', { skip }, async ()
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+// The client's own texts, terms link and colours (20 Dec 2026). A light main colour (#F5B841) gets
+// dark button text; a dark one keeps white. Each game's pieces use the brand colours.
+const TEXTS = {
+  en: { start: 'Play now', formTitle: 'Tell us who you are', won: 'Mabrouk!', thanks: 'Shukran!', thanksWon: 'Show this code at any Café Nile branch.' },
+  ar: { start: 'العب الآن', formTitle: 'عرّفنا بنفسك', won: 'مبروك!', thanks: 'شكرًا جزيلًا!', thanksWon: 'اعرض هذا الرمز في أي فرع لكافيه النيل.' },
+};
+const SKIN = {
+  'spin-the-wheel': () => [...document.querySelectorAll('#wheel path, svg path')].map((x) => x.getAttribute('fill').toUpperCase()),
+  'pick-a-gift-box': () => [...document.querySelectorAll('.box')].map((x) => getComputedStyle(x).backgroundColor),
+  'scratch-card': () => [ScratchSkin.cover, ScratchSkin.stripe], // eslint-disable-line no-undef
+  'card-flip': () => [getComputedStyle(document.querySelector('.cd .back, .cd') || document.body).backgroundColor],
+};
+for (const game of Object.keys(GAMES)) {
+  test(`${game}: the client's texts, terms link and colours show in English and Arabic`, { skip }, async () => {
+    for (const locale of ['en', 'ar']) {
+      const s = setup(game, {
+        brand: { name: 'Café Nile', color: '#F5B841', accent: '#0B5D63', background: '#FFF3E0' },
+        texts: TEXTS, termsUrl: { en: 'https://brand.example/terms', ar: 'https://brand.example/ar/terms' },
+      });
+      const { ctx, page, errors } = await open(game, locale === 'ar' ? '&locale=ar' : '', s);
+      try {
+        await page.waitForSelector('#go');
+        const css = (v) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), v);
+        assert.equal(await css('--bg'), '#FFF3E0');
+        assert.equal(await css('--on-primary'), '#2D2A32', 'dark text on a light main colour');
+        assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('go')).color), 'rgb(45, 42, 50)');
+        const brandInk = await page.evaluate(() => getComputedStyle(document.getElementById('brand')).color);
+        assert.notEqual(brandInk, 'rgb(245, 184, 65)', 'the light main colour is darkened for the brand name: ' + brandInk);
+        assert.equal((await page.textContent('#go')).trim(), TEXTS[locale].start);
+        await page.click('#go');
+        await page.waitForSelector('form');
+        assert.equal((await page.textContent('#app h1')).trim(), TEXTS[locale].formTitle);
+        const link = page.locator('.legal a');
+        assert.equal(await link.getAttribute('href'), locale === 'ar' ? 'https://brand.example/ar/terms' : 'https://brand.example/terms');
+        await page.fill('#nm', 'Test Player');
+        await page.fill('#ph', '01012345678');
+        await page.check('#tc');
+        await page.click('form button[type=submit]');
+        await page.waitForSelector('form', { state: 'detached' });
+        const skin = await page.evaluate(SKIN[game]);
+        if (game === 'spin-the-wheel') assert.ok(skin.includes('#F5B841') && skin.includes('#0B5D63'), 'wheel slices in the brand colours: ' + skin);
+        if (game === 'pick-a-gift-box') assert.deepEqual(skin, ['rgb(11, 93, 99)', 'rgb(245, 184, 65)', 'rgb(128, 139, 82)']);
+        if (game === 'scratch-card') assert.deepEqual(skin, ['#FDEFD5', '#FBE4B7'], 'a light tint of the main colour');
+        await GAMES[game].draw(page);
+        await page.waitForSelector('.code', { timeout: 15000 });
+        assert.equal((await page.textContent('h1.won')).trim(), TEXTS[locale].won);
+        await page.locator('#app .btn').last().click();
+        await page.waitForFunction((t) => document.querySelector('#app h1') && document.querySelector('#app h1').textContent.trim() === t, TEXTS[locale].thanks);
+        assert.ok((await page.textContent('#app')).includes(TEXTS[locale].thanksWon));
+        assert.deepEqual(errors, []);
+      } finally {
+        await ctx.close();
+      }
+    }
+  });
+}
+
+test('a dark main colour keeps white button text; a dark background is ignored', { skip }, async () => {
+  const { ctx, page } = await open('scratch-card', '', setup('scratch-card', { brand: { name: 'Café Nile', color: '#0B5D63', accent: '#F5B841', background: '#111111' } }));
+  try {
+    await page.waitForSelector('#go');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--on-primary').trim()), '#FFFFFF');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()), '#FFF8F3');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--primary-text').trim()), '#0B5D63', 'a dark main colour is used as it is');
+  } finally {
+    await ctx.close();
+  }
+});

@@ -124,9 +124,15 @@ async function setUp(page) {
   await page.getByLabel('Main color code').fill('#0B5D63');
   await next(page);
   await page.getByRole('radio', { name: /Scratch Card/ }).check();
+  await next(page);
   await page.getByLabel('Title in English', { exact: true }).fill('Win with Café Nile');
   await page.getByLabel('Title in Arabic', { exact: true }).fill('اكسب مع كافيه النيل');
   await page.getByLabel('Line under the title in Arabic').fill('محاولة واحدة لمشروب مجاني.');
+  assert.equal(await page.getByLabel('Start button in English').getAttribute('placeholder'), 'Start', 'the game\'s own text is the hint');
+  await page.getByLabel('Start button in English').fill('Play now');
+  await page.getByLabel('Start button in Arabic').fill('العب الآن');
+  await page.getByLabel('Thank-you line for winners in Arabic').fill('اعرض هذا الرمز في أي فرع.');
+  await page.getByLabel('Terms link in English').fill('https://cafenile.example/terms');
   await next(page);
   await page.getByRole('button', { name: 'Add a prize' }).click();
   await page.getByLabel('Name in English').fill('Free coffee');
@@ -179,7 +185,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop',
       await page.getByRole('heading', { name: 'Check and launch' }).waitFor();
       const review = await page.locator('.review dl').textContent();
       assert.equal(await page.locator('.review img.logo-img').count(), 1, 'review shows the logo');
-      for (const s of ['Win with Café Nile', 'اكسب مع كافيه النيل محاولة واحدة لمشروب مجاني.', 'Café Nile', 'Scratch Card', 'English, Arabic', 'قهوة مجانية', '10% chance, up to 50 a day', '2026-12-30 to 2027-01-15']) assert.ok(review.includes(s), `review shows ${s}`);
+      for (const s of ['Win with Café Nile', 'اكسب مع كافيه النيل محاولة واحدة لمشروب مجاني.', 'Café Nile', 'Scratch Card', 'English, Arabic', 'قهوة مجانية', '10% chance, up to 50 a day', '2026-12-30 to 2027-01-15', 'Your own: 1 in English, 2 in Arabic', 'https://cafenile.example/terms']) assert.ok(review.includes(s), `review shows ${s}`);
       assert.ok((await noSideways(page)) <= 0, 'no sideways scrolling on the review');
 
       // Preview: saves, then opens the game page with the campaign id, in each language.
@@ -193,6 +199,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop',
       assert.equal(preview.brand.name, 'Café Nile', 'what the preview shows was saved first');
       assert.deepEqual(preview.prizes.map((p) => p.name.ar), ['قهوة مجانية', 'خصم ٢٠٪']);
       assert.deepEqual(preview.intro, { title: { en: 'Win with Café Nile', ar: 'اكسب مع كافيه النيل' }, text: { en: '', ar: 'محاولة واحدة لمشروب مجاني.' } });
+      assert.deepEqual(preview.texts, { en: { start: 'Play now' }, ar: { start: 'العب الآن', thanksWon: 'اعرض هذا الرمز في أي فرع.' } });
+      assert.deepEqual(preview.termsUrl, { en: 'https://cafenile.example/terms', ar: '' });
       assert.ok(Buffer.from(await (await fetch(apiBase + preview.logo)).arrayBuffer()).equals(PNG), 'the preview links the uploaded logo');
 
       assert.match(await page.locator('.review').textContent(), /plays for real at its link straight away/);
@@ -252,7 +260,7 @@ test('a live game: the brand changes at once, a prize change waits for the team,
     assert.equal((await live()).brand.name, 'Café Nile Zamalek');
 
     // A prize chance: waits for the team; players keep 10%; the step shows the new value.
-    await page.getByRole('button', { name: /3 Prizes/ }).click();
+    await page.getByRole('button', { name: /4 Prizes/ }).click();
     await page.getByLabel('Chance to win (%)').first().fill('40');
     await next(page);
     await page.locator('.banner.pending').waitFor();
@@ -262,7 +270,7 @@ test('a live game: the brand changes at once, a prize change waits for the team,
     let row = (await db.query('SELECT setup, pending FROM client_campaigns')).rows[0];
     assert.deepEqual([row.setup.prizes[0].chance, row.pending.prizes[0].chance], [10, 40]);
     await page.reload();
-    await page.getByRole('button', { name: /3 Prizes/ }).click();
+    await page.getByRole('button', { name: /4 Prizes/ }).click();
     assert.equal(await page.getByLabel('Chance to win (%)').first().inputValue(), '40', 'after a reload too');
 
     // Withdrawn: nothing waits any more, and the form is back to 10%.
@@ -306,11 +314,11 @@ test('mistakes are explained: chances over 100%, a missing game, an existing ema
   try {
     await signUp(page);
     await page.getByRole('button', { name: 'New campaign' }).click();
-    await page.getByRole('button', { name: /5 Review/ }).click();
+    await page.getByRole('button', { name: /6 Review/ }).click();
     await page.getByRole('button', { name: 'Launch game' }).click();
     assert.equal(await alertText(page), 'Choose a game.');
 
-    await page.getByRole('button', { name: /3 Prizes/ }).click();
+    await page.getByRole('button', { name: /4 Prizes/ }).click();
     await page.getByRole('button', { name: 'Add a prize' }).click();
     await page.getByLabel('Chance to win (%)').fill('70');
     await page.getByRole('button', { name: 'Add a prize' }).click();

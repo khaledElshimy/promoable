@@ -9,7 +9,23 @@ import { api, setToken, getToken, API, download } from '../lib/api';
 import { GAMES, PLAY_BASE } from '../lib/content';
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH || '';
-const STEPS = ['Brand', 'Game', 'Prizes', 'Dates', 'Review'];
+const STEPS = ['Brand', 'Game', 'Texts', 'Prizes', 'Dates', 'Review'];
+const REVIEW = STEPS.length - 1;
+// Game texts a client may replace (server/src/accounts.js TEXT_LIMITS), with the games' own text as the hint.
+const TEXT_FIELDS = [
+  ['start', 'Start button', 24, 'Start', 'ابدأ'],
+  ['formTitle', 'Form title', 40, 'Your details', 'بياناتك'],
+  ['formSub', 'Line under the form title', 120, 'We need these to send you your prize.', 'نحتاجها لنرسل لك جائزتك.'],
+  ['marketing', 'Offers checkbox (optional consent)', 120, 'Send me offers and news (optional).', 'أرسلوا لي العروض والأخبار (اختياري).'],
+  ['next', 'Form button', 24, 'Continue', 'متابعة'],
+  ['won', 'Title when they win', 40, 'You won!', 'مبروك! لقد ربحت'],
+  ['lost', 'Title when they do not win', 40, 'Not this time', 'ليس هذه المرة'],
+  ['lostSub', 'Line when they do not win', 120, 'Thanks for playing. Better luck next time.', 'شكرًا للعب. حظًا أوفر المرة القادمة.'],
+  ['thanks', 'Thank-you title', 40, 'Thank you!', 'شكرًا لك!'],
+  ['thanksWon', 'Thank-you line for winners', 160, 'Your prize is saved. Show your voucher code at checkout.', 'تم حفظ جائزتك. اعرض رمز القسيمة عند الدفع.'],
+  ['thanksLost', 'Thank-you line for everyone else', 160, 'Thanks for taking part.', 'شكرًا لمشاركتك.'],
+];
+const HEX = /^#[0-9A-Fa-f]{6}$/;
 const STATUS = {
   draft: { label: 'Draft', text: 'Finish the setup and launch your game. It plays for real as soon as you launch it.' },
   submitted: { label: 'Ready to launch', text: 'Check your campaign and launch it when you are ready.' },
@@ -19,7 +35,7 @@ const STATUS = {
 };
 // What changes at once on a live game, and what waits for the team (server/src/accounts.js, PLAY_KEYS).
 const CHANGE_RULE = 'Brand, logo and texts change on your live game at once. Changes to the game, languages, prizes, chances, prizes per day or dates go to our team first; players keep the current ones until we approve them, usually within one working day.';
-const EMPTY = { brand: { name: '', color: '#FF7A6B', accent: '#2B2340' }, game: '', locales: ['en', 'ar'], prizes: [], startDate: '', endDate: '', notes: '', intro: { title: { en: '', ar: '' }, text: { en: '', ar: '' } } };
+const EMPTY = { brand: { name: '', color: '#FF7A6B', accent: '#2B2340', background: '' }, game: '', locales: ['en', 'ar'], prizes: [], startDate: '', endDate: '', notes: '', intro: { title: { en: '', ar: '' }, text: { en: '', ar: '' } }, texts: { en: {}, ar: {} }, termsUrl: { en: '', ar: '' } };
 const LOGO_MAX = 300 * 1024; // the API's limit (server/src/accounts.js)
 const gameName = (slug) => (GAMES.find((g) => g.slug === slug) || { name: slug || '—' }).name;
 const launched = (c) => !!c && (c.status === 'live' || c.status === 'paused');
@@ -50,6 +66,10 @@ function withDefaults(s) {
   const it = (s && s.intro) || {};
   const two = (o) => ({ en: (o && o.en) || '', ar: (o && o.ar) || '' });
   v.intro = { title: two(it.title), text: two(it.text) };
+  const tx = (s && s.texts) || {};
+  v.texts = { en: Object.assign({}, tx.en), ar: Object.assign({}, tx.ar) };
+  v.termsUrl = two(s && s.termsUrl);
+  if (!v.brand.background) v.brand.background = '';
   v.prizes = (v.prizes || []).map((p) => ({ name: { en: (p.name && p.name.en) || '', ar: (p.name && p.name.ar) || '' }, chance: p.chance == null ? '' : String(p.chance), dailyCap: p.dailyCap == null ? '' : String(p.dailyCap) }));
   return v;
 }
@@ -58,6 +78,8 @@ function withDefaults(s) {
 function toApi(v) {
   return {
     brand: v.brand, game: v.game, locales: v.locales, startDate: v.startDate, endDate: v.endDate, notes: v.notes, intro: v.intro,
+    texts: { en: Object.fromEntries(Object.entries(v.texts.en).filter(([, x]) => x.trim())), ar: Object.fromEntries(Object.entries(v.texts.ar).filter(([, x]) => x.trim())) },
+    termsUrl: { en: v.termsUrl.en.trim(), ar: v.termsUrl.ar.trim() },
     prizes: v.prizes.map((p) => ({ name: p.name, chance: p.chance === '' ? null : Number(p.chance), dailyCap: p.dailyCap === '' ? null : Number(p.dailyCap) })),
   };
 }
@@ -257,7 +279,7 @@ export default function Account() {
   function select(c, top = true) {
     setOpen(c);
     setForm(formOf(c));
-    setStep(launched(c) ? 4 : 0);
+    setStep(launched(c) ? REVIEW : 0);
     setMessage(''); setNotice('');
     history.replaceState(null, '', '#' + c.id);
     if (top) window.scrollTo(0, 0);
@@ -377,6 +399,8 @@ export default function Account() {
   const setPrize = (i, patch) => setForm((f) => Object.assign({}, f, { prizes: f.prizes.map((p, j) => (j === i ? Object.assign({}, p, patch) : p)) }));
   const setPrizeName = (i, l, v) => setForm((f) => Object.assign({}, f, { prizes: f.prizes.map((p, j) => (j === i ? Object.assign({}, p, { name: Object.assign({}, p.name, { [l]: v }) }) : p)) }));
   const setIntro = (part, l, v) => setForm((f) => Object.assign({}, f, { intro: Object.assign({}, f.intro, { [part]: Object.assign({}, f.intro[part], { [l]: v }) }) }));
+  const setText = (l, k, v) => setForm((f) => Object.assign({}, f, { texts: Object.assign({}, f.texts, { [l]: Object.assign({}, f.texts[l], { [k]: v }) }) }));
+  const setTerms = (l, v) => setForm((f) => Object.assign({}, f, { termsUrl: Object.assign({}, f.termsUrl, { [l]: v }) }));
   const toggleLocale = (l) => set({ locales: form.locales.includes(l) ? form.locales.filter((x) => x !== l) : form.locales.concat(l) });
 
   if (state === 'loading') return <p className="note" role="status">Loading your account…</p>;
@@ -413,7 +437,7 @@ export default function Account() {
           {campaigns.length === 0 && (
             <div className="card">
               <h3>Set up your first campaign</h3>
-              <p>Five short steps: your brand, a game, your prizes, the dates, then launch it. Your progress is saved after each step, and your game plays for real as soon as you launch it.</p>
+              <p>Six short steps: your brand, a game, its texts, your prizes, the dates, then launch it. Your progress is saved after each step, and your game plays for real as soon as you launch it.</p>
             </div>
           )}
           <ul className="camps">
@@ -496,6 +520,8 @@ export default function Account() {
                   <label className="f"><span>Main color</span><span className="color"><input type="color" aria-label="Main color picker" value={form.brand.color} onChange={(e) => setBrand({ color: e.target.value.toUpperCase() })} /><input value={form.brand.color} onChange={(e) => setBrand({ color: e.target.value })} maxLength={7} aria-label="Main color code" /></span></label>
                   <label className="f"><span>Second color</span><span className="color"><input type="color" aria-label="Second color picker" value={form.brand.accent} onChange={(e) => setBrand({ accent: e.target.value.toUpperCase() })} /><input value={form.brand.accent} onChange={(e) => setBrand({ accent: e.target.value })} maxLength={7} aria-label="Second color code" /></span></label>
                 </div>
+                <label className="f"><span>Page background (optional, a light color)</span><span className="color"><input type="color" aria-label="Background color picker" value={HEX.test(form.brand.background) ? form.brand.background : '#FFF8F3'} onChange={(e) => setBrand({ background: e.target.value.toUpperCase() })} /><input value={form.brand.background} onChange={(e) => setBrand({ background: e.target.value })} maxLength={7} placeholder="#FFF8F3" aria-label="Background color code" /></span></label>
+                <p className="note">Your two colors are used across the game: buttons, the wheel&apos;s slices, the scratch card and the gift boxes. Text on them turns dark or white so it stays readable.</p>
                 <div className="swatch" style={{ background: /^#[0-9A-Fa-f]{6}$/.test(form.brand.color) ? form.brand.color : undefined }}>
                   <span style={{ color: /^#[0-9A-Fa-f]{6}$/.test(form.brand.accent) ? form.brand.accent : undefined }}>{form.brand.name || 'Your brand'}</span>
                 </div>
@@ -528,7 +554,14 @@ export default function Account() {
                 <label className="ck"><input type="checkbox" checked={form.locales.includes('en')} onChange={() => toggleLocale('en')} /><span>English</span></label>
                 <label className="ck"><input type="checkbox" checked={form.locales.includes('ar')} onChange={() => toggleLocale('ar')} /><span>Arabic (right to left)</span></label>
                 <p className="note"><Link href="/demo-games/">Try the demo games</Link> to see how each one plays.</p>
-                <h3>Intro screen (optional)</h3>
+              </fieldset>
+            )}
+
+            {step === 2 && (
+              <fieldset>
+                <legend><h2>Texts</h2></legend>
+                <p className="note">All optional. Leave a box empty to keep the game&apos;s own text, shown in grey. Changes show on your live game at once.</p>
+                <h3>Intro screen</h3>
                 <p className="note">The first thing players see. Leave it empty to use the game&apos;s own title and line.</p>
                 <div className="g2">
                   {form.locales.includes('en') && <label className="f"><span>Title in English</span><input value={form.intro.title.en} onChange={(e) => setIntro('title', 'en', e.target.value)} maxLength={40} placeholder="Spin and win with us" /></label>}
@@ -536,10 +569,23 @@ export default function Account() {
                   {form.locales.includes('en') && <label className="f"><span>Line under the title in English</span><textarea rows={2} value={form.intro.text.en} onChange={(e) => setIntro('text', 'en', e.target.value)} maxLength={160} placeholder="One try for a chance to win a voucher." /></label>}
                   {form.locales.includes('ar') && <label className="f"><span>Line under the title in Arabic</span><textarea dir="rtl" lang="ar" rows={2} value={form.intro.text.ar} onChange={(e) => setIntro('text', 'ar', e.target.value)} maxLength={160} placeholder="محاولة واحدة لفرصة الفوز بقسيمة." /></label>}
                 </div>
+                <h3>Buttons and messages</h3>
+                {TEXT_FIELDS.map(([k, label, max, en, ar]) => (
+                  <div className="g2" key={k}>
+                    {form.locales.includes('en') && <label className="f"><span>{label} in English</span><input value={form.texts.en[k] || ''} onChange={(e) => setText('en', k, e.target.value)} maxLength={max} placeholder={en} /></label>}
+                    {form.locales.includes('ar') && <label className="f"><span>{label} in Arabic</span><input dir="rtl" lang="ar" value={form.texts.ar[k] || ''} onChange={(e) => setText('ar', k, e.target.value)} maxLength={max} placeholder={ar} /></label>}
+                  </div>
+                ))}
+                <h3>Your terms</h3>
+                <p className="note">A link to your own terms and conditions, shown under the form. Players still agree to Promoable&apos;s terms and privacy policy.</p>
+                <div className="g2">
+                  {form.locales.includes('en') && <label className="f"><span>Terms link in English</span><input type="url" inputMode="url" dir="ltr" value={form.termsUrl.en} onChange={(e) => setTerms('en', e.target.value)} maxLength={300} placeholder="https://yourbrand.com/terms" /></label>}
+                  {form.locales.includes('ar') && <label className="f"><span>Terms link in Arabic</span><input type="url" inputMode="url" dir="ltr" value={form.termsUrl.ar} onChange={(e) => setTerms('ar', e.target.value)} maxLength={300} placeholder="https://yourbrand.com/ar/terms" /></label>}
+                </div>
               </fieldset>
             )}
 
-            {step === 2 && (
+            {step === 3 && (
               <fieldset>
                 <legend><h2>Your prizes</h2></legend>
                 <p className="note">Vouchers or discounts. The chance is per play; prizes per day is the most given out each day (days start at midnight Cairo time).</p>
@@ -564,7 +610,7 @@ export default function Account() {
               </fieldset>
             )}
 
-            {step === 3 && (
+            {step === 4 && (
               <fieldset>
                 <legend><h2>Dates</h2></legend>
                 <div className="g2">
@@ -575,7 +621,7 @@ export default function Account() {
               </fieldset>
             )}
 
-            {step === 4 && (
+            {step === REVIEW && (
               <div className="review">
                 <h2>{isLive ? 'Your campaign' : 'Check and launch'}</h2>
                 <dl>
@@ -588,6 +634,16 @@ export default function Account() {
                       {form.locales.includes('ar') && (form.intro.title.ar || form.intro.text.ar) && <p dir="rtl" lang="ar"><strong>{form.intro.title.ar}</strong> {form.intro.text.ar}</p>}
                     </dd></>
                   )}
+                  {(() => {
+                    const n = (l) => Object.values(form.texts[l]).filter((x) => x && x.trim()).length;
+                    const parts = form.locales.filter((l) => n(l)).map((l) => `${n(l)} in ${l === 'ar' ? 'Arabic' : 'English'}`);
+                    const terms = form.locales.map((l) => form.termsUrl[l]).filter(Boolean);
+                    return (<>
+                      <dt>Texts</dt><dd>{parts.length ? `Your own: ${parts.join(', ')}` : 'The game\'s own'}</dd>
+                      {terms.length > 0 && (<><dt>Terms</dt><dd dir="ltr">{terms.join(' · ')}</dd></>)}
+                      {form.brand.background && (<><dt>Background</dt><dd><span className="dotc" style={{ background: form.brand.background }} /> {form.brand.background}</dd></>)}
+                    </>);
+                  })()}
                   <dt>Languages</dt><dd>{form.locales.map((l) => (l === 'ar' ? 'Arabic' : 'English')).join(', ') || '—'}</dd>
                   <dt>Prizes</dt>
                   <dd>
@@ -613,9 +669,9 @@ export default function Account() {
 
             <div className="row nav-steps">
               {step > 0 && <button type="button" className="btn sec" onClick={() => save(step - 1)} disabled={busy}>Back</button>}
-              {step < 4 && <button type="button" className="btn pri" onClick={() => save(step + 1)} disabled={busy}>{busy ? 'Saving…' : 'Save and continue'}</button>}
-              {step === 4 && !isLive && <button type="button" className="btn pri" onClick={launch} disabled={busy}>{busy ? 'Launching…' : 'Launch game'}</button>}
-              {step === 4 && isLive && <button type="button" className="btn pri" onClick={() => save()} disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>}
+              {step < REVIEW && <button type="button" className="btn pri" onClick={() => save(step + 1)} disabled={busy}>{busy ? 'Saving…' : 'Save and continue'}</button>}
+              {step === REVIEW && !isLive && <button type="button" className="btn pri" onClick={launch} disabled={busy}>{busy ? 'Launching…' : 'Launch game'}</button>}
+              {step === REVIEW && isLive && <button type="button" className="btn pri" onClick={() => save()} disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>}
             </div>
           </div>
         </div>

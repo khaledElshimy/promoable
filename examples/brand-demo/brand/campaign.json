@@ -1,0 +1,171 @@
+{
+  "_about": "Sabeel Cafe is a made-up test brand for trying Promoable end to end. Not a real business.",
+  "company": "Sabeel Cafe (test brand)",
+  "brand": {
+    "name": "Sabeel Cafe",
+    "color": "#8A4B2A",
+    "accent": "#E9B44C",
+    "background": "#FFF6EA"
+  },
+  "game": "scratch-card",
+  "locales": [
+    "en",
+    "ar"
+  ],
+  "intro": {
+    "title": {
+      "en": "Scratch and win at Sabeel",
+      "ar": "خربش واكسب مع سبيل"
+    },
+    "text": {
+      "en": "One card per person: a free drink, a pastry or a discount.",
+      "ar": "بطاقة واحدة لكل شخص: مشروب مجاني أو معجنات أو خصم."
+    }
+  },
+  "texts": {
+    "en": {
+      "start": "Scratch now",
+      "formTitle": "Where do we send your prize?",
+      "won": "You won!",
+      "lost": "Not this time",
+      "thanks": "Thank you!",
+      "thanksWon": "Show this code at any Sabeel branch.",
+      "thanksLost": "See you at Sabeel soon."
+    },
+    "ar": {
+      "start": "خربش الآن",
+      "formTitle": "أين نرسل جائزتك؟",
+      "won": "مبروك، ربحت!",
+      "lost": "ليس هذه المرة",
+      "thanks": "شكرًا لك!",
+      "thanksWon": "اعرض هذا الرمز في أي فرع من فروع سبيل.",
+      "thanksLost": "نراك قريبًا في سبيل."
+    }
+  },
+  "termsPath": {
+    "en": "/terms",
+    "ar": "/ar/terms"
+  },
+  "prizes": [
+    {
+      "name": {
+        "en": "Free karak tea",
+        "ar": "شاي كرك مجاني"
+      },
+      "chance": 40,
+      "dailyCap": 100
+    },
+    {
+      "name": {
+        "en": "Free pastry",
+        "ar": "معجنات مجانية"
+      },
+      "chance": 25,
+      "dailyCap": 60
+    },
+    {
+      "name": {
+        "en": "20% off your order",
+        "ar": "خصم ٢٠٪ على طلبك"
+      },
+      "chance": 20,
+      "dailyCap": 200
+    }
+  ],
+  "startDate": "2026-12-20",
+  "endDate": "2027-01-15",
+  "testPlayers": [
+    {
+      "where": "web, English",
+      "name": "Sabeel Test One",
+      "phone": "01099991770"
+    },
+    {
+      "where": "web, Arabic",
+      "name": "اختبار سبيل",
+      "phone": "01099991771"
+    },
+    {
+      "where": "Android app",
+      "name": "Sabeel Android",
+      "phone": "01099991772"
+    },
+    {
+      "where": "iOS app",
+      "name": "Sabeel iPhone",
+      "phone": "01099991773"
+    }
+  ],
+  "games": {
+    "scratch-card": {
+      "button": {
+        "en": "Scratch card",
+        "ar": "خربش البطاقة"
+      },
+      "emoji": "🎟️"
+    },
+    "spin-the-wheel": {
+      "button": {
+        "en": "Spin the wheel",
+        "ar": "لِف العجلة"
+      },
+      "emoji": "🎡",
+      "intro": {
+        "title": {
+          "en": "Spin and win at Sabeel",
+          "ar": "لِف العجلة واكسب مع سبيل"
+        },
+        "text": {
+          "en": "One spin per person: a free drink, a pastry or a discount.",
+          "ar": "لفّة واحدة لكل شخص: مشروب مجاني أو معجنات أو خصم."
+        }
+      },
+      "start": {
+        "en": "Spin now",
+        "ar": "لِف الآن"
+      }
+    },
+    "card-flip": {
+      "button": {
+        "en": "Flip a card",
+        "ar": "اقلب بطاقة"
+      },
+      "emoji": "🃏",
+      "intro": {
+        "title": {
+          "en": "Flip a card at Sabeel",
+          "ar": "اقلب بطاقة واكسب مع سبيل"
+        },
+        "text": {
+          "en": "Pick one card: a free drink, a pastry or a discount may be behind it.",
+          "ar": "اختر بطاقة واحدة: قد تجد خلفها مشروبًا مجانيًا أو معجنات أو خصمًا."
+        }
+      },
+      "start": {
+        "en": "Pick a card",
+        "ar": "اختر بطاقة"
+      }
+    },
+    "pick-a-gift-box": {
+      "button": {
+        "en": "Gift box",
+        "ar": "علبة الهدايا"
+      },
+      "emoji": "🎁",
+      "intro": {
+        "title": {
+          "en": "Pick a gift at Sabeel",
+          "ar": "اختر هديتك من سبيل"
+        },
+        "text": {
+          "en": "One box per person: a free drink, a pastry or a discount.",
+          "ar": "علبة واحدة لكل شخص: مشروب مجاني أو معجنات أو خصم."
+        }
+      },
+      "start": {
+        "en": "Pick a box",
+        "ar": "اختر علبة"
+      }
+    }
+  }
+}

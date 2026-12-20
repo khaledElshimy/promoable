@@ -1,0 +1,9 @@
+{
+  "_about": "The live game link of each Sabeel test campaign (written by run/add-games.js). Links are public.",
+  "links": {
+    "scratch-card": "https://khaledelshimy.github.io/promoable/play/embed/?c=cc_3y4sww6ggbba",
+    "spin-the-wheel": "https://khaledelshimy.github.io/promoable/play/embed/?c=cc_nphdstkejrhn",
+    "card-flip": "https://khaledelshimy.github.io/promoable/play/embed/?c=cc_3zwzb6p7cfpy",
+    "pick-a-gift-box": "https://khaledelshimy.github.io/promoable/play/embed/?c=cc_krdk6qfmh59b"
+  }
+}

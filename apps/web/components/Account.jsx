@@ -4,7 +4,7 @@
 // the team, who check it and put it live (server/src/accounts.js).
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { api, setToken, getToken, API } from '../lib/api';
+import { api, setToken, getToken, API, download } from '../lib/api';
 import { GAMES, PLAY_BASE } from '../lib/content';
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH || '';
@@ -83,6 +83,124 @@ function LiveBox({ c, brand }) {
       <label className="f"><span>Embed code</span><textarea id="live-code" readOnly rows={5} value={code} onFocus={(e) => e.target.select()} dir="ltr" /></label>
       <div className="row"><button type="button" className="btn sec" onClick={() => copy('code', code, 'live-code')}>Copy embed code</button></div>
       <p className="note" role="status">{copied === 'link' ? 'Link copied.' : copied === 'code' ? 'Embed code copied.' : copied === 'select' ? 'Selected: press Ctrl+C or ⌘C to copy.' : ''}</p>
+    </div>
+  );
+}
+
+// The client's results: the leads CSV, any time, and the server-to-server postback, one signed POST
+// per play to their own server (server/src/postback.js). Both work before the campaign is live, so
+// the client can be ready on launch day.
+const VERIFY = `// Node.js: check a Promoable postback before using it.
+const crypto = require('crypto');
+function isFromPromoable(rawBody, signatureHeader, secret) {
+  const m = /^t=(\\d+),v1=([0-9a-f]{64})$/.exec(signatureHeader || '');
+  if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > 300) return false;
+  const want = crypto.createHmac('sha256', secret).update(m[1] + '.' + rawBody).digest('hex');
+  return crypto.timingSafeEqual(Buffer.from(want), Buffer.from(m[2]));
+}`;
+const SAMPLE = `{
+  "id": "pb_…", "type": "play.completed",
+  "campaignId": "cc_…", "gameId": "scratch-card", "sessionId": "…",
+  "playedAt": "2026-12-30T10:15:00.000Z",
+  "player": { "name": "هناء", "phone": "+201012345678" },
+  "consent": { "terms": true, "termsVersion": "terms_2026_12", "marketing": true },
+  "prize": { "won": true, "id": "p1", "name": { "en": "Free karak", "ar": "كرك مجاني" }, "dailyLimitReached": false },
+  "voucherCode": "CAFE-7KQ2M9XP", "locale": "ar"
+}`;
+const DELIVERY = { delivered: 'Delivered', pending: 'Retrying', failed: 'Failed' };
+const when = (t) => (t ? new Date(t).toLocaleString('en-GB', { timeZone: 'Africa/Cairo', dateStyle: 'medium', timeStyle: 'short' }) : '');
+
+function ResultsBox({ c }) {
+  const [pb, setPb] = useState(null);
+  const [url, setUrl] = useState('');
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState('');
+  const path = `/client/campaigns/${c.id}/postback`;
+
+  useEffect(() => {
+    let live = true;
+    setPb(null); setMsg(''); setErr('');
+    api('GET', path).then((r) => { if (live) { setPb(r); setUrl(r.url); } }).catch((e) => live && setErr(e.message));
+    return () => { live = false; };
+  }, [c.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function run(what, fn, done) {
+    setBusy(what); setMsg(''); setErr('');
+    try {
+      const r = await fn();
+      if (r && r.deliveries) { setPb(r); setUrl(r.url); }
+      const m = done(r);
+      if (r && r.test && !r.test.ok) setErr(m); else setMsg(m);
+    } catch (e) { setErr(e.message); } finally { setBusy(''); }
+  }
+  const csv = () => run('csv', () => download(`/client/campaigns/${c.id}/leads.csv`, `promoable-leads-${c.id}.csv`), () => 'Your CSV is downloading.');
+  const save = (e) => { e.preventDefault(); run('save', () => api('PUT', path, { url: url.trim() }), (r) => (r.url ? 'Saved. Each new play is sent to this address.' : 'Turned off. Plays are no longer sent.')); };
+  const test = () => run('test', () => api('POST', path + '/test'), (r) => (r.test.ok ? `Test sent: your server answered ${r.test.code}.` : `Test failed: ${r.test.error}. Check the address and that your server answers with a 2xx status.`));
+  const rotate = () => run('rotate', () => api('POST', path + '/secret'), () => 'New secret made. Update it on your server: the old one no longer works.');
+  async function copySecret() {
+    try { await navigator.clipboard.writeText(pb.secret); setMsg('Secret copied.'); } catch { const el = document.getElementById('pb-secret'); if (el) { el.focus(); el.select(); } setMsg('Selected: press Ctrl+C or ⌘C to copy.'); }
+  }
+
+  return (
+    <div className="card results-box">
+      <h3>Your players</h3>
+      <p>Download everyone who played, with their consents, prize and code. The file opens in Excel with Arabic names intact.</p>
+      <div className="row"><button type="button" className="btn sec" onClick={csv} disabled={!!busy}>{busy === 'csv' ? 'Preparing…' : 'Download players (CSV)'}</button></div>
+
+      <h3>Send each result to your server</h3>
+      <p>We send one signed POST to your address as soon as a player&apos;s result is decided: name, phone, consents, prize, code, language and time. If your server is down we try again for about a day.</p>
+      {!pb && !err && <p className="note">Loading…</p>}
+      {pb && (
+        <form onSubmit={save}>
+          <label className="f"><span>Your server address (https)</span>
+            <input type="url" inputMode="url" dir="ltr" placeholder="https://api.yourbrand.com/promoable" value={url} onChange={(e) => setUrl(e.target.value)} maxLength={500} />
+          </label>
+          <div className="row">
+            <button type="submit" className="btn pri" disabled={!!busy || url.trim() === pb.url}>{busy === 'save' ? 'Saving…' : url.trim() || !pb.url ? 'Save address' : 'Turn off'}</button>
+            {pb.url && <button type="button" className="btn sec" onClick={test} disabled={!!busy || url.trim() !== pb.url}>{busy === 'test' ? 'Sending…' : 'Send a test'}</button>}
+          </div>
+          {pb.secret && pb.url && (
+            <>
+              <label className="f"><span>Signing secret: keep it on your server only</span><input id="pb-secret" readOnly dir="ltr" value={pb.secret} onFocus={(e) => e.target.select()} /></label>
+              <div className="row">
+                <button type="button" className="btn sec" onClick={copySecret}>Copy secret</button>
+                <button type="button" className="btn sec" onClick={rotate} disabled={!!busy}>Make a new secret</button>
+              </div>
+            </>
+          )}
+        </form>
+      )}
+      {err && <p className="msg" role="alert">{err}</p>}
+      {msg && <p className="msg ok" role="status">{msg}</p>}
+
+      {pb && pb.deliveries.length > 0 && (
+        <table className="deliveries">
+          <caption>Last {pb.deliveries.length} sent</caption>
+          <thead><tr><th>Time (Cairo)</th><th>What</th><th>Result</th></tr></thead>
+          <tbody>
+            {pb.deliveries.map((d) => (
+              <tr key={d.id}>
+                <td>{when(d.deliveredAt || d.createdAt)}</td>
+                <td>{d.kind === 'test' ? 'Test' : d.voucherCode ? `Win · ${d.voucherCode}` : 'Play, no prize'}</td>
+                <td>
+                  <span className={'d-' + d.status}>{DELIVERY[d.status] || d.status}</span>
+                  {(d.lastCode || d.lastError) && <span className="d-answer"> · {d.lastCode ? `answered ${d.lastCode}` : d.lastError}</span>}
+                  {d.status !== 'delivered' && d.attempts > 1 && <span className="d-answer"> · {d.attempts} tries</span>}
+                  {d.nextAt && <span className="d-answer"> · next {when(d.nextAt)}</span>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      <details className="dev">
+        <summary>For your developer: what we send and how to check it</summary>
+        <p>A JSON POST with the headers <code>Promoable-Signature: t=…,v1=…</code> and <code>Promoable-Delivery: pb_…</code>. The delivery id stays the same on retries, so you can ignore repeats. Answer with any 2xx status within 8 seconds. We don&apos;t follow redirects.</p>
+        <pre dir="ltr">{SAMPLE}</pre>
+        <pre dir="ltr">{VERIFY}</pre>
+      </details>
     </div>
   );
 }
@@ -278,6 +396,7 @@ export default function Account() {
           </div>
 
           {open.status === 'live' && <LiveBox c={open} brand={form.brand.name} />}
+          <ResultsBox c={open} />
 
           {!locked && (
             <ol className="wizard" aria-label="Setup steps">

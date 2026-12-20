@@ -131,3 +131,23 @@ CREATE INDEX IF NOT EXISTS client_campaigns_client ON client_campaigns (client_i
 ALTER TABLE client_campaigns ADD COLUMN IF NOT EXISTS logo bytea;
 ALTER TABLE client_campaigns ADD COLUMN IF NOT EXISTS logo_type text;
 ALTER TABLE client_campaigns ADD COLUMN IF NOT EXISTS logo_at timestamptz;
+
+-- Server-to-server postback (server/src/postback.js): the client's URL and signing secret, and one
+-- row per delivery (a play, or a test the client sent from their account).
+ALTER TABLE client_campaigns ADD COLUMN IF NOT EXISTS postback_url text;
+ALTER TABLE client_campaigns ADD COLUMN IF NOT EXISTS postback_secret text;
+CREATE TABLE IF NOT EXISTS postbacks (
+  id           text PRIMARY KEY,                 -- pb_..., sent as Promoable-Delivery
+  campaign_id  text NOT NULL,
+  kind         text NOT NULL DEFAULT 'play',     -- play or test
+  payload      jsonb NOT NULL,
+  status       text NOT NULL DEFAULT 'pending',  -- pending, delivered, failed
+  attempts     int NOT NULL DEFAULT 0,
+  next_at      timestamptz NOT NULL DEFAULT now(),
+  last_code    int,
+  last_error   text,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  delivered_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS postbacks_due ON postbacks (next_at) WHERE status = 'pending';
+CREATE INDEX IF NOT EXISTS postbacks_campaign ON postbacks (campaign_id, created_at);

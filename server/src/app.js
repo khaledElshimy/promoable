@@ -10,12 +10,15 @@
 //   GET  /demo/slots, POST /demo/bookings, GET /admin/demo-bookings.csv   (book a demo, see demo.js; no longer on the website)
 //   /auth/*, /me, /client/*, /admin/client-campaigns   (client accounts and campaign setup, see accounts.js)
 //   GET  /preview/:id, /campaign/:id, /logo/:id         (public: preview, live embed link, logo; see accounts.js)
+//   GET  /client/campaigns/:id/leads.csv                (the signed-in client's own leads, any time)
+//   /client/campaigns/:id/postback*                     (server-to-server postback settings, see postback.js)
 
 const crypto = require('node:crypto');
 const PE = require('../../web/play/shared-engine/prize-engine.js');
 const { normalizeEgyptMobile } = require('./phone');
 const { createDemo } = require('./demo');
 const { createAccounts } = require('./accounts');
+const { createPostbacks } = require('./postback');
 
 const SCHEMA_VERSION = '1';
 const EVENT_TYPES = ['start', 'score', 'prize', 'finish'];
@@ -30,10 +33,11 @@ const bad = (m) => new HttpError(400, m);
 // Bookings per client address per hour, so one script cannot fill every demo slot.
 const BOOKINGS_PER_HOUR = 5;
 
-function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignoreDates = false, now = Date.now, rand = Math.random, log = () => {}, notifyDemo }) {
+function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignoreDates = false, now = Date.now, rand = Math.random, log = () => {}, notifyDemo, postbackTransport }) {
   const origins = new Set(allowedOrigins);
   const demo = createDemo({ db, now, notify: notifyDemo, log });
   const accounts = createAccounts({ db, now, log, ignoreDates });
+  const postbacks = createPostbacks({ db, now, log, ownCampaign: accounts.ownCampaign, transport: postbackTransport });
   const recent = new Map(); // client address -> booking attempt times (ms)
   // Render's proxy appends the real client address last; earlier entries can be faked by the client.
   const clientIp = (req) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim();
@@ -108,8 +112,9 @@ function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignore
   // One draw per phone number per campaign, decided by the shared prize engine inside one
   // transaction. Draws for a campaign are serialised with an advisory lock, so daily caps and
   // voucher pools hold under parallel plays.
-  async function draw(c, sessionId) {
-    return db.tx(async (q) => {
+  async function draw(c, sessionId, locale) {
+    let queued = false;
+    const out = await db.tx(async (q) => {
       await q.query('SELECT pg_advisory_xact_lock(hashtext($1))', [c.campaignId]);
       const s = (await q.query('SELECT result, phone FROM sessions WHERE id = $1', [sessionId])).rows[0];
       if (s.result) return s.result;
@@ -156,10 +161,14 @@ function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignore
         await q.query(
           `INSERT INTO draws (campaign_id, phone, session_id, prize_id, voucher_code, capped, cairo_day)
            VALUES ($1, $2, $3, $4, $5, $6, $7)`, [c.campaignId, s.phone, sessionId, result.prizeId, result.voucherCode, result.capped, day]);
+        // One postback per play: only for a new draw, never for a returning player's old result.
+        queued = await postbacks.enqueuePlay(q, c, { sessionId, phone: s.phone, result, locale });
       }
       await q.query('UPDATE sessions SET result = $2 WHERE id = $1', [sessionId, JSON.stringify(result)]);
       return result;
     });
+    if (queued) postbacks.kick(); // sent after the commit; the player does not wait for it
+    return out;
   }
 
   async function postEvent(body) {
@@ -180,7 +189,7 @@ function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignore
         if (!Number.isInteger(body.value)) throw bad('score needs an integer value');
         if (!s.lead_id) throw bad('lead required before play');
         assertActive(c);
-        reply = Object.assign({ ok: true }, await draw(c, body.sessionId));
+        reply = Object.assign({ ok: true }, await draw(c, body.sessionId, body.locale));
       } else if (body.type === 'prize') {
         const r = s.result;
         if (!r || (r.prizeId || 'none') !== body.prizeId || r.capped !== body.capped) throw bad('prize mismatch');
@@ -205,8 +214,9 @@ function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignore
     return '"' + s.replace(/"/g, '""') + '"';
   };
 
-  async function leadsCsv(campaignId) {
-    if (!(await findCampaign(campaignId))) throw bad('unknown campaign');
+  // check = false for a client's own campaign, which may not be live (yet or any more).
+  async function leadsCsv(campaignId, check = true) {
+    if (check && !(await findCampaign(campaignId))) throw bad('unknown campaign');
     const rows = (await db.query(
       `SELECT l.created_at, l.name, l.phone, l.consent, l.terms_version, l.marketing, d.prize_id, d.voucher_code
        FROM leads l LEFT JOIN draws d ON d.campaign_id = l.campaign_id AND d.phone = l.phone
@@ -246,7 +256,7 @@ function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignore
     });
   }
 
-  return async function handle(req, res) {
+  const handle = async function handle(req, res) {
     const t0 = Date.now();
     const url = new URL(req.url, 'http://localhost');
     const origin = req.headers.origin;
@@ -274,6 +284,14 @@ function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignore
         limitBookings(req);
         return send(201, await demo.book(body));
       }
+      const lc = url.pathname.match(/^\/client\/campaigns\/(cc_[a-z0-9]{12})\/leads\.csv$/);
+      if (lc && req.method === 'GET') {
+        await accounts.ownCampaign(req, lc[1]); // 401 or 404 unless it is theirs
+        headers['Content-Disposition'] = `attachment; filename="leads-${lc[1]}.csv"`;
+        return send(200, await leadsCsv(lc[1], false), 'text/csv; charset=utf-8');
+      }
+      const pb = await postbacks.route(req, url, () => readBody(req));
+      if (pb) return send(pb[0], pb[1]);
       const mine = await accounts.route(req, url, (max) => readBody(req, max), clientIp(req));
       if (mine && mine[2]) {
         // A logo: public, cached for 5 minutes (the URL changes when the logo does), never run as a page.
@@ -304,6 +322,8 @@ function createApp({ db, campaigns, adminToken = '', allowedOrigins = [], ignore
       return send(500, { error: 'server error' });
     }
   };
+  handle.postbacks = postbacks; // index.js starts its timer; tests wait on it
+  return handle;
 }
 
 module.exports = { createApp, SCHEMA_VERSION };

@@ -35,6 +35,11 @@ the client edits and sends again) or Live, with the game link, an Arabic link an
 tells the frame its height through the small script in the embed code. The API side is `server/src/accounts.js`.
 The sign-in token is kept in the browser's localStorage. The calendar booking was removed on 19 Dec 2026.
 
+Every campaign also has **Your players**: **Download players (CSV)** (any time, the same columns as the team's
+export) and **Send each result to your server**: an https address for a signed postback per play, with its signing
+secret, a **Send a test** button, the last 20 deliveries, and notes for the client's developer
+(`server/src/postback.js`, described in `server/README.md`).
+
 Build settings (set in `render.yaml` for staging):
 
 - `NEXT_PUBLIC_API_URL`: the API address. Without it, sign-up says it is not connected.
@@ -69,7 +74,7 @@ Render builds this app from `develop` as the static site `promoable-web-staging`
 
 - Password reset and an admin screen for the team's review.
 - In the preview, the wheel's slice colours are still the demo's.
-- A results dashboard for clients (plays, leads, CSV).
+- A results dashboard for clients (charts of plays and prizes); today it is the CSV and the postback.
 - English only; the Arabic version of the website is not built.
 - Terms and Privacy pages are linked but not built.
 - Colors are Laila's proposed values; check against `soft-studio.tokens.json` when found.

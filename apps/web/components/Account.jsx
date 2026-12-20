@@ -125,6 +125,10 @@ function LiveBox({ c, brand, onPause, busy }) {
       </div>
       <label className="f"><span>Embed code</span><textarea id="live-code" readOnly rows={5} value={code} onFocus={(e) => e.target.select()} dir="ltr" /></label>
       <div className="row"><button type="button" className="btn sec" onClick={() => copy('code', code, 'live-code')}>Copy embed code</button></div>
+      <details className="note">
+        <summary>Opening the game in a pop-up? When to close it</summary>
+        <p>The game tells your page each step with a <code>promoable:step</code> message: <code>step</code> is intro, lead, play, reveal, thanks or played, and <code>done</code> is true on the thank-you screen and for a player who has already played. Close it then. A player who closes earlier loses nothing: a prize they won shows again when they come back. The message has no name, phone number or voucher code; those come in the postback below.</p>
+      </details>
       <p className="note" role="status">{copied === 'link' ? 'Link copied.' : copied === 'code' ? 'Embed code copied.' : copied === 'select' ? 'Selected: press Ctrl+C or ⌘C to copy.' : ''}</p>
       <div className="row"><button type="button" className="btn sec" onClick={onPause} disabled={busy}>Pause game</button></div>
       <p className="note">Pausing stops new plays at once (players see &quot;not available yet&quot;). You can restart it any time.</p>

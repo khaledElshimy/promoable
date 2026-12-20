@@ -369,7 +369,17 @@ let current="intro",state={form:{name:"",phone:"",terms:false,marketing:false}};
 const card=html=>{const d=document.createElement("div");d.className="card";d.innerHTML=html;return d};
 function show(name){
 current=name;const app=document.getElementById("app");app.innerHTML="";app.appendChild(S[name]());
-const h=app.querySelector("h1");if(h){h.tabIndex=-1;h.focus({preventScroll:true})}}
+const h=app.querySelector("h1");if(h){h.tabIndex=-1;h.focus({preventScroll:true})}
+tellHost(name)}
+/* Tells the page around the game (the client's site or app) which step the player is on, so it knows
+   when it may close the game: "done" is true on the thank-you screen and on "already played". Closing
+   earlier loses nothing: a drawn prize is kept on this device and shown again next time. No name, phone
+   or voucher code is sent. Only when the game is embedded. */
+function tellHost(name){
+if(parent===window)return;
+const step=name==="intro"&&Engine.hasPlayed()?"played":name;
+try{parent.postMessage({type:"promoable:step",campaignId:CONFIG.campaignId,gameId:CONFIG.gameId,step,done:step==="thanks"||step==="played",
+won:step==="reveal"||step==="thanks"?!!(state.result&&state.result.prizeId):undefined},"*")}catch(_){}}
 const digits=s=>s.replace(/[٠-٩]/g,c=>"٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/[\s-]/g,"");
 const langBtn=()=>document.getElementById("lang");
 /* Runs the draw for the game module and moves on to the reveal when the game says it is done. */

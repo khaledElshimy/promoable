@@ -281,6 +281,9 @@ test('images: a background, a scratch cover and a gift box picture; checked, pub
   assert.equal(img.headers.get('content-security-policy'), "default-src 'none'");
   assert.equal(img.headers.get('access-control-allow-origin'), 'https://khaledelshimy.github.io', 'readable by the scratch canvas');
   assert.ok(Buffer.from(await img.arrayBuffer()).equals(JPEG));
+  const plain = await fetch(base + `/image/${id}/background`); // as a plain <img> on the account page
+  assert.equal(plain.headers.get('access-control-allow-origin'), null);
+  assert.equal(plain.headers.get('vary'), 'Origin', 'so the browser does not reuse this copy for the CORS request');
   assert.equal((await fetch(base + `/image/${id}/gift`)).status, 404);
   assert.equal((await fetch(base + `/image/${id}/logo`)).status, 404, 'only the three kinds');
 

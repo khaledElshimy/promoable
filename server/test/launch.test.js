@@ -305,3 +305,50 @@ test('images: a background, a scratch cover and a gift box picture; checked, pub
   assert.equal((await fetch(base + `/image/${id}/cover`)).status, 404);
   assert.equal((await call('GET', '/me', undefined, { token })).body.campaigns[0].images.cover, undefined);
 });
+
+test('one game link per client and game: ?client=<client id>&game=<game id> opens their campaign of that game', { skip }, async () => {
+  const { token, id } = await launched();
+  const pub = (await call('GET', '/me', undefined, { token })).body.client.publicId;
+  assert.match(pub, /^cl_[a-z0-9]{10}$/);
+  const link = (g, c = pub) => call('GET', `/link/${c}/${g}`);
+  assert.deepEqual((await link('scratch-card')).body, { campaignId: id, gameId: 'scratch-card' });
+
+  // The same link with another game id: 404 until the client launches that game, then that campaign.
+  assert.equal((await link('spin-the-wheel')).status, 404);
+  const spin = (await call('POST', '/client/campaigns', { setup: Object.assign(clone(SETUP), { game: 'spin-the-wheel' }) }, { token })).body.id;
+  assert.equal((await link('spin-the-wheel')).status, 404, 'a draft is not on the link');
+  await call('POST', `/client/campaigns/${spin}/launch`, {}, { token });
+  assert.deepEqual((await link('spin-the-wheel')).body, { campaignId: spin, gameId: 'spin-the-wheel' });
+  assert.equal((await link('scratch-card')).body.campaignId, id, 'the other game is unchanged');
+
+  // A second scratch card starting next month does not take the link from the one running today;
+  // once that one is paused or over, the link moves on.
+  clock.t = NOON + 60e3;
+  const next = (await call('POST', '/client/campaigns', { setup: Object.assign(clone(SETUP), { startDate: '2027-01-05', endDate: '2027-01-20' }) }, { token })).body.id;
+  assert.equal((await call('POST', `/client/campaigns/${next}/launch`, {}, { token })).status, 200);
+  assert.equal((await link('scratch-card')).body.campaignId, id);
+  await call('POST', `/client/campaigns/${id}/pause`, {}, { token });
+  assert.equal((await link('scratch-card')).body.campaignId, next);
+  await call('POST', `/client/campaigns/${next}/pause`, {}, { token });
+  assert.deepEqual([(await link('scratch-card')).status, (await link('scratch-card')).body.error], [409, 'not live']);
+  await call('POST', `/client/campaigns/${id}/resume`, {}, { token });
+  await call('POST', `/client/campaigns/${next}/resume`, {}, { token });
+  clock.t = Date.parse('2027-01-06T10:00:00Z');
+  assert.equal((await link('scratch-card')).body.campaignId, next, 'the December one has ended');
+
+  // Another client's id, a made-up id or game: nothing.
+  const other = (await call('GET', '/me', undefined, { token: await client('omar') })).body.client.publicId;
+  assert.notEqual(other, pub);
+  assert.equal((await link('scratch-card', other)).status, 404);
+  assert.equal((await link('scratch-card', 'cl_aaaaaaaaaa')).status, 404);
+  assert.equal((await link('snake', pub)).status, 404);
+  assert.equal((await call('GET', `/link/${pub}`)).status, 404);
+});
+
+test('accounts made before game links get a client id when the server starts', { skip }, async () => {
+  const token = await client();
+  await db.query('UPDATE clients SET public_id = NULL');
+  await db.migrate();
+  const pub = (await call('GET', '/me', undefined, { token })).body.client.publicId;
+  assert.match(pub, /^cl_[a-z0-9]{10}$/);
+});

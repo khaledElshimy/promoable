@@ -13,13 +13,15 @@ p{max-width:420px;line-height:1.5;margin:0}
 <body>
 <p id="msg" role="status"></p>
 <script>
-/* The embed link: <play>/embed/?c=<campaign id>[&locale=ar]. It opens the game of that campaign,
-   whichever it is, so the same link with another id loads another game. The game page then loads
-   the campaign itself (GET /campaign/:id) and only plays if the team has put it live.
+/* A client's game link: <play>/embed/?client=<client id>&game=<game id>[&locale=ar]. One link per
+   client and game: the same link with another game id opens the client's other game. The API says
+   which of their campaigns it opens (GET /link/:client/:game). The older campaign link
+   <play>/embed/?c=<campaign id> still works. Either way this page moves on to the game page, which
+   loads the campaign itself (GET /campaign/:id) and only plays if it is live.
    The staging deploy writes the API address below (scripts/set-api-url.mjs). */
 const CONFIG={api:""};
 (async()=>{
-const q=new URLSearchParams(location.search),id=q.get("c")||"",ar=q.get("locale")==="ar",msg=document.getElementById("msg");
+const q=new URLSearchParams(location.search),client=q.get("client"),game=q.get("game")||"",ar=q.get("locale")==="ar",msg=document.getElementById("msg");
 if(ar){document.documentElement.lang="ar";document.documentElement.dir="rtl"}
 const T={
 loading:["Loading the game…","جارٍ تحميل اللعبة…"],
@@ -28,15 +30,23 @@ notLive:["This game is not available yet. Please check back soon.","هذه ال�
 fail:["We could not load the game. Please check your connection and try again.","تعذّر تحميل اللعبة. تحقّق من اتصالك وحاول مرة أخرى."]};
 const say=k=>{msg.textContent=T[k][ar?1:0];if(k==="fail")msg.setAttribute("role","alert")};
 say("loading");
-if(!/^cc_[a-z0-9]{12}$/.test(id)){say("bad");return}
+let id=q.get("c")||"";
+if(client!=null?!/^cl_[a-z0-9]{10}$/.test(client)||!/^[a-z-]{3,40}$/.test(game):!/^cc_[a-z0-9]{12}$/.test(id)){say("bad");return}
 try{
 if(!CONFIG.api)throw new Error("no API address");
+if(client!=null){
+const l=await fetch(CONFIG.api+"/link/"+client+"/"+game,{signal:AbortSignal.timeout(15000)});
+if(l.status===404||l.status===409){say("notLive");return}
+if(!l.ok)throw new Error("HTTP "+l.status);
+id=(await l.json()).campaignId||"";
+if(!/^cc_[a-z0-9]{12}$/.test(id))throw new Error("no campaign");
+q.delete("client");q.delete("game");q.set("c",id)}
 const r=await fetch(CONFIG.api+"/campaign/"+id,{signal:AbortSignal.timeout(15000)});
 if(r.status===404||r.status===409){say("notLive");return}
 if(!r.ok)throw new Error("HTTP "+r.status);
 const p=await r.json();
 if(!/^[a-z-]{3,40}$/.test(p.gameId||""))throw new Error("no game");
-location.replace(new URL("../"+p.gameId+"/"+location.search,location.href))}
+location.replace(new URL("../"+p.gameId+"/?"+q.toString(),location.href))}
 catch(_){say("fail")}})();
 </script>
 </body>

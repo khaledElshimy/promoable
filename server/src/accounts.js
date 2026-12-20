@@ -12,6 +12,7 @@
 //   POST /client/campaigns/:id/pause, /resume  the client stops and restarts their game
 //   DELETE /client/campaigns/:id/pending       withdraw changes waiting for the team
 //   GET  /preview/:id                          public: brand, game and prizes for the preview link (no sign-in)
+//   GET  /link/:clientId/:gameId               public: which campaign the client's game link opens (see clientGame)
 //   GET  /admin/client-campaigns               ?status=live, ?pending=1   (Authorization: Bearer ADMIN_TOKEN)
 //   POST /admin/client-campaigns/:id/review    { decision: approve_changes | reject_changes | pause | resume, note }
 //
@@ -71,6 +72,8 @@ async function verifyPassword(password, stored) {
 
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const newId = () => 'cc_' + Array.from(crypto.randomBytes(12), (b) => ID_CHARS[b % 32]).join('');
+// A client's public id, in their game links: <play>/embed/?client=cl_...&game=scratch-card (50 bits).
+const newClientId = () => 'cl_' + Array.from(crypto.randomBytes(10), (b) => ID_CHARS[b % 32]).join('');
 
 function text(v, min, max, message) {
   const s = typeof v === 'string' ? v.trim() : '';
@@ -246,7 +249,7 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
     }
     return out;
   };
-  const publicClient = (c) => ({ email: c.email, name: c.name, company: c.company });
+  const publicClient = (c) => ({ email: c.email, name: c.name, company: c.company, publicId: c.public_id });
   const publicCampaign = (c) => ({
     id: c.id, status: c.status, setup: c.setup, reviewNote: c.review_note || null, link: c.live_url || null, logo: logoPath(c), images: imagePaths(c),
     createdAt: c.created_at, updatedAt: c.updated_at, submittedAt: c.submitted_at, reviewedAt: c.reviewed_at, launchedAt: c.launched_at,
@@ -288,9 +291,9 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
     if (password.length < 10 || password.length > 200) throw bad('password must be at least 10 characters');
     const hash = await hashPassword(password);
     const r = await db.query(
-      `INSERT INTO clients (email, name, company, phone, password_hash, terms_version, marketing)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (email) DO NOTHING RETURNING *`,
-      [mail, name, company, phone, hash, TERMS_VERSION, body.marketing === true]);
+      `INSERT INTO clients (email, name, company, phone, password_hash, terms_version, marketing, public_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (email) DO NOTHING RETURNING *`,
+      [mail, name, company, phone, hash, TERMS_VERSION, body.marketing === true, newClientId()]);
     if (!r.rows[0]) throw fail(409, 'an account with this email already exists');
     log(`signup ${r.rows[0].id}`);
     return { token: await issueToken(r.rows[0].id), client: publicClient(r.rows[0]) };
@@ -563,6 +566,24 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
     return cfg;
   }
 
+  // GET /link/:clientId/:gameId: the campaign a client's game link opens. One link per client and
+  // game, so the same link with another game id opens their other game. When a client has several
+  // launched campaigns of the same game, the link opens a live one running today first, then one
+  // starting later, then one that has ended, the most recently launched first; a paused one only
+  // when none is live (players then see "not available"). 404 when the client has not launched
+  // that game.
+  async function clientGame(pub, game) {
+    if (!/^cl_[a-z0-9]{10}$/.test(String(pub)) || !GAMES.includes(game)) throw fail(404, 'game not found');
+    const rows = (await db.query(
+      `SELECT cc.id, cc.status, cc.setup, cc.launched_at FROM client_campaigns cc JOIN clients c ON c.id = cc.client_id
+       WHERE c.public_id = $1 AND cc.setup->>'game' = $2 AND cc.status IN ('live', 'paused')`, [pub, game])).rows;
+    const rank = (r) => (r.status !== 'live' ? 3 : { active: 0, upcoming: 1, ended: 2 }[stateOf(r.setup)]);
+    rows.sort((a, b) => rank(a) - rank(b) || (b.launched_at || 0) - (a.launched_at || 0) || (a.id < b.id ? -1 : 1));
+    if (!rows[0]) throw fail(404, 'game not found');
+    if (rows[0].status !== 'live') throw fail(409, 'not live');
+    return { campaignId: rows[0].id, gameId: game };
+  }
+
   // What the preview link shows: the setup as it is now (draft or not), never the client's details
   // or notes. Anyone with the link can open it; campaign ids are random (60 bits).
   // Prizes without a name or a chance are left out; at least one prize and a game are needed.
@@ -644,6 +665,8 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
     if (pv && m === 'GET') return [200, await preview(pv[1])];
     const cp = p.match(/^\/campaign\/(cc_[a-z0-9]{12})$/);
     if (cp && m === 'GET') return [200, await campaignInfo(cp[1])];
+    const gl = p.match(/^\/link\/(cl_[a-z0-9]{10})\/([a-z-]{3,40})$/);
+    if (gl && m === 'GET') return [200, await clientGame(gl[1], gl[2])];
     const lg = p.match(/^\/logo\/(cc_[a-z0-9]{12})$/);
     if (lg && m === 'GET') { const l = await logo(lg[1]); return [200, l.bytes, l.type]; }
     if (m === 'POST' && p === '/client/campaigns') return [201, await newCampaign(req, await readBody())];

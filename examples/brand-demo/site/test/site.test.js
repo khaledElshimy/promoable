@@ -20,14 +20,14 @@ const LINKS = require('../../brand/games.json').links;
 test('pages: a button per game in English and Arabic, one pop-up, terms in both languages', async () => {
   const en = await (await fetch(base + '/')).text();
   assert.match(en, /<html lang="en" dir="ltr">/);
-  for (const link of Object.values(LINKS)) assert.ok(en.includes(`data-src="${link}"`), link);
+  for (const link of Object.values(LINKS)) assert.ok(en.includes(`data-src="${link.replace(/&/g, "&amp;")}"`), link);
   assert.equal((en.match(/<button type="button" data-game=/g) || []).length, 4);
   assert.ok(!en.includes('games.example'), 'games.json wins over GAME_LINK');
   assert.ok(en.includes('"https://khaledelshimy.github.io"'), 'messages are only taken from the games\' site');
   assert.equal((en.match(/<iframe/g) || []).length, 1, 'one iframe, reused for every game');
   const ar = await (await fetch(base + '/ar')).text();
   assert.match(ar, /<html lang="ar" dir="rtl">/);
-  assert.ok(ar.includes(LINKS['spin-the-wheel'] + '&amp;locale=ar'));
+  assert.ok(ar.includes(LINKS['spin-the-wheel'].replace(/&/g, '&amp;') + '&amp;locale=ar'));
   for (const label of ['خربش البطاقة', 'لِف العجلة', 'اقلب بطاقة', 'علبة الهدايا', 'العب واكسب مكافأة', 'إغلاق']) assert.ok(ar.includes(label), label);
   assert.ok((await (await fetch(base + '/ar/terms')).text()).includes('بطاقة خربشة واحدة لكل رقم هاتف'));
   assert.equal((await fetch(base + '/brand/logo.png')).headers.get('content-type'), 'image/png');

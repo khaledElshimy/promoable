@@ -33,9 +33,11 @@ Beside the steps (below them on a phone), a **live preview** frames the game's p
 Each step saves a draft. **Preview in English / Preview in Arabic** (shown once there is a game and a prize with a
 name and a chance) saves, then opens the game page with `?preview=<campaign id>`: the client's brand, colours and
 prizes, intro text and logo, played with the page's mock, nothing saved. **Launch game** puts it live at once (no
-review since 20 Dec 2026): the account then shows the game link, an Arabic link and an iframe embed code to copy, and
-**Pause game** / **Restart game**. The embed link (`<play>/embed/?c=<campaign id>`) opens whichever game the campaign
-uses and plays for real; the game tells the frame its height through the small script in the embed code.
+review since 20 Dec 2026): the account then shows the game link, an Arabic link, and **Pause game** / **Restart
+game**. There is no embed code: the client opens the link in their own iframe or app WebView. The link is one per
+client and game, `<play>/embed/?client=<client id>&game=<game id>`, so the same link with another game id opens the
+client's other game (`GET /link/:clientId/:gameId` picks the campaign). The older `<play>/embed/?c=<campaign id>` links
+still work. The game sends its height (`promoable:height`) and each step (`promoable:step`) to the page around it.
 
 A live campaign stays editable. Brand, logo and texts change on the live game at once. Changes to the game,
 languages, prizes, chances, prizes per day or dates show as **Waiting for our team** (with **Withdraw these

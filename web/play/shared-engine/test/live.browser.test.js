@@ -17,6 +17,7 @@ const skip = pw ? false : 'playwright is not installed (npm install --no-save pl
 const PLAY = path.resolve(__dirname, '../..');
 const API = 'https://api.test';
 const ID = 'cc_abcdefghijkm';
+const CLIENT = 'cl_abcdefghjk'; // the client's game links: /embed/?client=CLIENT&game=<game id>
 const CODE = 'CAFE-7KQ2M9XP';
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4f70000000049454e44ae426082', 'hex');
 
@@ -72,6 +73,10 @@ async function context(answer, viewport = { width: 390, height: 844 }) {
     const body = req.postData() ? JSON.parse(req.postData()) : null;
     sent.push({ method: req.method(), path: u.pathname, body });
     if (u.pathname === `/logo/${ID}`) return route.fulfill({ status: 200, headers: { 'Content-Type': 'image/png' }, body: PNG });
+    if (u.pathname.startsWith('/link/')) { // the client has launched a card flip only
+      const ok = u.pathname === `/link/${CLIENT}/card-flip`;
+      return route.fulfill({ status: ok ? 200 : 404, headers: cors, body: JSON.stringify(ok ? { campaignId: ID, gameId: 'card-flip' } : { error: 'game not found' }) });
+    }
     if (u.pathname === `/campaign/${ID}`) {
       return typeof answer === 'number' ? route.fulfill({ status: answer, headers: cors, body: '{"error":"not live"}' }) : route.fulfill({ status: 200, headers: cors, body: JSON.stringify(answer) });
     }
@@ -178,6 +183,28 @@ test('the embed link opens the campaign\'s game, and a link to the wrong game mo
     await page.goto(base + url);
     await page.waitForFunction((t) => document.getElementById('msg').textContent === t, text);
     await ctx.close();
+  }
+});
+
+test('a client\'s game link (?client=<client id>&game=<game id>) opens their campaign of that game', { skip }, async () => {
+  const { ctx, page, errors, sent } = await context(campaign('card-flip'));
+  await page.goto(`${base}/embed/?client=${CLIENT}&game=card-flip&locale=ar`);
+  await page.waitForURL((u) => u.pathname === '/card-flip/' && u.search === `?locale=ar&c=${ID}`);
+  await page.waitForSelector('#go');
+  assert.equal((await page.textContent('#app h1')).trim(), INTRO.title.ar);
+  assert.equal(sent[0].path, `/link/${CLIENT}/card-flip`);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+  for (const [url, text] of [
+    [`/embed/?client=${CLIENT}&game=spin-the-wheel`, 'This game is not available yet. Please check back soon.'],
+    [`/embed/?client=${CLIENT}&game=spin-the-wheel&locale=ar`, 'هذه اللعبة غير متاحة بعد. يرجى العودة قريبًا.'],
+    [`/embed/?client=${CLIENT}`, 'This game link is not complete. Please check it and try again.'],
+    ['/embed/?client=nope&game=card-flip', 'This game link is not complete. Please check it and try again.'],
+  ]) {
+    const c = await context(campaign('card-flip'));
+    await c.page.goto(base + url);
+    await c.page.waitForFunction((t) => document.getElementById('msg').textContent === t, text);
+    await c.ctx.close();
   }
 });
 

@@ -18,11 +18,11 @@ Everything here is test material. Player names are labelled as tests and use the
 
 | Folder | What it is |
 | --- | --- |
-| `brand/` | The brand: logo, background, scratch cover and gift picture (drawn by `make-assets.py`), `campaign.json` with every setting the marketer enters (texts in English and Arabic, prizes, chances, daily limits, dates, and each game's button, intro and start text), and `games.json` with the four live game links. |
+| `brand/` | The brand: logo, background, scratch cover, scratch card background, card back, gift picture and one picture per prize (all drawn by `make-assets.py`), `campaign.json` with every setting the marketer enters (texts in English and Arabic, prizes with their pictures, chances, daily limits, dates, each game's button, intro and start text, and each game's own look under `looks`), and `games.json` with the four live game links. |
 | `site/` | Sabeel's website and server (Node, no packages). English at `/`, Arabic at `/ar`, with a button per game and one pop-up; terms pages; and `POST /promoable/postback`, which checks the signature and keeps the plays in memory. `/results?key=…` lists them with phone numbers masked. |
 | `android/` | An Android app (Java, one screen) that opens the site in a WebView. |
 | `ios/` | An iPhone app (SwiftUI, one screen) that opens the site in a WKWebView, with a UI test that plays the game. |
-| `run/add-games.js` | Copies the scratch-card campaign into a live campaign for each other game (same brand, images, prizes and postback address) and writes `brand/games.json`. |
+| `run/add-games.js` | Copies the scratch-card campaign into a live campaign for each other game (same brand, images, prizes and postback address), gives every game its own look and pictures from `campaign.json` (run it again after changing them: looks apply to live games at once), and writes `brand/games.json`. |
 | `run/record.js` | Drives and records the whole journey with Playwright: `client`, `test`, `web`, `android`, `results`. |
 
 ## The website and receiver
@@ -91,7 +91,8 @@ cd run
 OUT=~/Desktop/Promoable/recordings NODE_PATH=<repo>/node_modules node record.js client
 ```
 
-Run the parts in order: `client` (sign-up, six setup steps, launch, postback address), `test` (a test
+Run the parts in order: `client` (sign-up, six setup steps with the scratch card's look and prize pictures,
+launch, postback address), `looks` (the other three games' Game steps, each in its own look), `tour`, `test` (a test
 postback), `web` (English and Arabic players on the site, then "already played"), `android` (needs a running
 emulator with the app installed), then `results` (the site's results, CSV download, a live text change, a
 prize change waiting for review and withdrawn, pause and restart). The iPhone part is the UI test above,
@@ -99,5 +100,8 @@ recorded with `xcrun simctl io <simulator> recordVideo`.
 
 `client` keeps the test account, campaign id, signing secret and results key in `$OUT/.state.json`
 (readable only by you). Don't commit that file. Set `PHONE_OVERRIDE` to play a rehearsal with a spare test number.
+Each test phone can play each game once: give `testPlayers` new numbers before recording the plays again.
+To record the setup with a throwaway account and keep the account Sabeel's site is wired to, run `client`
+with `STATE` set to another file, and the other parts with the usual one.
 
 Not covered by the recording: the Promoable team's admin approval and pause, which need the admin token.

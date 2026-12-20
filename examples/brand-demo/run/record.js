@@ -96,9 +96,22 @@ async function client() {
     await pause(2000);
     await next(page);
 
-    await caption(page, '4 · Game: the scratch card, with the brand\'s own cover picture; English and Arabic');
+    await caption(page, '4 · Game: the scratch card. Each game has its own look; the preview shows the game screen');
     await page.getByRole('radio', { name: /Scratch Card/ }).check();
-    await upload(page, 'Choose a scratch cover', 'cover.png', 'Your scratch cover');
+    const look = C.looks['scratch-card'];
+    await page.getByRole('heading', { name: 'Customize your Scratch Card' }).scrollIntoViewIfNeeded();
+    await pause(2000);
+    await caption(page, '4a · The cover: Sabeel\'s own picture, and the words printed on it in English and Arabic');
+    await upload(page, 'Choose a scratch cover', look.images.cover, 'Your scratch cover');
+    await page.getByLabel('Text on the cover in English').fill(look.settings.coverText.en);
+    await page.getByLabel('Text on the cover in Arabic').fill(look.settings.coverText.ar);
+    await pause(2500);
+    await caption(page, `4b · Scratching: the prize shows by itself after ${look.settings.reveal}%, with a large coin`);
+    await page.getByLabel(/^How much to scratch/).fill(String(look.settings.reveal));
+    await page.getByLabel('Coin size').selectOption({ label: 'Large' });
+    await pause(2500);
+    await caption(page, '4c · Under the cover: a background picture behind the prize');
+    await upload(page, 'Choose a scratch card background', look.images.card, 'Your scratch card background');
     await pause(4000);
     await next(page);
 
@@ -133,6 +146,14 @@ async function client() {
       await page.getByLabel('Name in Arabic').nth(i).fill(p.name.ar);
       await page.getByLabel('Chance to win (%)').nth(i).fill(String(p.chance));
       await page.getByLabel('Prizes per day').nth(i).fill(String(p.dailyCap));
+    }
+    await pause(1500);
+    await caption(page, '7a · A picture for each prize: it shows next to the name when a player wins');
+    for (const [i, p] of C.prizes.entries()) {
+      if (!p.picture) continue;
+      await page.getByLabel('Choose a picture for prize ' + (i + 1)).setInputFiles(path.join(BRAND, p.picture));
+      await page.getByRole('img', { name: 'Picture of prize ' + (i + 1) }).waitFor();
+      await pause(800);
     }
     await pause(2500);
     await next(page);
@@ -443,6 +464,45 @@ async function tour() {
   }
 }
 
+// Each of the other three games in its own look: the Game step of each campaign, with the preview on the game screen.
+const LOOK_SAYS = {
+  'spin-the-wheel': 'The wheel: a colour and a picture per prize slice, a "try again" slice, a long spin, the logo in the middle',
+  'card-flip': 'Card flip: six cards, Sabeel\'s card back picture, a cream front, a slow flip',
+  'pick-a-gift-box': 'Gift box: four boxes in four colours, large, with a shake before they open',
+};
+async function looks() {
+  const API = process.env.PROMOABLE_API || 'https://promoable-api-staging.onrender.com';
+  const browser = await chromium.launch({ slowMo: 100 });
+  const s = load();
+  const me = await (await fetch(API + '/me', { headers: { Authorization: 'Bearer ' + s.token } })).json();
+  const { ctx, page } = await context(browser, 'looks', { width: 1280, height: 800 }, {}, 'marketer');
+  try {
+    await page.goto(WEB + '/');
+    await page.evaluate((t) => localStorage.setItem('promoable.session', t), s.token);
+    await caption(page, 'Sabeel\'s other three games: each campaign has its own look, set in its Game step');
+    await pause(2500);
+    for (const game of Object.keys(LOOK_SAYS)) {
+      const cc = me.campaigns.find((x) => x.setup && x.setup.game === game && x.status === 'live');
+      if (!cc) { console.log('no live campaign for', game); continue; }
+      await page.goto(WEB + '/account/#' + cc.id);
+      await page.reload(); // a new #id alone does not open another campaign
+      await page.locator('.banner .status').waitFor();
+      await page.getByRole('button', { name: /2 Game/ }).click();
+      const h = page.getByRole('heading', { name: /^Customize your/ });
+      await h.waitFor();
+      await h.scrollIntoViewIfNeeded();
+      await caption(page, LOOK_SAYS[game]);
+      await page.frameLocator('.live-preview iframe').locator('#app').waitFor();
+      await pause(4000);
+      await page.mouse.wheel(0, 380);
+      await pause(4500);
+    }
+  } finally {
+    await finish(ctx, page, '1c-game-looks');
+    await browser.close();
+  }
+}
+
 // The player and Sabeel's server at the same moment, recorded side by side: the play on the left,
 // the postback arriving on the right a few seconds after the result shows.
 async function live() {
@@ -522,7 +582,7 @@ ${rows.map((r, i) => `<tr class="${i === 0 ? 'h' : ''}"><td class="n">${i + 1}</
 
 async function sheetOnly() { const browser = await chromium.launch(); try { await sheet(browser, process.env.CSV || path.join(OUT, 'sabeel-players.csv')); } finally { await browser.close(); } }
 async function restore() { await setStart(load(), C.texts.en.start); }
-const parts = { restore, sheet: sheetOnly, client, tour, test: testPostback, web, live, android, results, changes };
+const parts = { restore, sheet: sheetOnly, client, looks, tour, test: testPostback, web, live, android, results, changes };
 const part = process.argv[2];
 if (!parts[part]) { console.error('usage: node record.js ' + Object.keys(parts).join('|')); process.exit(2); }
 parts[part]().catch((e) => { console.error(e); process.exit(1); });

@@ -198,12 +198,36 @@ async function testPostback() {
 }
 
 // Plays once in the game inside a page (the brand's site or an app's web view).
-async function play(page, { name, phone, locale, label }) {
+// How each game is played once the form is sent (the same steps as the games' own tests).
+const DRAW = {
+  'scratch-card': async (page, game) => {
+    const canvas = game.locator('.sc canvas');
+    await game.locator('#all:not([disabled])').waitFor();
+    const box = await canvas.boundingBox();
+    if (box) { // scratch by hand for the video, then reveal the rest
+      await page.mouse.move(box.x + 20, box.y + 20); await page.mouse.down();
+      for (let k = 0; k < 4; k++) { await page.mouse.move(box.x + box.width - 20, box.y + 30 + k * 25, { steps: 12 }); await page.mouse.move(box.x + 20, box.y + 45 + k * 25, { steps: 12 }); }
+      await page.mouse.up();
+    }
+    await pause(800);
+    if (await game.locator('#all:not([disabled])').count()) await game.locator('#all').click();
+  },
+  'spin-the-wheel': async (page, game) => { await game.locator('#spin').click(); },
+  'card-flip': async (page, game) => { await game.locator('.cd').nth(2).click(); await pause(700); await game.locator('#see').click(); },
+  'pick-a-gift-box': async (page, game) => { await game.locator('.box').nth(1).click(); await pause(700); await game.locator('#open').click(); },
+};
+const HOW = { 'scratch-card': 'scratch the brand\'s cover', 'spin-the-wheel': 'spin the wheel', 'card-flip': 'pick a card and flip it', 'pick-a-gift-box': 'pick a gift box and open it' };
+
+// One play: tap the game's button on the brand's page, play it in the pop-up, and let the pop-up close.
+async function play(page, { id, name, phone, locale, label }) {
   phone = process.env.PHONE_OVERRIDE || phone; // rehearsals use a spare test number
-  const game = page.frameLocator('.game iframe');
+  await caption(page, `${label}: four buttons, one Promoable game each. Tap "${C.games[id].button.en}"`);
+  await pause(2000);
+  await page.locator(`.games button[data-game="${id}"]`).click();
+  const game = page.frameLocator('#pop iframe');
   const start = game.locator('#go');
   await start.waitFor({ timeout: 120000 });
-  await caption(page, `${label}: the game in Sabeel's colours, logo, background and texts`);
+  await caption(page, `${label}: the game opens in a pop-up, in Sabeel's colours, logo and texts`);
   await pause(3000);
   await start.click();
   await caption(page, `${label}: the lead form, with the required terms consent and the optional offers box`);
@@ -212,46 +236,40 @@ async function play(page, { name, phone, locale, label }) {
   await game.locator('#tc').check();
   await pause(1500);
   await game.locator('form button[type=submit]').click();
-  await caption(page, `${label}: scratch the brand's cover`);
-  const canvas = game.locator('.sc canvas');
-  await game.locator('#all:not([disabled])').waitFor();
-  const box = await canvas.boundingBox();
-  if (box && page.mouse) {
-    await page.mouse.move(box.x + 20, box.y + 20); await page.mouse.down();
-    for (let k = 0; k < 4; k++) { await page.mouse.move(box.x + box.width - 20, box.y + 30 + k * 25, { steps: 12 }); await page.mouse.move(box.x + 20, box.y + 45 + k * 25, { steps: 12 }); }
-    await page.mouse.up();
-  }
-  await pause(800);
-  if (await game.locator('#all:not([disabled])').count()) await game.locator('#all').click();
-  await game.locator('h1.won, h1.lost, h1').filter({ hasText: locale === 'ar' ? /مبروك|ليس هذه المرة/ : /You won|Not this time/ }).first().waitFor();
+  await caption(page, `${label}: ${HOW[id]}`);
+  await DRAW[id](page, game);
+  await game.locator('h1').filter({ hasText: locale === 'ar' ? /مبروك|ليس هذه المرة/ : /You won|Not this time/ }).first().waitFor();
   await caption(page, `${label}: the prize the server drew, with a unique code`);
   await pause(4000);
   await game.locator('#app .btn').last().click();
-  await caption(page, `${label}: thank you`);
+  await caption(page, `${label}: thank you. The game tells the page it is done, so the pop-up closes by itself`);
+  await page.waitForFunction(() => !document.getElementById('pop').open, null, { timeout: 15000 });
+  await caption(page, `${label}: back on Sabeel's page; the button shows the game was played`);
   await pause(3000);
 }
 
+// The website: an English player tries two games, an Arabic player the other two, then comes back.
 async function web() {
-  const s = load();
   const browser = await chromium.launch({ slowMo: 80 });
-  for (const [locale, i] of [['en', 0], ['ar', 1]]) {
+  const plan = { en: [0, ['scratch-card', 'spin-the-wheel']], ar: [1, ['card-flip', 'pick-a-gift-box']] };
+  for (const locale of ['en', 'ar']) {
+    const [i, games] = plan[locale];
     const { ctx, page } = await context(browser, 'web-' + locale, { width: 390, height: 844 }, { isMobile: true, hasTouch: false });
     try {
       await page.goto(SITE + (locale === 'ar' ? '/ar' : '/'));
       const label = locale === 'ar' ? '14b · Arabic website' : '14a · Brand website';
-      await caption(page, `${label}: the game is embedded with the code from Promoable`);
-      await pause(2500);
-      await play(page, { name: C.testPlayers[i].name, phone: C.testPlayers[i].phone, locale, label });
-      await page.reload();
-      await page.frameLocator('.game iframe').locator('#showprize, #app').first().waitFor();
-      await caption(page, `${label}: back later, the same player sees "already played" and can show the prize again`);
-      await pause(4000);
+      for (const id of games) await play(page, { id, name: C.testPlayers[i].name, phone: C.testPlayers[i].phone, locale, label });
+      await page.locator(`.games button[data-game="${games[0]}"]`).click();
+      await page.frameLocator('#pop iframe').locator('#showprize, #app h1').first().waitFor();
+      await caption(page, `${label}: opening a played game again shows "already played", with the prize; the pop-up stays open`);
+      await pause(4500);
+      await page.locator('#pop .x').click();
+      await pause(1500);
     } finally {
       await finish(ctx, page, `3-web-${locale}`);
     }
   }
   await browser.close();
-  void s;
 }
 
 // The Android app: the screen is recorded on the emulator, and the app's web view is driven from
@@ -271,7 +289,7 @@ async function android() {
   page.setDefaultTimeout(120000);
   const p = C.testPlayers[2];
   try {
-    await play(page, { name: p.name, phone: p.phone, locale: 'en', label: '15 · Android app' });
+    await play(page, { id: 'pick-a-gift-box', name: p.name, phone: p.phone, locale: 'en', label: '15 · Android app' });
   } finally {
     await pause(1500);
     try { adb('shell', 'pkill', '-2', 'screenrecord'); } catch {}

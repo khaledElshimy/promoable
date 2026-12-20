@@ -3,8 +3,10 @@
 // brand's server that receives Promoable's postbacks. No packages needed: node server.js
 //
 // Settings (environment):
-//   GAME_LINK         the game link from the Promoable account page, e.g. https://…/play/embed/?c=cc_…
-//   POSTBACK_SECRET   the signing secret from the same page (Your players → postback settings)
+//   GAME_LINK         optional: one game link from the Promoable account page, e.g. https://…/play/embed/?c=cc_…
+//                     Used only when ../brand/games.json (written by run/add-games.js) has no links.
+//   POSTBACK_SECRET   the signing secret from the same page; each campaign has its own, so with several
+//                     games put all of them here, separated by commas
 //   RESULTS_KEY       a password for /results, which lists players' names and phones
 //   PORT              default 3000
 //
@@ -15,10 +17,17 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const GAME_LINK = process.env.GAME_LINK || '';
-const SECRET = process.env.POSTBACK_SECRET || '';
+const BRAND_DIR = path.join(__dirname, '..', 'brand');
+const CAMPAIGN = JSON.parse(fs.readFileSync(path.join(BRAND_DIR, 'campaign.json'), 'utf8'));
+const LINKS = (() => { try { return JSON.parse(fs.readFileSync(path.join(BRAND_DIR, 'games.json'), 'utf8')).links || {}; } catch { return {}; } })();
+// The games behind the buttons: each with its own Promoable campaign and link (games.json). GAME_LINK is used
+// only when that file has no links.
+const FROM_FILE = Object.keys(CAMPAIGN.games || {}).filter((g) => LINKS[g]).map((g) => ({ id: g, link: LINKS[g] }));
+const GAMES = FROM_FILE.length || !process.env.GAME_LINK ? FROM_FILE : [{ id: CAMPAIGN.game, link: process.env.GAME_LINK }];
+const SECRETS = String(process.env.POSTBACK_SECRET || '').split(',').map((x) => x.trim()).filter(Boolean);
+const SECRET = SECRETS.length > 0;
 const RESULTS_KEY = process.env.RESULTS_KEY || '';
-const BRAND = path.join(__dirname, '..', 'brand');
+const BRAND = BRAND_DIR;
 const plays = []; // newest first, at most 500; kept in memory (the free host has no lasting disk)
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -34,16 +43,16 @@ function isFromPromoable(rawBody, signatureHeader, secret) {
 const T = {
   en: {
     dir: 'ltr', other: ['/ar', 'العربية'], terms: '/terms',
-    title: 'Sabeel Cafe · Scratch and win', tag: 'Test brand: not a real cafe',
-    h1: 'Scratch a card, win a treat', lead: 'Coffee, karak and fresh pastries, all day. This month, every guest gets one scratch card.',
-    noGame: 'The game link is not set yet (GAME_LINK).', foot: 'Sabeel Cafe is a made-up brand for testing Promoable.',
+    title: 'Sabeel Cafe · Play and win', tag: 'Test brand: not a real cafe',
+    h1: 'Play a game, win a treat', lead: 'Coffee, karak and fresh pastries, all day. This month, pick a game: you get one try at each.',
+    noGame: 'No game links yet (brand/games.json or GAME_LINK).', close: 'Close', played: 'Played', pick: 'Pick a game', foot: 'Sabeel Cafe is a made-up brand for testing Promoable.',
     menu: [['Karak tea', 'Spiced, sweet, slow-brewed'], ['Flat white', 'Double shot, silky milk'], ['Zaatar croissant', 'Baked every morning']],
   },
   ar: {
     dir: 'rtl', other: ['/', 'English'], terms: '/ar/terms',
-    title: 'مقهى سبيل · خربش واكسب', tag: 'علامة تجريبية: ليس مقهى حقيقيًا',
-    h1: 'خربش البطاقة واكسب', lead: 'قهوة وكرك ومعجنات طازجة طوال اليوم. هذا الشهر، لكل ضيف بطاقة خربشة واحدة.',
-    noGame: 'لم يُضبط رابط اللعبة بعد (GAME_LINK).', foot: 'مقهى سبيل علامة وهمية لتجربة Promoable.',
+    title: 'مقهى سبيل · العب واكسب', tag: 'علامة تجريبية: ليس مقهى حقيقيًا',
+    h1: 'العب واكسب مكافأة', lead: 'قهوة وكرك ومعجنات طازجة طوال اليوم. هذا الشهر اختر لعبة، ولك محاولة واحدة في كل لعبة.',
+    noGame: 'لا توجد روابط ألعاب بعد (brand/games.json أو GAME_LINK).', close: 'إغلاق', played: 'لعبتها', pick: 'اختر لعبة', foot: 'مقهى سبيل علامة وهمية لتجربة Promoable.',
     menu: [['شاي كرك', 'بالبهارات، يُحضّر على مهل'], ['فلات وايت', 'شوت مزدوج وحليب ناعم'], ['كرواسون زعتر', 'يُخبز كل صباح']],
   },
 };
@@ -56,7 +65,14 @@ body{margin:0;font:16px/1.55 ${l === 'ar' ? "'Geeza Pro','Noto Naskh Arabic',Tah
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;background:#fff;box-shadow:0 2px 12px rgba(58,36,22,.08)}
 header img{height:44px;display:block}header a{color:#8A4B2A;font-weight:700;text-decoration:none;border:1px solid #E9D8C4;border-radius:999px;padding:6px 14px}
 main{max-width:760px;margin:0 auto;padding:22px 16px 40px}h1{font-size:30px;margin:6px 0 8px;color:#8A4B2A}.tag{display:inline-block;background:#2F7A68;color:#fff;border-radius:999px;padding:2px 12px;font-size:13px}
-.game{background:#fff;border-radius:18px;padding:8px;box-shadow:0 6px 24px rgba(58,36,22,.12);margin:18px 0}.game iframe{display:block;width:100%;border:0;border-radius:12px}
+.games{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:18px 0}
+.games button{font:700 17px/1.3 inherit;font-family:inherit;color:#fff;background:#8A4B2A;border:0;border-radius:16px;padding:18px 12px;cursor:pointer;box-shadow:0 6px 18px rgba(58,36,22,.18);display:flex;flex-direction:column;align-items:center;gap:6px}
+.games button .e{font-size:34px;line-height:1}.games button .p{font:600 13px/1 system-ui,sans-serif;background:#E9B44C;color:#3a2416;border-radius:999px;padding:4px 10px}
+.games button.done{background:#6f4a36}.games button:focus-visible{outline:3px solid #E9B44C;outline-offset:3px}
+dialog.pop{border:0;padding:0;border-radius:18px;width:min(480px,calc(100vw - 20px));max-height:calc(100dvh - 20px);background:#fff;box-shadow:0 10px 40px rgba(0,0,0,.3);overflow:hidden}
+dialog.pop::backdrop{background:rgba(30,18,10,.55)}dialog.pop .bar{display:flex;justify-content:space-between;align-items:center;padding:8px 10px 8px 16px;border-bottom:1px solid #f0e4d6;font-weight:700;color:#8A4B2A}
+dialog.pop .x{font:600 15px/1 system-ui,sans-serif;background:#fff;border:1px solid #E9D8C4;color:#8A4B2A;border-radius:999px;padding:8px 14px;cursor:pointer}
+dialog.pop .body{overflow:auto;max-height:calc(100dvh - 80px)}dialog.pop iframe{display:block;width:100%;height:640px;border:0}
 .menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.menu div{background:#fff;border-radius:12px;padding:12px}.menu b{display:block;color:#8A4B2A}
 footer{text-align:center;font-size:13px;color:#7a5a44;padding:20px}footer a{color:#8A4B2A}.note{background:#fff3cd;border-radius:10px;padding:12px}
 table{border-collapse:collapse;width:100%;background:#fff;font:14px/1.4 system-ui,sans-serif}td,th{border-bottom:1px solid #eee;padding:8px;text-align:start;vertical-align:top}.ok{color:#2F7A68;font-weight:700}.bad{color:#b3261e;font-weight:700}
@@ -66,16 +82,37 @@ table{border-collapse:collapse;width:100%;background:#fff;font:14px/1.4 system-u
 
 function home(l) {
   const t = T[l];
-  let game = `<p class="note">${esc(t.noGame)}</p>`;
-  if (/^https:\/\/[^\s"<>]+$/.test(GAME_LINK)) {
-    const src = GAME_LINK + (l === 'ar' ? (GAME_LINK.includes('?') ? '&' : '?') + 'locale=ar' : '');
-    const origin = new URL(GAME_LINK).origin;
-    // The embed code from the Promoable account page: the iframe, and a small script that lets the game set its height.
-    game = `<iframe src="${esc(src)}" title="Sabeel Cafe game" style="width:100%;max-width:480px;height:640px;border:0;margin:0 auto" allow="clipboard-write"></iframe>
-<script>addEventListener("message",function(e){if(e.origin!==${JSON.stringify(origin)}||!e.data||e.data.type!=="promoable:height")return;document.querySelectorAll("iframe").forEach(function(f){if(f.contentWindow===e.source)f.style.height=e.data.height+"px"})});</script>`;
-  }
-  return page(l, `<span class="tag">${esc(t.tag)}</span><h1>${esc(t.h1)}</h1><p>${esc(t.lead)}</p><div class="game">${game}</div>
-<div class="menu">${t.menu.map(([a, b]) => `<div><b>${esc(a)}</b>${esc(b)}</div>`).join('')}</div>`);
+  const games = GAMES.map((g) => {
+    const info = (CAMPAIGN.games || {})[g.id] || { button: { en: g.id, ar: g.id }, emoji: '🎮' };
+    return { id: g.id, label: info.button[l], emoji: info.emoji, src: g.link + (l === 'ar' ? (g.link.includes('?') ? '&' : '?') + 'locale=ar' : '') };
+  }).filter((g) => /^https:\/\/[^\s"<>]+$/.test(g.src));
+  if (!games.length) return page(l, `<span class="tag">${esc(t.tag)}</span><h1>${esc(t.h1)}</h1><p class="note">${esc(t.noGame)}</p>`);
+  const origins = [...new Set(games.map((g) => new URL(g.src).origin))];
+  // One pop-up, one iframe: each button loads its game's link into it. The game says which step the
+  // player is on (promoable:step); on the thank-you screen it is done and the pop-up closes by itself.
+  // A returning player ("already played") is also done, but the pop-up stays so they can see their prize.
+  const script = `(function(){
+var O=${JSON.stringify(origins)},L=${JSON.stringify({ close: t.close, played: t.played })},d=document.getElementById("pop"),f=d.querySelector("iframe"),title=d.querySelector(".t"),timer=null,open=null;
+var played=JSON.parse(localStorage.getItem("sabeel.played")||"{}");
+function mark(){document.querySelectorAll(".games button").forEach(function(b){var p=played[b.dataset.game];b.classList.toggle("done",!!p);b.querySelector(".p").hidden=!p})}
+function close(){clearTimeout(timer);if(d.open)d.close()}
+d.addEventListener("close",function(){f.src="about:blank";f.style.height="640px";if(open)open.focus();open=null});
+d.querySelector(".x").onclick=close;
+d.addEventListener("click",function(e){if(e.target===d)close()});
+document.querySelectorAll(".games button").forEach(function(b){b.onclick=function(){clearTimeout(timer);open=b;title.textContent=b.dataset.label;f.title=b.dataset.label;f.src=b.dataset.src;d.showModal()}});
+addEventListener("message",function(e){
+if(O.indexOf(e.origin)<0||!e.data||e.source!==f.contentWindow)return;
+if(e.data.type==="promoable:height")f.style.height=e.data.height+"px";
+if(e.data.type==="promoable:step"){
+if(e.data.done&&open){played[open.dataset.game]=1;localStorage.setItem("sabeel.played",JSON.stringify(played));mark()}
+clearTimeout(timer);if(e.data.step==="thanks")timer=setTimeout(close,3500)}});
+mark()})();`;
+  return page(l, `<span class="tag">${esc(t.tag)}</span><h1>${esc(t.h1)}</h1><p>${esc(t.lead)}</p>
+<h2 style="font-size:18px;margin:18px 0 0">${esc(t.pick)}</h2>
+<div class="games">${games.map((g) => `<button type="button" data-game="${esc(g.id)}" data-label="${esc(g.label)}" data-src="${esc(g.src)}"><span class="e" aria-hidden="true">${g.emoji}</span>${esc(g.label)}<span class="p" hidden>✓ ${esc(t.played)}</span></button>`).join('')}</div>
+<div class="menu">${t.menu.map(([a, b]) => `<div><b>${esc(a)}</b>${esc(b)}</div>`).join('')}</div>
+<dialog class="pop" id="pop" aria-labelledby="pop-t"><div class="bar"><span class="t" id="pop-t"></span><button type="button" class="x">✕ ${esc(t.close)}</button></div><div class="body"><iframe allow="clipboard-write"></iframe></div></dialog>
+<script>${script}</script>`);
 }
 
 function terms(l) {
@@ -90,10 +127,10 @@ function results() {
     const b = p.body || {};
     const prize = b.prize && b.prize.won ? `${esc(b.prize.name && b.prize.name.en)} <span lang="ar" dir="rtl">${esc(b.prize.name && b.prize.name.ar)}</span>` : 'No prize';
     return `<tr><td>${esc(new Date(p.at).toLocaleString('en-GB', { timeZone: 'Africa/Cairo' }))}</td><td>${esc(b.type)}</td><td><bdi>${esc(b.player && b.player.name)}</bdi><br>${esc(maskPhone(b.player && b.player.phone))}</td>
-<td>${prize}</td><td><code>${esc(b.voucherCode || '')}</code></td><td>${esc(b.locale)}</td><td class="${p.signed ? 'ok' : 'bad'}">${p.signed ? 'Signed OK' : esc(p.why)}</td><td>${p.tries}</td><td><code>${esc(p.id)}</code></td></tr>`;
+<td>${esc(b.gameId)}<br>${prize}</td><td><code>${esc(b.voucherCode || '')}</code></td><td>${esc(b.locale)}</td><td class="${p.signed ? 'ok' : 'bad'}">${p.signed ? 'Signed OK' : esc(p.why)}</td><td>${p.tries}</td><td><code>${esc(p.id)}</code></td></tr>`;
   }).join('');
   return page('en', `<h1>Postbacks received</h1><p>Each play Promoable sends to <code>/promoable/postback</code>, newest first. This page refreshes every 5 seconds.</p>
-<table><thead><tr><th>Received (Cairo)</th><th>Type</th><th>Player</th><th>Prize</th><th>Code</th><th>Lang</th><th>Signature</th><th>Times sent</th><th>Delivery</th></tr></thead><tbody>${rows || '<tr><td colspan="9">Nothing yet.</td></tr>'}</tbody></table>
+<table><thead><tr><th>Received (Cairo)</th><th>Type</th><th>Player</th><th>Game and prize</th><th>Code</th><th>Lang</th><th>Signature</th><th>Times sent</th><th>Delivery</th></tr></thead><tbody>${rows || '<tr><td colspan="9">Nothing yet.</td></tr>'}</tbody></table>
 <script>setTimeout(function(){location.reload()},5000)</script>`, 'Postbacks · Sabeel Cafe');
 }
 
@@ -110,7 +147,7 @@ const server = http.createServer((req, res) => {
     req.setEncoding('utf8');
     req.on('data', (c) => { raw += c; if (raw.length > 64 * 1024) req.destroy(); });
     req.on('end', () => {
-      const signed = !!SECRET && isFromPromoable(raw, req.headers['promoable-signature'], SECRET);
+      const signed = SECRETS.some((k) => isFromPromoable(raw, req.headers['promoable-signature'], k));
       let body = null; try { body = JSON.parse(raw); } catch { /* kept as null */ }
       const id = String(req.headers['promoable-delivery'] || (body && body.id) || '');
       const seen = plays.find((x) => x.id === id);
@@ -131,7 +168,7 @@ const server = http.createServer((req, res) => {
   if (p === '/ar') return send(res, 200, home('ar'));
   if (p === '/terms') return send(res, 200, terms('en'));
   if (p === '/ar/terms') return send(res, 200, terms('ar'));
-  if (p === '/health') return send(res, 200, JSON.stringify({ ok: true, gameLink: !!GAME_LINK, secret: !!SECRET, plays: plays.length }), 'application/json');
+  if (p === '/health') return send(res, 200, JSON.stringify({ ok: true, games: GAMES.length, secrets: SECRETS.length, secret: SECRET, plays: plays.length }), 'application/json');
   if (p === '/results') {
     if (!RESULTS_KEY || url.searchParams.get('key') !== RESULTS_KEY) return send(res, 401, 'add ?key=<RESULTS_KEY> to see the results', 'text/plain');
     return send(res, 200, results(), 'text/html; charset=utf-8', { 'Cache-Control': 'no-store' });

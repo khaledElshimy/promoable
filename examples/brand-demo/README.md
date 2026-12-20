@@ -3,8 +3,10 @@
 Sabeel Cafe is **not a real business**. It exists so the whole Promoable journey can be tested and
 recorded the way a real client would use it:
 
-1. A marketer signs up on the Promoable website, builds a scratch-card campaign in Sabeel's look and launches it.
-2. Sabeel's own website shows the game with the embed code Promoable gives them.
+1. A marketer signs up on the Promoable website, builds a scratch-card campaign in Sabeel's look and launches it,
+   then adds the other three games as their own campaigns.
+2. Sabeel's own website has four game buttons. Each opens its game in a pop-up with the game's embed link,
+   and the pop-up closes by itself when the game says the play is done.
 3. Sabeel's Android and iPhone apps show the same page, so players can also play inside an app.
 4. Every finished play is sent from Promoable's server to Sabeel's server (the signed postback), where it shows on a results page.
 
@@ -15,18 +17,18 @@ Everything here is test material. Player names are labelled as tests and use the
 
 | Folder | What it is |
 | --- | --- |
-| `brand/` | The brand: logo, background, scratch cover and gift picture (drawn by `make-assets.py`), and `campaign.json` with every setting the marketer enters: texts in English and Arabic, prizes, chances, daily limits and dates. |
-| `site/` | Sabeel's website and server (Node, no packages). English at `/`, Arabic at `/ar`, terms pages, and `POST /promoable/postback`, which checks the signature and keeps the plays in memory. `/results?key=…` lists them with phone numbers masked. |
+| `brand/` | The brand: logo, background, scratch cover and gift picture (drawn by `make-assets.py`), `campaign.json` with every setting the marketer enters (texts in English and Arabic, prizes, chances, daily limits, dates, and each game's button, intro and start text), and `games.json` with the four live game links. |
+| `site/` | Sabeel's website and server (Node, no packages). English at `/`, Arabic at `/ar`, with a button per game and one pop-up; terms pages; and `POST /promoable/postback`, which checks the signature and keeps the plays in memory. `/results?key=…` lists them with phone numbers masked. |
 | `android/` | An Android app (Java, one screen) that opens the site in a WebView. |
 | `ios/` | An iPhone app (SwiftUI, one screen) that opens the site in a WKWebView, with a UI test that plays the game. |
+| `run/add-games.js` | Copies the scratch-card campaign into a live campaign for each other game (same brand, images, prizes and postback address) and writes `brand/games.json`. |
 | `run/record.js` | Drives and records the whole journey with Playwright: `client`, `test`, `web`, `android`, `results`. |
 
 ## The website and receiver
 
 ```sh
 cd site
-GAME_LINK='https://khaledelshimy.github.io/promoable/play/embed/?c=cc_…' \
-POSTBACK_SECRET='<signing secret from the campaign page>' \
+POSTBACK_SECRET='<secret of game 1>,<secret of game 2>,…' \
 RESULTS_KEY='<any long password for /results>' \
 node server.js            # http://localhost:3000
 npm test                  # signature check, masking, pages
@@ -34,13 +36,22 @@ npm test                  # signature check, masking, pages
 
 | Setting | What it does |
 | --- | --- |
-| `GAME_LINK` | The live game link from the campaign page. Without it the page says the game isn't set up. |
-| `POSTBACK_SECRET` | The campaign's signing secret. With it, postbacks with a wrong or old signature get 401. Without it, plays are kept but marked "not checked". |
+| `GAME_LINK` | Optional: one game link, used only when `brand/games.json` has no links. |
+| `POSTBACK_SECRET` | The campaigns' signing secrets, separated by commas (each campaign has its own). With them, postbacks with a wrong or old signature get 401. Without them, plays are kept but marked "not checked". |
 | `RESULTS_KEY` | Password for `/results`. Without it the results page is closed. |
 
 On staging it runs as the free Render web service `sabeel-cafe-test` (root directory
 `examples/brand-demo/`, start command `node site/server.js`). Plays are kept in memory only, so a restart
 clears them. That's fine for a test receiver; a real client keeps them in their own database.
+
+### When the pop-up closes
+
+Each game tells the page around it which step the player is on, with a `promoable:step` message
+(`intro`, `lead`, `play`, `reveal`, `thanks`, or `played` for someone who already played). `done` is true on
+`thanks` and `played`. The site closes the pop-up 3.5 seconds after `thanks`, marks the button "Played", and
+unloads the game, so the next button starts clean. For `played` it stays open, so a returning player can
+tap "Show my prize". The ✕ button, Esc and a tap outside close it at any time; that loses nothing, because a
+drawn prize is kept on the phone and shown again next time. The messages carry no name, phone or code.
 
 How a client checks a postback (as `site/server.js` does): the `Promoable-Signature` header is
 `t=<unix time>,v1=<hex>`, where `v1` is HMAC-SHA256 of `"<t>.<raw body>"` with the signing secret.

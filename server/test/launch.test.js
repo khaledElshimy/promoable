@@ -230,3 +230,30 @@ test('older campaigns sent for review: the client can launch them, or the team c
   assert.ok(old.body.launchedAt);
   assert.equal((await admin(ids[1], { decision: 'live' })).body.error, 'campaign is live, not submitted');
 });
+
+test('game texts, a terms link and a light background: checked, and on a live game at once', { skip }, async () => {
+  const { token, id } = await launched();
+  const put = (patch) => call('PUT', `/client/campaigns/${id}`, { setup: Object.assign(clone(SETUP), patch) }, { token });
+  for (const [patch, error] of [
+    [{ texts: { en: { start: 'x'.repeat(25) } } }, 'the start text must be up to 24 characters'],
+    [{ texts: { ar: { thanksWon: '<b>' } } }, 'the thanksWon text cannot contain < or >'],
+    [{ termsUrl: { en: 'http://brand.example/terms' } }, 'the terms link must be a full https:// address'],
+    [{ termsUrl: { ar: 'javascript:alert(1)' } }, 'the terms link must be a full https:// address'],
+    [{ brand: Object.assign({}, SETUP.brand, { background: '#222222' }) }, 'choose a lighter background color, so text stays readable'],
+    [{ brand: Object.assign({}, SETUP.brand, { background: 'cream' }) }, 'background color must look like #FFF8F3'],
+  ]) {
+    const r = await put(patch);
+    assert.deepEqual([r.status, r.body.error], [400, error], JSON.stringify(patch));
+  }
+  const texts = {
+    en: { start: 'Play now', won: 'Mabrouk!', thanksWon: 'Show this code at any Café Nile branch.', unknown: 'dropped', terms: 'cannot change the consent line' },
+    ar: { start: 'العب الآن', thanksWon: 'اعرض هذا الرمز في أي فرع لكافيه النيل.' },
+  };
+  const r = await put({ texts, termsUrl: { en: 'https://brand.example/terms', ar: 'https://brand.example/ar/terms' }, brand: Object.assign({}, SETUP.brand, { background: '#fff3e0' }) });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.pending, null, 'texts, links and colours are not held for review');
+  const live = (await call('GET', `/campaign/${id}`)).body;
+  assert.deepEqual(live.texts, { en: { start: 'Play now', won: 'Mabrouk!', thanksWon: 'Show this code at any Café Nile branch.' }, ar: { start: 'العب الآن', thanksWon: 'اعرض هذا الرمز في أي فرع لكافيه النيل.' } });
+  assert.deepEqual(live.termsUrl, { en: 'https://brand.example/terms', ar: 'https://brand.example/ar/terms' });
+  assert.equal(live.brand.background, '#FFF3E0');
+});

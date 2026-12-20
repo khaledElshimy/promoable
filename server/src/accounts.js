@@ -37,6 +37,13 @@ const GAMES = ['spin-the-wheel', 'scratch-card', 'card-flip', 'pick-a-gift-box']
 const LOCALES = ['en', 'ar'];
 // On a live campaign these wait for the team; everything else (brand, logo, texts) changes at once.
 const PLAY_KEYS = ['game', 'locales', 'prizes', 'startDate', 'endDate'];
+// Game texts a client may replace, per language, with their longest length. The same keys and
+// limits are in each game page (TEXT_LIMITS). The legal consent line itself cannot be changed.
+const TEXT_LIMITS = { start: 24, formTitle: 40, formSub: 120, next: 24, won: 40, lost: 40, lostSub: 120, thanks: 40, thanksWon: 160, thanksLost: 160, marketing: 120 };
+// Relative luminance of #RRGGBB (WCAG), to keep page backgrounds light enough for dark text.
+const luminance = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
+  .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+  .reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
 const NOT_LAUNCHED = ['draft', 'submitted', 'changes_requested'];
 const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
 // Equal values, whatever the key order (Postgres jsonb stores keys in its own order).
@@ -105,6 +112,9 @@ function cleanSetup(s, { complete = false, today = null } = {}) {
     accent: color(b.accent, 'accent color must look like #FF7A6B'),
   };
   if (/[<>]/.test(out.brand.name)) throw bad('brand name cannot contain < or >');
+  // Optional page background: light, so the game's dark text stays readable on it.
+  out.brand.background = color(b.background, 'background color must look like #FFF8F3');
+  if (out.brand.background && luminance(out.brand.background) < 0.5) throw bad('choose a lighter background color, so text stays readable');
   need(out.brand.name.length >= 2, 'brand name is required');
   need(out.brand.color, 'brand color is required');
 
@@ -117,6 +127,29 @@ function cleanSetup(s, { complete = false, today = null } = {}) {
     return r;
   };
   out.intro = { title: per(it.title, 40, 'intro title'), text: per(it.text, 160, 'intro text') };
+
+  // Optional game texts per language (buttons, form, result and thank-you); empty means the game's own.
+  const tx = s.texts && typeof s.texts === 'object' && !Array.isArray(s.texts) ? s.texts : {};
+  out.texts = {};
+  for (const l of LOCALES) {
+    const o = tx[l] && typeof tx[l] === 'object' ? tx[l] : {};
+    const r = {};
+    for (const [k, max] of Object.entries(TEXT_LIMITS)) {
+      const v = opt(o[k], max, `the ${k} text must be up to ${max} characters`);
+      if (/[<>]/.test(v)) throw bad(`the ${k} text cannot contain < or >`);
+      if (v) r[k] = v;
+    }
+    out.texts[l] = r;
+  }
+
+  // Optional link to the client's own terms, per language: shown under the lead form.
+  const tu = s.termsUrl && typeof s.termsUrl === 'object' ? s.termsUrl : {};
+  out.termsUrl = {};
+  for (const l of LOCALES) {
+    const u = opt(tu[l], 300, 'the terms link must be up to 300 characters');
+    if (u && !/^https:\/\/[^\s<>"]{4,292}$/.test(u)) throw bad('the terms link must be a full https:// address');
+    out.termsUrl[l] = u;
+  }
 
   if (s.game != null && s.game !== '' && !GAMES.includes(s.game)) throw bad('unknown game');
   out.game = s.game || '';
@@ -417,9 +450,11 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
     if (!GAMES.includes(s.game) || !prizes.length) return null;
     return {
       id: r.id, gameId: s.game, locales,
-      brand: { name: b.name || r.company.slice(0, 60).replace(/[<>]/g, ''), color: b.color || '#FF7A6B', accent: b.accent || '#2B2340' },
+      brand: { name: b.name || r.company.slice(0, 60).replace(/[<>]/g, ''), color: b.color || '#FF7A6B', accent: b.accent || '#2B2340', background: b.background || '' },
       prizes,
       intro: s.intro || { title: { en: '', ar: '' }, text: { en: '', ar: '' } },
+      texts: s.texts || { en: {}, ar: {} },
+      termsUrl: s.termsUrl || { en: '', ar: '' },
       logo: logoPath(r),
     };
   }

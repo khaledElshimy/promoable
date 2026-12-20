@@ -235,3 +235,25 @@ for (const game of Object.keys(GAMES)) {
     }
   });
 }
+
+for (const game of Object.keys(GAMES)) {
+  test(`${game}: the voucher code stays on one line in a narrow frame`, { skip }, async () => {
+    const { ctx, page, errors } = await context(campaign(game), { width: 300, height: 700 });
+    try {
+      await page.goto(`${base}/${game}/?c=${ID}`);
+      await page.waitForSelector('#go');
+      await play(page, game);
+      const m = await page.evaluate(() => { const el = document.querySelector('.code'); const r = document.createRange(); r.selectNodeContents(el);
+        return { lines: r.getClientRects().length, fits: el.scrollWidth <= el.clientWidth, size: parseFloat(getComputedStyle(el).fontSize), text: el.textContent }; });
+      assert.equal(m.text, CODE);
+      assert.equal(m.lines, 1, 'one line');
+      assert.ok(m.fits, 'nothing cut off');
+      assert.ok(m.size >= 12, `still readable: ${m.size}px`);
+      await page.setViewportSize({ width: 480, height: 700 });
+      await page.waitForFunction(() => parseFloat(getComputedStyle(document.querySelector('.code')).fontSize) === 24);
+      assert.deepEqual(errors, []);
+    } finally {
+      await ctx.close();
+    }
+  });
+}

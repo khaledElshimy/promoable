@@ -343,24 +343,33 @@ const fill=own||WheelSkin.colors[i%5],ink=own?inkOn(own):WheelSkin.ink[i%5];
 h+=`<path d="M0 0L${x1} ${y1}A${R} ${R} 0 0 1 ${x2} ${y2}Z" fill="${fill}" stroke="#fff" stroke-width="2"/>`;
 const w=s.label[loc].split(" "),q=Math.ceil(w.length/2);
 const lines=w.length>2?[w.slice(0,q).join(" "),w.slice(q).join(" ")]:[s.label[loc]];
-h+=`<g transform="rotate(${(i+.5)*a})">`+(s.image?`<image href="${esc(s.image)}" x="-12" y="-47" width="24" height="24" preserveAspectRatio="xMidYMid meet"/>`:"")+`<text text-anchor="middle" font-size="9" font-weight="700" fill="${ink}">`+
-lines.map((l,j)=>`<tspan x="0" y="${-66+j*11}">${esc(l)}</tspan>`).join("")+`</text></g>`});
+const fs=loc==="ar"?10:9,lh=fs+2,top=-66,c=top-fs*.36+(lines.length-1)*lh/2;
+h+=`<g transform="rotate(${(i+.5)*a})" class="wl" data-a="${(i+.5)*a}">`+(s.image?`<image href="${esc(s.image)}" x="-12" y="-47" width="24" height="24" preserveAspectRatio="xMidYMid meet" data-c="-35"/>`:"")+`<text text-anchor="middle" font-size="${fs}" font-weight="700" fill="${ink}" data-c="${c}">`+
+lines.map((l,j)=>`<tspan x="0" y="${top+j*lh}">${esc(l)}</tspan>`).join("")+`</text></g>`});
 h+=`<circle r="14" fill="#fff" stroke="${WheelSkin.rim||WheelSkin.hub||"#6C5CE7"}" stroke-width="4"/>`;
-svg.innerHTML=h;
+svg.innerHTML=h;orient(svg);
 /* The brand's logo in the middle stays still while the wheel turns. */
 const wrap=svg.parentNode;if(wrap){wrap.querySelectorAll(".hub-logo").forEach(x=>x.remove());
 wrap.style.setProperty("--wheel-rim",WheelSkin.rim||"var(--text)");
 if(WheelSkin.logo){const im=picEl(WheelSkin.logo,"hub-logo");im.style.borderColor=WheelSkin.rim||WheelSkin.hub||"#6C5CE7";wrap.append(im)}}}
+/* Each label and picture upright where its slice is: one in the lower half would be upside down
+   (unreadable, above all in Arabic), so it turns half a turn about its own middle (which keeps its lines
+   in reading order). Done before the spin and again when the wheel stops, so the prize under the pointer reads upright. */
+function orient(svg){
+const m=/rotate\(([-\d.e]+)deg\)/.exec(svg.style.transform||""),rot=m?+m[1]:0;
+svg.querySelectorAll(".wl").forEach(g=>{
+const e=((+g.dataset.a+rot)%360+360)%360,up=e>90.5&&e<269.5;
+g.querySelectorAll("[data-c]").forEach(x=>{if(up)x.setAttribute("transform",`rotate(180 0 ${x.dataset.c})`);else x.removeAttribute("transform")})})}
 /* edge: no slice for this result (no prize, and no "try again" slice), so the wheel stops on a line between two slices. */
 function spinTo(svg,index,n,edge){
 const a=360/n;
 if(!svg.dataset.target)svg.dataset.target=edge?360*WheelRules.turns-index*a:360*WheelRules.turns-(index+.5)*a+(Math.random()-.5)*a*WheelRules.jitter;
 svg.style.transitionDuration=WheelRules.spinMs+"ms";
 const tf=`rotate(${svg.dataset.target}deg)`;
-if(reduced()||svg.style.transform===tf){svg.style.transition="none";svg.style.transform=tf;return new Promise(r=>setTimeout(r,50))}
+if(reduced()||svg.style.transform===tf){svg.style.transition="none";svg.style.transform=tf;return new Promise(r=>setTimeout(r,50)).then(()=>orient(svg))}
 svg.getBoundingClientRect();svg.style.transform=tf;
-return new Promise(r=>setTimeout(r,WheelRules.spinMs+150))}
-return{render,spinTo,visible}})();
+return new Promise(r=>setTimeout(r,WheelRules.spinMs+150)).then(()=>orient(svg))}
+return{render,spinTo,visible,orient}})();
 /* END MODULE 4 games/spin-the-wheel */
 
 /* MODULE 5 screens/shared.js (intro, lead form with consent, game, prize reveal, thank-you) */

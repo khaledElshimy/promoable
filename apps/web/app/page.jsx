@@ -77,7 +77,7 @@ export default function HomePage() {
 
       <section id="how">
         <h2>How it works</h2>
-        <p className="sub">Set up your campaign yourself in a few minutes. Our team checks every campaign before it goes live.</p>
+        <p className="sub">Set up your campaign yourself in a few minutes, preview it, and launch it when you are ready.</p>
         <HowSteps withFeatures={false} />
         <p className="more">
           <Link href="/how-it-works/">More about how it works</Link>

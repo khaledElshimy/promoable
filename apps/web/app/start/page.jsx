@@ -8,7 +8,7 @@ export default function StartPage() {
       <div>
         <span className="tag">Free to set up during the beta</span>
         <h1>Get started</h1>
-        <p className="lead">Create your account, then set up your campaign in five short steps. Our team checks every campaign before it goes live.</p>
+        <p className="lead">Create your account, then set up your campaign in five short steps and launch it yourself.</p>
         <ol className="book-steps">
           <li>Create your account</li>
           <li>Add your brand, game, prizes and dates</li>

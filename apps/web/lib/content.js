@@ -51,9 +51,9 @@ export const GAMES = [
 
 export const STEPS = [
   { n: 1, bg: '#FFE9E3', color: 'var(--coral)', title: 'Set up your campaign', text: 'Create an account, then add your brand colors, a game, your prizes and your dates.' },
-  { n: 2, bg: '#FFF3D6', title: 'We check and launch', text: 'Our team checks your prizes, odds and terms, then puts your game live.' },
+  { n: 2, bg: '#FFF3D6', title: 'Preview and launch', text: 'See your game as players will, then launch it yourself. It plays at once.' },
   { n: 3, bg: '#E4F7F1', title: 'Share it anywhere', text: 'You get a hosted link and a QR code for social, SMS, in-store and malls.' },
-  { n: 4, bg: '#EDE7FF', title: 'Track results', text: 'See plays, leads and prizes won in your dashboard. Export to CSV.' },
+  { n: 4, bg: '#EDE7FF', title: 'Get your results', text: 'Download your players and their codes any time, or get each result sent to your own server.' },
 ];
 
 export const FEATURES = [

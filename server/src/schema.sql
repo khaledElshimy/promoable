@@ -151,3 +151,13 @@ CREATE TABLE IF NOT EXISTS postbacks (
 );
 CREATE INDEX IF NOT EXISTS postbacks_due ON postbacks (next_at) WHERE status = 'pending';
 CREATE INDEX IF NOT EXISTS postbacks_campaign ON postbacks (campaign_id, created_at);
+
+-- Self-serve launch (20 Dec 2026): the client launches without a review. On a live campaign,
+-- changes to the game, prizes, chances, limits, dates or languages wait in "pending" for the team,
+-- while the game keeps playing with "setup". Status: draft, live, paused (submitted and
+-- changes_requested are older rows, which the client can launch).
+ALTER TABLE client_campaigns ADD COLUMN IF NOT EXISTS pending jsonb;
+ALTER TABLE client_campaigns ADD COLUMN IF NOT EXISTS pending_at timestamptz;
+ALTER TABLE client_campaigns ADD COLUMN IF NOT EXISTS pending_note text;   -- the team's reason when it turned a change down
+ALTER TABLE client_campaigns ADD COLUMN IF NOT EXISTS launched_at timestamptz;
+ALTER TABLE client_campaigns ADD COLUMN IF NOT EXISTS paused_by text;      -- client or team, while paused

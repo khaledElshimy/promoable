@@ -163,7 +163,7 @@ test('campaign setup: drafts save partial setups, only for their owner', { skip 
 
   assert.equal((await call('GET', `/client/campaigns/${c.body.id}`, undefined, { token: other })).status, 404, 'not visible to another client');
   assert.equal((await call('PUT', `/client/campaigns/${c.body.id}`, { setup: SETUP }, { token: other })).status, 404);
-  assert.equal((await call('POST', `/client/campaigns/${c.body.id}/submit`, undefined, { token: other })).status, 404);
+  assert.equal((await call('POST', `/client/campaigns/${c.body.id}/launch`, undefined, { token: other })).status, 404);
   const mine = await call('GET', '/me', undefined, { token });
   assert.deepEqual(mine.body.campaigns.map((x) => x.id), [c.body.id]);
   assert.deepEqual((await call('GET', '/me', undefined, { token: other })).body.campaigns, []);
@@ -190,62 +190,10 @@ test('campaign setup: bad values are refused', { skip }, async () => {
   }
 });
 
-test('review: incomplete setups cannot be sent; the team asks for changes, then puts it live', { skip }, async () => {
-  const token = await signedIn();
-  const id = (await call('POST', '/client/campaigns', { setup: { brand: { name: 'Brand Co' } } }, { token })).body.id;
-
-  const early = await call('POST', `/client/campaigns/${id}/submit`, undefined, { token });
-  assert.equal(early.status, 400);
-  assert.equal(early.body.error, 'brand color is required');
-  const missingAr = await call('PUT', `/client/campaigns/${id}`, { setup: Object.assign({}, SETUP, { prizes: [{ name: { en: 'Free coffee' }, chance: 10, dailyCap: 5 }] }) }, { token });
-  assert.equal(missingAr.status, 200, 'a draft may be missing the Arabic name');
-  assert.equal((await call('POST', `/client/campaigns/${id}/submit`, undefined, { token })).body.error, 'prize 1 needs a name in Arabic');
-
-  await call('PUT', `/client/campaigns/${id}`, { setup: SETUP }, { token });
-  const sent = await call('POST', `/client/campaigns/${id}/submit`, undefined, { token });
-  assert.equal(sent.status, 200);
-  assert.equal(sent.body.status, 'submitted');
-  assert.ok(sent.body.submittedAt);
-  assert.equal((await call('PUT', `/client/campaigns/${id}`, { setup: SETUP }, { token })).status, 409, 'locked while with the team');
-  assert.equal((await call('POST', `/client/campaigns/${id}/submit`, undefined, { token })).status, 409);
-
-  // The team's side, with the admin token.
-  assert.equal((await call('GET', '/admin/client-campaigns?status=submitted')).status, 401);
-  assert.equal((await call('GET', '/admin/client-campaigns?status=submitted', undefined, { token })).status, 401, 'a client token is not an admin token');
-  const list = await call('GET', '/admin/client-campaigns?status=submitted', undefined, { headers: { Authorization: 'Bearer ' + ADMIN } });
-  assert.equal(list.status, 200);
-  assert.equal(list.body.campaigns.length, 1);
-  assert.equal(list.body.campaigns[0].client.email, 'mona@brand.example');
-  assert.equal(list.body.campaigns[0].setup.game, 'scratch-card');
-
-  const review = (body) => call('POST', `/admin/client-campaigns/${id}/review`, body, { headers: { Authorization: 'Bearer ' + ADMIN } });
-  assert.equal((await review({ decision: 'changes_requested' })).body.error, 'say what to change in the note');
-  const changes = await review({ decision: 'changes_requested', note: 'Please send your logo and lower the coffee chance to 5%.' });
-  assert.equal(changes.status, 200);
-  const seen = (await call('GET', '/me', undefined, { token })).body.campaigns[0];
-  assert.equal(seen.status, 'changes_requested');
-  assert.equal(seen.reviewNote, 'Please send your logo and lower the coffee chance to 5%.');
-
-  const fixed = JSON.parse(JSON.stringify(SETUP)); fixed.prizes[0].chance = 5;
-  assert.equal((await call('PUT', `/client/campaigns/${id}`, { setup: fixed }, { token })).status, 200, 'editable again');
-  assert.equal((await call('POST', `/client/campaigns/${id}/submit`, undefined, { token })).body.status, 'submitted');
-
-  assert.equal((await review({ decision: 'live', link: 'http://insecure.example/x' })).body.error, 'link must be the https address of the live game', 'a link, when given, must be https');
-  const live = await review({ decision: 'live', link: 'https://khaledelshimy.github.io/promoable/play/scratch-card/' });
-  assert.equal(live.status, 200);
-  assert.equal(live.body.status, 'live');
-  assert.equal((await review({ decision: 'live', link: 'https://x.example/again' })).status, 409, 'only submitted campaigns are reviewed');
-
-  const done = (await call('GET', `/client/campaigns/${id}`, undefined, { token })).body;
-  assert.equal(done.status, 'live');
-  assert.equal(done.link, 'https://khaledelshimy.github.io/promoable/play/scratch-card/');
-  assert.equal((await call('PUT', `/client/campaigns/${id}`, { setup: SETUP }, { token })).status, 409, 'live campaigns are locked');
-});
-
-test('review: an end date that has passed cannot be sent', { skip }, async () => {
+test('launch: an end date that has passed cannot be launched', { skip }, async () => {
   const token = await signedIn();
   const id = (await call('POST', '/client/campaigns', { setup: Object.assign({}, SETUP, { startDate: '2026-12-01', endDate: '2026-12-18' }) }, { token })).body.id;
-  const r = await call('POST', `/client/campaigns/${id}/submit`, undefined, { token });
+  const r = await call('POST', `/client/campaigns/${id}/launch`, undefined, { token });
   assert.equal(r.status, 400);
   assert.equal(r.body.error, 'the end date has already passed');
 });
@@ -312,9 +260,9 @@ test('intro text: optional per language, length-checked, shown in the preview', 
   assert.equal(long2.body.error, 'intro text must be up to 160 characters');
   const tag = await call('PUT', `/client/campaigns/${id}`, { setup: { intro: { text: { en: '<script>' } } } }, { token });
   assert.equal(tag.body.error, 'intro text cannot contain < or >');
-  // Empty intro is fine for sending: the game's own text is used.
+  // Empty intro is fine for launching: the game's own text is used.
   await call('PUT', `/client/campaigns/${id}`, { setup: SETUP }, { token });
-  assert.equal((await call('POST', `/client/campaigns/${id}/submit`, {}, { token })).status, 200);
+  assert.equal((await call('POST', `/client/campaigns/${id}/launch`, {}, { token })).status, 200);
 });
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4f70000000049454e44ae426082', 'hex');
@@ -353,9 +301,10 @@ test('logo: PNG, JPEG or WebP up to 300 KB; served publicly with its real type; 
   assert.equal((await fetch(base + `/logo/${id}`)).status, 404);
 
   await call('PUT', `/client/campaigns/${id}/logo`, { dataUrl: dataUrl('image/png', PNG) }, { token });
-  await call('POST', `/client/campaigns/${id}/submit`, {}, { token });
-  const locked = await call('PUT', `/client/campaigns/${id}/logo`, { dataUrl: null }, { token });
-  assert.equal(locked.status, 409, 'not while with the team');
-  const admin = await call('GET', '/admin/client-campaigns?status=submitted', undefined, { headers: { Authorization: 'Bearer ' + ADMIN } });
+  await call('POST', `/client/campaigns/${id}/launch`, {}, { token });
+  const swapped = await call('PUT', `/client/campaigns/${id}/logo`, { dataUrl: dataUrl('image/png', PNG) }, { token });
+  assert.equal(swapped.status, 200, 'a live game can change its logo at once');
+  assert.equal((await call('GET', `/campaign/${id}`)).body.logo, swapped.body.logo);
+  const admin = await call('GET', '/admin/client-campaigns?status=live', undefined, { headers: { Authorization: 'Bearer ' + ADMIN } });
   assert.match(admin.body.campaigns[0].logo, new RegExp(`^/logo/${id}\\?v=\\d+$`), 'the team sees the logo link');
 });

@@ -102,6 +102,10 @@ ol.steps{list-style:none}
 .status.s-submitted{background:#FFF3D6;border-color:var(--sun)}
 .status.s-changes_requested{background:#FFE9E3;border-color:var(--coral)}
 .status.s-live{background:#E4F7F1;border-color:var(--mint)}
+.status.s-paused{background:#EEECF2;border-color:#B9B3C4}
+.status.s-draft{background:#fff}
+.banner.pending{background:#FFF8E6;border-color:#F3DFA6}
+.banner.pending h3{margin:0}
 .banner{display:grid;gap:8px;margin-bottom:16px}
 .banner p{color:var(--ink);font-size:15px;margin:0}
 .banner .status{justify-self:start}

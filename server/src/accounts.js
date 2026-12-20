@@ -7,14 +7,17 @@
 //   GET  /me                                   the client and their campaigns
 //   POST /client/campaigns                     new draft campaign
 //   GET  /client/campaigns/:id                 one campaign
-//   PUT  /client/campaigns/:id                 save the setup (draft or changes requested only)
-//   POST /client/campaigns/:id/submit          send for review (the setup must be complete)
+//   PUT  /client/campaigns/:id                 save the setup (once launched: brand, logo, texts at once; the rest waits for the team)
+//   POST /client/campaigns/:id/launch          the game plays for real at its link straight away (the setup must be complete)
+//   POST /client/campaigns/:id/pause, /resume  the client stops and restarts their game
+//   DELETE /client/campaigns/:id/pending       withdraw changes waiting for the team
 //   GET  /preview/:id                          public: brand, game and prizes for the preview link (no sign-in)
-//   GET  /admin/client-campaigns               ?status=submitted   (Authorization: Bearer ADMIN_TOKEN)
-//   POST /admin/client-campaigns/:id/review    { decision: "live" | "changes_requested", note, link }
+//   GET  /admin/client-campaigns               ?status=live, ?pending=1   (Authorization: Bearer ADMIN_TOKEN)
+//   POST /admin/client-campaigns/:id/review    { decision: approve_changes | reject_changes | pause | resume, note }
 //
-// Status: draft -> submitted -> live, or submitted -> changes_requested -> submitted again.
-// The team approves every campaign before players can reach it (beta rule, 19 Dec 2026).
+// Status: draft -> live <-> paused. Self-serve since 20 Dec 2026: the client launches without a
+// review. On a live campaign, changes to the game, languages, prizes, chances, limits or dates wait
+// for the team (players keep the current ones meanwhile); the team can also pause any campaign.
 //
 // Sign-in for the beta: email and password, stored as scrypt hashes. The website sends the token
 // it gets back as "Authorization: Bearer <token>" (not a cookie: the website and the API are on
@@ -32,6 +35,13 @@ const TOKEN_DAYS = 30;
 const MAX_CAMPAIGNS = 20;
 const GAMES = ['spin-the-wheel', 'scratch-card', 'card-flip', 'pick-a-gift-box'];
 const LOCALES = ['en', 'ar'];
+// On a live campaign these wait for the team; everything else (brand, logo, texts) changes at once.
+const PLAY_KEYS = ['game', 'locales', 'prizes', 'startDate', 'endDate'];
+const NOT_LAUNCHED = ['draft', 'submitted', 'changes_requested'];
+const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
+// Equal values, whatever the key order (Postgres jsonb stores keys in its own order).
+const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
+const same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 const DIGITS = { '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9' };
 const ID_CHARS = 'abcdefghijkmnpqrstuvwxyz23456789';
 
@@ -187,13 +197,16 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
   }
 
   // Every campaign column but the logo bytes, which only GET /logo/:id reads.
-  const COLS = 'id, client_id, status, setup, review_note, live_url, created_at, updated_at, submitted_at, reviewed_at, logo_type, logo_at';
+  const COLS = 'id, client_id, status, setup, review_note, live_url, created_at, updated_at, submitted_at, reviewed_at, logo_type, logo_at, pending, pending_at, pending_note, launched_at, paused_by';
   const CC = COLS.split(', ').map((c) => 'cc.' + c).join(', ');
   const logoPath = (c) => (c.logo_type ? `/logo/${c.id}?v=${new Date(c.logo_at).getTime()}` : null);
   const publicClient = (c) => ({ email: c.email, name: c.name, company: c.company });
   const publicCampaign = (c) => ({
     id: c.id, status: c.status, setup: c.setup, reviewNote: c.review_note || null, link: c.live_url || null, logo: logoPath(c),
-    createdAt: c.created_at, updatedAt: c.updated_at, submittedAt: c.submitted_at, reviewedAt: c.reviewed_at,
+    createdAt: c.created_at, updatedAt: c.updated_at, submittedAt: c.submitted_at, reviewedAt: c.reviewed_at, launchedAt: c.launched_at,
+    // Changes waiting for the team (game, languages, prizes, dates), the team's note when it
+    // turned the last ones down, and who paused the campaign.
+    pending: c.pending || null, pendingAt: c.pending_at, pendingNote: c.pending_note || null, pausedBy: c.status === 'paused' ? c.paused_by : null,
   });
 
   async function issueToken(clientId) {
@@ -292,29 +305,76 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
     return publicCampaign(await own(await clientOf(req), id));
   }
 
+  // Before launch: saves the draft as it is. Once launched (live or paused): the setup must be
+  // complete; brand, logo and texts change at once, and changes to the game, languages, prizes,
+  // chances, limits or dates wait in "pending" for the team, while players keep the current ones.
+  // Sending the current values again withdraws the pending ones.
   async function saveCampaign(req, id, body) {
     const c = await clientOf(req);
-    const setup = cleanSetup(body.setup);
+    const cur = await own(c, id);
+    const t = new Date(now());
+    if (NOT_LAUNCHED.includes(cur.status)) {
+      const setup = cleanSetup(body.setup);
+      const r = await db.query(
+        `UPDATE client_campaigns SET setup = $3, updated_at = $4
+         WHERE id = $1 AND client_id = $2 AND status IN ('draft', 'submitted', 'changes_requested') RETURNING ${COLS}`,
+        [id, c.id, setup, t]);
+      if (!r.rows[0]) throw fail(409, 'this campaign changed meanwhile, please reload');
+      return publicCampaign(r.rows[0]);
+    }
+    const next = cleanSetup(body.setup, { complete: true });
+    const play = pick(next, PLAY_KEYS), curPlay = pick(cur.setup, PLAY_KEYS);
+    const pending = same(play, curPlay) ? null : play;
+    if (pending) cleanSetup(next, { complete: true, today: cairoDate(now()) }); // new dates must not be over already
+    const setup = Object.assign({}, next, curPlay);
+    const pendingAt = !pending ? null : same(pending, cur.pending) ? cur.pending_at : t;
     const r = await db.query(
-      `UPDATE client_campaigns SET setup = $3, updated_at = $4
-       WHERE id = $1 AND client_id = $2 AND status IN ('draft', 'changes_requested') RETURNING ${COLS}`,
-      [id, c.id, setup, new Date(now())]);
-    if (r.rows[0]) return publicCampaign(r.rows[0]);
-    await own(c, id); // 404 if it is not theirs
-    throw fail(409, 'this campaign is with our team and cannot be changed now');
+      `UPDATE client_campaigns SET setup = $3, pending = $4, pending_at = $5,
+         pending_note = CASE WHEN $4::jsonb IS NULL OR $4::jsonb = pending THEN pending_note ELSE NULL END, updated_at = $6
+       WHERE id = $1 AND client_id = $2 AND status IN ('live', 'paused') RETURNING ${COLS}`,
+      [id, c.id, setup, pending, pendingAt, t]);
+    if (!r.rows[0]) throw fail(409, 'this campaign changed meanwhile, please reload');
+    if (pending && !same(pending, cur.pending)) log(`campaign ${id}: changes waiting for review`);
+    return publicCampaign(r.rows[0]);
   }
 
-  async function submitCampaign(req, id) {
+  async function withdrawPending(req, id) {
+    const c = await clientOf(req);
+    await own(c, id);
+    const r = await db.query(
+      `UPDATE client_campaigns SET pending = NULL, pending_at = NULL, updated_at = $3 WHERE id = $1 AND client_id = $2 RETURNING ${COLS}`,
+      [id, c.id, new Date(now())]);
+    return publicCampaign(r.rows[0]);
+  }
+
+  // The client launches: the game plays for real at its link straight away (no review).
+  async function launchCampaign(req, id) {
     const c = await clientOf(req);
     const cur = await own(c, id);
-    if (!['draft', 'changes_requested'].includes(cur.status)) throw fail(409, 'this campaign was already sent for review');
+    if (!NOT_LAUNCHED.includes(cur.status)) throw fail(409, 'this campaign is already launched');
     cleanSetup(cur.setup, { complete: true, today: cairoDate(now()) });
     const t = new Date(now());
     const r = await db.query(
-      `UPDATE client_campaigns SET status = 'submitted', submitted_at = $3, updated_at = $3
-       WHERE id = $1 AND client_id = $2 AND status IN ('draft', 'changes_requested') RETURNING ${COLS}`, [id, c.id, t]);
-    if (!r.rows[0]) throw fail(409, 'this campaign was already sent for review');
-    log(`campaign submitted ${id}`);
+      `UPDATE client_campaigns SET status = 'live', launched_at = $3, updated_at = $3, review_note = NULL
+       WHERE id = $1 AND client_id = $2 AND status IN ('draft', 'submitted', 'changes_requested') RETURNING ${COLS}`, [id, c.id, t]);
+    if (!r.rows[0]) throw fail(409, 'this campaign is already launched');
+    log(`campaign launched ${id}`);
+    return publicCampaign(r.rows[0]);
+  }
+
+  // The client pauses their live game (players see "not available") and resumes it. A campaign
+  // the team paused can only be resumed by the team.
+  async function pauseCampaign(req, id, pause) {
+    const c = await clientOf(req);
+    const cur = await own(c, id);
+    if (pause && cur.status !== 'live') throw fail(409, 'only a live game can be paused');
+    if (!pause && cur.status !== 'paused') throw fail(409, 'this game is not paused');
+    if (!pause && cur.paused_by === 'team') throw fail(409, 'our team paused this game; please contact us to restart it');
+    const r = await db.query(
+      `UPDATE client_campaigns SET status = $3, paused_by = $4, updated_at = $5 WHERE id = $1 AND client_id = $2 AND status = $6 RETURNING ${COLS}`,
+      [id, c.id, pause ? 'paused' : 'live', pause ? 'client' : null, new Date(now()), cur.status]);
+    if (!r.rows[0]) throw fail(409, 'this campaign changed meanwhile, please reload');
+    log(`campaign ${pause ? 'paused' : 'resumed'} by client ${id}`);
     return publicCampaign(r.rows[0]);
   }
 
@@ -333,11 +393,10 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
     }
     const r = await db.query(
       `UPDATE client_campaigns SET logo = $3, logo_type = $4, logo_at = $5, updated_at = $5
-       WHERE id = $1 AND client_id = $2 AND status IN ('draft', 'changes_requested') RETURNING ${COLS}`,
+       WHERE id = $1 AND client_id = $2 RETURNING ${COLS}`,
       [id, c.id, bytes, type, new Date(now())]);
-    if (r.rows[0]) return publicCampaign(r.rows[0]);
-    await own(c, id);
-    throw fail(409, 'this campaign is with our team and cannot be changed now');
+    if (r.rows[0]) return publicCampaign(r.rows[0]); // a live game shows the new logo at once
+    throw fail(404, 'campaign not found');
   }
 
   async function logo(id) {
@@ -419,45 +478,71 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
   // What the preview link shows: the setup as it is now (draft or not), never the client's details
   // or notes. Anyone with the link can open it; campaign ids are random (60 bits).
   // Prizes without a name or a chance are left out; at least one prize and a game are needed.
+  // A live campaign's preview shows its changes waiting for review, so the client sees them first.
   async function preview(id) {
     const r = await liveRow(id);
     if (!r) throw fail(404, 'campaign not found');
-    const p = shape(r);
+    const p = shape(r.pending ? Object.assign({}, r, { setup: Object.assign({}, r.setup, r.pending) }) : r);
     if (!p) throw fail(409, 'choose a game and add a prize with a name and a chance to preview it');
     return p;
   }
 
-  async function adminList(status) {
-    if (status && !['draft', 'submitted', 'changes_requested', 'live'].includes(status)) throw bad('unknown status');
+  // ?status=draft|live|paused|... and/or ?pending=1 for campaigns with changes waiting for review.
+  async function adminList(status, pending) {
+    if (status && !['draft', 'submitted', 'changes_requested', 'live', 'paused'].includes(status)) throw bad('unknown status');
     const rows = (await db.query(
       `SELECT ${CC}, c.email, c.name, c.company, c.phone FROM client_campaigns cc JOIN clients c ON c.id = cc.client_id
-       WHERE ($1::text IS NULL OR cc.status = $1) ORDER BY cc.submitted_at NULLS LAST, cc.created_at`, [status || null])).rows;
+       WHERE ($1::text IS NULL OR cc.status = $1) AND (NOT $2 OR cc.pending IS NOT NULL)
+       ORDER BY cc.pending_at NULLS LAST, cc.launched_at NULLS LAST, cc.created_at`, [status || null, !!pending])).rows;
     return { campaigns: rows.map((r) => Object.assign(publicCampaign(r), { client: { email: r.email, name: r.name, company: r.company, phone: r.phone } })) };
   }
 
+  // The team's actions on a client campaign:
+  //   approve_changes            the changes waiting for review reach players now
+  //   reject_changes  { note }   they are dropped; the client sees the note
+  //   pause           { note? }  players see "not available"; only the team can resume it
+  //   resume                     plays again
+  //   live, changes_requested    for older campaigns still "submitted" (before self-serve launch)
   async function adminReview(id, body) {
     const decision = body.decision;
-    if (!['live', 'changes_requested'].includes(decision)) throw bad('decision must be "live" or "changes_requested"');
+    const DECISIONS = ['approve_changes', 'reject_changes', 'pause', 'resume', 'live', 'changes_requested'];
+    if (!DECISIONS.includes(decision)) throw bad('decision must be one of ' + DECISIONS.join(', '));
     const note = body.note == null || body.note === '' ? null : text(body.note, 1, 1000, 'note must be up to 1000 characters');
-    if (decision === 'changes_requested' && !note) throw bad('say what to change in the note');
+    if ((decision === 'reject_changes' || decision === 'changes_requested') && !note) throw bad('say what to change in the note');
+    const cur = (await db.query(`SELECT ${COLS} FROM client_campaigns WHERE id = $1`, [id])).rows[0];
+    if (!cur) throw fail(404, 'campaign not found');
+    const t = new Date(now());
+    const go = async (sql, params, ok) => {
+      const r = await db.query(`UPDATE client_campaigns SET ${sql}, reviewed_at = $2, updated_at = $2 WHERE id = $1 AND ${ok} RETURNING ${COLS}`, [id, t].concat(params));
+      if (!r.rows[0]) throw fail(409, 'campaign changed meanwhile, please reload');
+      log(`campaign ${id}: ${decision} by the team`);
+      return publicCampaign(r.rows[0]);
+    };
+    if (decision === 'approve_changes' || decision === 'reject_changes') {
+      if (!cur.pending) throw fail(409, 'no changes are waiting for review');
+      if (decision === 'reject_changes') return go('pending = NULL, pending_at = NULL, pending_note = $3', [note, cur.pending], 'pending = $4');
+    }
+    if (decision === 'approve_changes') {
+      const setup = Object.assign({}, cur.setup, cur.pending);
+      return go('setup = $3, pending = NULL, pending_at = NULL, pending_note = NULL', [setup, cur.pending], 'pending = $4');
+    }
+    if (decision === 'pause') {
+      if (cur.status !== 'live') throw fail(409, `campaign is ${cur.status}, not live`);
+      return go("status = 'paused', paused_by = 'team', review_note = $3", [note], "status = 'live'");
+    }
+    if (decision === 'resume') {
+      if (cur.status !== 'paused') throw fail(409, `campaign is ${cur.status}, not paused`);
+      return go("status = 'live', paused_by = NULL, review_note = NULL", [], "status = 'paused'");
+    }
+    // Older flow, for a campaign sent for review before self-serve launch.
+    if (cur.status !== 'submitted') throw fail(409, `campaign is ${cur.status}, not submitted`);
     let link = null;
-    // The website shows the embed link (<play>/embed/?c=<id>) for a live campaign. A link given
-    // here replaces it, for a game the team hosts somewhere else.
     if (decision === 'live' && body.link != null && body.link !== '') {
       link = typeof body.link === 'string' ? body.link.trim() : '';
       if (!/^https:\/\/\S{4,500}$/.test(link)) throw bad('link must be the https address of the live game');
     }
-    const t = new Date(now());
-    const r = await db.query(
-      `UPDATE client_campaigns SET status = $2, review_note = $3, live_url = COALESCE($4, live_url), reviewed_at = $5, updated_at = $5
-       WHERE id = $1 AND status = 'submitted' RETURNING ${COLS}`, [id, decision, note, link, t]);
-    if (!r.rows[0]) {
-      const exists = (await db.query('SELECT status FROM client_campaigns WHERE id = $1', [id])).rows[0];
-      if (!exists) throw fail(404, 'campaign not found');
-      throw fail(409, `campaign is ${exists.status}, not submitted`);
-    }
-    log(`campaign reviewed ${id} ${decision}`);
-    return publicCampaign(r.rows[0]);
+    return go(`status = $3, review_note = $4, live_url = COALESCE($5, live_url), launched_at = CASE WHEN $3 = 'live' THEN $2 ELSE launched_at END`,
+      [decision, note, link], "status = 'submitted'");
   }
 
   // Routes for /auth/*, /me and /client/*. Returns null when the path is not one of them.
@@ -474,10 +559,13 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
     const lg = p.match(/^\/logo\/(cc_[a-z0-9]{12})$/);
     if (lg && m === 'GET') { const l = await logo(lg[1]); return [200, l.bytes, l.type]; }
     if (m === 'POST' && p === '/client/campaigns') return [201, await newCampaign(req, await readBody())];
-    const one = p.match(/^\/client\/campaigns\/(cc_[a-z0-9]{12})(\/submit)?$/);
+    const one = p.match(/^\/client\/campaigns\/(cc_[a-z0-9]{12})(\/launch|\/pause|\/resume|\/pending)?$/);
     if (one && !one[2] && m === 'GET') return [200, await getCampaign(req, one[1])];
     if (one && !one[2] && m === 'PUT') return [200, await saveCampaign(req, one[1], await readBody())];
-    if (one && one[2] && m === 'POST') return [200, await submitCampaign(req, one[1])];
+    if (one && one[2] === '/launch' && m === 'POST') return [200, await launchCampaign(req, one[1])];
+    if (one && one[2] === '/pause' && m === 'POST') return [200, await pauseCampaign(req, one[1], true)];
+    if (one && one[2] === '/resume' && m === 'POST') return [200, await pauseCampaign(req, one[1], false)];
+    if (one && one[2] === '/pending' && m === 'DELETE') return [200, await withdrawPending(req, one[1])];
     const lu = p.match(/^\/client\/campaigns\/(cc_[a-z0-9]{12})\/logo$/);
     if (lu && m === 'PUT') return [200, await saveLogo(req, lu[1], await readBody(LOGO_BODY))];
     return null;
@@ -485,7 +573,7 @@ function createAccounts({ db, now = Date.now, log = () => {}, ignoreDates = fals
 
   async function adminRoute(req, url, readBody) {
     const p = url.pathname, m = req.method;
-    if (m === 'GET' && p === '/admin/client-campaigns') return [200, await adminList(url.searchParams.get('status'))];
+    if (m === 'GET' && p === '/admin/client-campaigns') return [200, await adminList(url.searchParams.get('status'), url.searchParams.get('pending') === '1')];
     const one = p.match(/^\/admin\/client-campaigns\/(cc_[a-z0-9]{12})\/review$/);
     if (one && m === 'POST') return [200, await adminReview(one[1], await readBody())];
     return null;

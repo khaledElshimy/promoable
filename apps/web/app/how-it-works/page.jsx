@@ -6,7 +6,7 @@ export const metadata = { title: 'How it works' };
 
 const DETAILS = [
   { q: 'What do you need from us?', a: 'Your logo, brand colors, the campaign text, your prizes with how many of each, and the start and end dates.' },
-  { q: 'How long does setup take?', a: 'A few minutes to fill in. Our team then checks your campaign and puts it live, and we aim to do that within one working day.' },
+  { q: 'How long does setup take?', a: 'A few minutes to fill in. Preview it, then launch it yourself: it plays at once. Later changes to prizes, chances or dates are checked by our team first, usually within one working day.' },
   { q: 'How do players reach the game?', a: 'Every campaign gets its own hosted link and QR code. Share it on social, by SMS, in-store or in malls.' },
   { q: 'What do we get back?', a: 'A simple dashboard with plays, leads and prizes won, and a CSV export of your leads.' },
 ];

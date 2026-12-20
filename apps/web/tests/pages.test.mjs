@@ -10,9 +10,9 @@ const page = (p) => readFile(join(OUT, p, 'index.html'), 'utf8');
 
 const PAGES = [
   { path: '', title: 'Promoable | Branded mini-games for Egyptian brands', must: ['branded mini-game', 'Demo games', 'How it works', 'Clear pricing in EGP', 'Get started', 'Start your first campaign', 'PLACEHOLDER PRICES'] },
-  { path: 'how-it-works', title: 'How it works | Promoable', must: ['How it works', 'Get started', 'We check and launch', 'Track results', 'Leads with consent'] },
+  { path: 'how-it-works', title: 'How it works | Promoable', must: ['How it works', 'Get started', 'Preview and launch', 'Get your results', 'Leads with consent'] },
   { path: 'demo-games', title: 'Demo games | Promoable', must: ['Spin the Wheel', 'Scratch Card', 'Pick a Gift Box', 'Card Flip', 'Play the demo'] },
-  { path: 'start', title: 'Get started | Promoable', must: ['Get started', 'Create account', 'Sign in', 'Our team checks every campaign before it goes live'] },
+  { path: 'start', title: 'Get started | Promoable', must: ['Get started', 'Create account', 'Sign in', 'launch it yourself'] },
   { path: 'account', title: 'Your campaigns | Promoable', must: ['Loading your account'] },
 ];
 

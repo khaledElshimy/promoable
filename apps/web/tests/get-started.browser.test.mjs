@@ -14,6 +14,7 @@ import { createRequire } from 'node:module';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, '..', 'out');
+const PLAY = join(HERE, '..', '..', '..', 'web', 'play'); // the games, served at /play/ as on staging
 const SERVER = join(HERE, '..', '..', '..', 'server', 'src');
 const FAKE_API = 'https://api.invalid';
 const ADMIN = 'test-admin';
@@ -48,6 +49,12 @@ before(async () => {
   site = http.createServer(async (req, res) => {
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (p.endsWith('/')) p += 'index.html';
+    if (p.startsWith('/play/')) {
+      // The game pages, with the API address filled in as the staging deploy does (scripts/set-api-url.mjs).
+      try { let b = await readFile(join(PLAY, p.slice(6))); if (p.endsWith('.html')) b = b.toString('utf8').replace(/(\bapi|"api"):""/, `$1:"${apiBase}"`); res.writeHead(200, { 'content-type': MIME[extname(p)] || 'application/octet-stream' }); res.end(b); }
+      catch { res.writeHead(404); res.end('not found'); }
+      return;
+    }
     try { const b = await readFile(join(OUT, p)); res.writeHead(200, { 'content-type': MIME[extname(p)] || 'application/octet-stream' }); res.end(b); }
     catch { res.writeHead(404); res.end('not found'); }
   });
@@ -138,14 +145,21 @@ async function setUp(page, { images = false } = {}) {
     assert.equal(await page.getByLabel('Choose a gift box picture').count(), 0, 'only the chosen game\'s image');
   }
   await next(page);
+  // One language at a time: English first, then the Arabic boxes after switching.
   await page.getByLabel('Title in English', { exact: true }).fill('Win with Café Nile');
-  await page.getByLabel('Title in Arabic', { exact: true }).fill('اكسب مع كافيه النيل');
-  await page.getByLabel('Line under the title in Arabic').fill('محاولة واحدة لمشروب مجاني.');
   assert.equal(await page.getByLabel('Start button in English').getAttribute('placeholder'), 'Start', 'the game\'s own text is the hint');
   await page.getByLabel('Start button in English').fill('Play now');
+  await page.getByLabel('Terms link in English').fill('https://cafenile.example/terms');
+  assert.equal(await page.getByLabel('Start button in Arabic').count(), 0, 'only the chosen language shows');
+  await page.getByRole('radiogroup', { name: 'Text language' }).getByRole('radio', { name: 'العربية' }).click();
+  await page.getByLabel('Title in Arabic', { exact: true }).fill('اكسب مع كافيه النيل');
+  assert.equal(await page.getByLabel('Title in Arabic', { exact: true }).getAttribute('dir'), 'rtl');
+  await page.getByLabel('Line under the title in Arabic').fill('محاولة واحدة لمشروب مجاني.');
+  assert.equal(await page.getByLabel('Start button in Arabic').getAttribute('placeholder'), 'ابدأ');
   await page.getByLabel('Start button in Arabic').fill('العب الآن');
   await page.getByLabel('Thank-you line for winners in Arabic').fill('اعرض هذا الرمز في أي فرع.');
-  await page.getByLabel('Terms link in English').fill('https://cafenile.example/terms');
+  await page.getByRole('radiogroup', { name: 'Text language' }).getByRole('radio', { name: 'English' }).click();
+  assert.equal(await page.getByLabel('Title in English', { exact: true }).inputValue(), 'Win with Café Nile', 'switching keeps what was typed');
   await next(page);
   await page.getByRole('button', { name: 'Add a prize' }).click();
   await page.getByLabel('Name in English').fill('Free coffee');
@@ -267,9 +281,20 @@ test('a live game: the brand changes at once, a prize change waits for the team,
     const id = (await db.query('SELECT id FROM client_campaigns')).rows[0].id;
     const live = async () => (await fetch(apiBase + '/campaign/' + id)).json();
 
-    // The brand name: on the live game at once.
+    // The live preview beside the settings: the game, with the changes being typed, before they are saved.
+    const game = page.frameLocator('.live-preview iframe');
+    await game.locator('#go', { hasText: 'Play now' }).waitFor({ timeout: 20000 });
     await page.getByRole('button', { name: /1 Brand/ }).click();
     await page.getByLabel('Brand name, as players will see it').fill('Café Nile Zamalek');
+    await game.locator('#brand', { hasText: 'Café Nile Zamalek' }).waitFor();
+    assert.notEqual((await live()).brand.name, 'Café Nile Zamalek', 'not saved yet');
+    await page.getByRole('radiogroup', { name: 'Preview language' }).getByRole('radio', { name: 'العربية' }).click();
+    await game.locator('#go', { hasText: 'العب الآن' }).waitFor();
+    assert.equal(await game.locator('html').getAttribute('dir'), 'rtl');
+    await page.getByRole('radiogroup', { name: 'Preview language' }).getByRole('radio', { name: 'English' }).click();
+    await game.locator('#go', { hasText: 'Play now' }).waitFor();
+
+    // The brand name: on the live game at once.
     await next(page);
     await page.locator('p.msg.ok', { hasText: 'Your live game shows the changes now.' }).waitFor();
     assert.equal((await live()).brand.name, 'Café Nile Zamalek');

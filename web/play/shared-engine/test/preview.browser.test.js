@@ -416,3 +416,70 @@ test('images that cannot load, or links that are not campaign images, leave the 
     }
   }
 });
+
+// The account page's editor frames the preview and sends each change before it is saved.
+test('framed by the editor, the preview shows each change at once, in either language; others cannot change it', { skip }, async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 }, reducedMotion: 'reduce' });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  await page.route(API + '/**', (route) => {
+    const u = new URL(route.request().url());
+    const cors = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' };
+    if (u.pathname === '/preview/' + ID) return route.fulfill({ status: 409, headers: cors, body: '{"error":"no prize yet"}' });
+    if (u.pathname.startsWith('/image/')) return route.fulfill({ status: 200, headers: { 'Content-Type': 'image/png', 'Access-Control-Allow-Origin': '*' }, body: RED });
+    return route.fulfill({ status: 500, headers: cors, body: '{}' });
+  });
+  try {
+    await page.goto(base + '/scratch-card/test/');
+    await page.setContent(`<iframe id="f" src="${base}/scratch-card/?preview=${ID}" style="width:390px;height:800px"></iframe>
+      <script>window.ready = 0; addEventListener('message', (e) => { if (e.data && e.data.type === 'promoable:preview-ready') window.ready++; });</script>`);
+    await page.waitForFunction(() => window.ready === 1);
+    const frame = page.frameLocator('#f');
+    // The saved setup has no prize yet: the preview says what is missing.
+    await frame.locator('p.err').waitFor();
+    const send = (setup, locale) => page.evaluate(([s, l]) => document.getElementById('f').contentWindow.postMessage({ type: 'promoable:preview', setup: s, locale: l }, '*'), [setup, locale]);
+
+    await send(setup('scratch-card', { texts: { en: { start: 'Play now' } } }), 'en');
+    await frame.locator('#go', { hasText: 'Play now' }).waitFor();
+    assert.equal((await frame.locator('#brand').textContent()).trim(), 'Café Nile');
+
+    // A change: new colour, Arabic, a background; the removed English text goes back to the game's own.
+    await send(setup('scratch-card', { brand: { name: 'Café Nile', color: '#F5B841', accent: '#0B5D63' }, texts: { ar: { start: 'العب الآن' } }, images: { background: `/image/${ID}/background?v=2` } }), 'ar');
+    await frame.locator('#go', { hasText: 'العب الآن' }).waitFor();
+    const f = page.frames().find((x) => x.url().includes('preview='));
+    assert.equal(await f.evaluate(() => document.documentElement.dir), 'rtl');
+    assert.equal(await f.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--primary').trim()), '#F5B841');
+    assert.equal(await f.evaluate(() => document.body.classList.contains('bg-img')), true);
+    assert.equal(await f.evaluate(() => TEXT.en.start), 'Start', 'a removed text goes back to the default'); // eslint-disable-line no-undef
+
+    await send(setup('scratch-card'), 'en');
+    await frame.locator('#go', { hasText: 'Start' }).waitFor();
+    assert.equal(await f.evaluate(() => document.body.classList.contains('bg-img')), false, 'a removed image goes away');
+    assert.equal(await f.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--primary').trim()), '#0B5D63');
+
+    // Ignored: another campaign, another game, or a message from the page itself (not its parent).
+    await send(Object.assign(setup('scratch-card'), { id: 'cc_zzzzzzzzzzzz', brand: { name: 'Evil', color: '#000000', accent: '#000000' } }), 'en');
+    await send(Object.assign(setup('spin-the-wheel'), { brand: { name: 'Evil', color: '#000000', accent: '#000000' } }), 'en');
+    await f.evaluate((s) => window.postMessage({ type: 'promoable:preview', setup: s, locale: 'en' }, '*'), Object.assign(setup('scratch-card'), { brand: { name: 'Evil', color: '#000000', accent: '#000000' } }));
+    await page.waitForTimeout(300);
+    assert.equal((await frame.locator('#brand').textContent()).trim(), 'Café Nile');
+
+    // An unfinished setup says what is missing; the next good one plays again.
+    await send(setup('scratch-card', { prizes: [] }), 'en');
+    await frame.locator('p.err').waitFor();
+    await send(setup('scratch-card'), 'en');
+    await frame.locator('#go').click();
+    await frame.locator('#nm').fill('Test Player');
+    await frame.locator('#ph').fill('01012345678');
+    await frame.locator('#tc').check();
+    await frame.locator('form button[type=submit]').click();
+    await frame.locator('#all:not([disabled])').click();
+    await frame.locator('.code').waitFor({ timeout: 15000 });
+    assert.ok((await frame.locator('#app').textContent()).includes('Free karak'));
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});

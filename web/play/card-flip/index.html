@@ -39,7 +39,7 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border:1px solid var(--
 .chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin-block:12px}
 .chk input{margin-block-start:3px;width:18px;height:18px;flex:none;accent-color:var(--primary)}
 .err{color:var(--error);font-size:14px;min-height:20px;margin:8px 0}
-.code{font-family:Inter,monospace;font-size:24px;font-weight:700;letter-spacing:2px;border:2px dashed var(--prize);border-radius:var(--r-md);padding:12px;margin:8px 0 16px;direction:ltr;color:var(--text)}
+.code{font-family:Inter,monospace;font-size:24px;font-weight:700;letter-spacing:2px;white-space:nowrap;overflow:hidden;border:2px dashed var(--prize);border-radius:var(--r-md);padding:12px;margin:8px 0 16px;direction:ltr;color:var(--text)}
 .won{color:var(--success)}
 .pick{font:inherit;border:0;padding:0;background:none;cursor:pointer;color:inherit}
 .qa{display:none;width:100%;max-width:480px;padding:0 16px 24px;font-size:12px;color:var(--muted)}
@@ -349,9 +349,14 @@ const UI=(()=>{
 const t=k=>TEXT[I18N.locale][k];
 let current="intro",state={form:{name:"",phone:"",terms:false,marketing:false}};
 const card=html=>{const d=document.createElement("div");d.className="card";d.innerHTML=html;return d};
+/* The voucher code stays on one line: in a narrow frame its text gets smaller rather than wrapping. */
+function fitCode(){document.querySelectorAll("#app .code").forEach(el=>{el.style.fontSize="";el.style.letterSpacing="";
+let s=24;while(el.scrollWidth>el.clientWidth&&s>12){s-=1;el.style.fontSize=s+"px";el.style.letterSpacing=s<20?"1px":""}})}
+addEventListener("resize",fitCode);if(document.fonts)document.fonts.ready.then(fitCode);
 function show(name){
 current=name;const app=document.getElementById("app");app.innerHTML="";app.appendChild(S[name]());
 const h=app.querySelector("h1");if(h){h.tabIndex=-1;h.focus({preventScroll:true})}
+fitCode();
 tellHost(name)}
 /* Tells the page around the game (the client's site or app) which step the player is on, so it knows
    when it may close the game: "done" is true on the thank-you screen and on "already played". Closing

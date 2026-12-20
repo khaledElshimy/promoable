@@ -3,7 +3,7 @@
 // brand's server that receives Promoable's postbacks. No packages needed: node server.js
 //
 // Settings (environment):
-//   GAME_LINK         optional: one game link from the Promoable account page, e.g. https://…/play/embed/?c=cc_…
+//   GAME_LINK         optional: one game link from the Promoable account page, e.g. https://…/play/embed/?client=cl_…&game=scratch-card
 //                     Used only when ../brand/games.json (written by run/add-games.js) has no links.
 //   POSTBACK_SECRET   the signing secret from the same page; each campaign has its own, so with several
 //                     games put all of them here, separated by commas

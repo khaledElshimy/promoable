@@ -70,7 +70,9 @@ test('sign up: account created with a hashed password and a sign-in token', { sk
   const r = await call('POST', '/auth/signup', account({ marketing: true }));
   assert.equal(r.status, 201);
   assert.match(r.body.token, /^[A-Za-z0-9_-]{40,}$/);
-  assert.deepEqual(r.body.client, { email: 'mona@brand.example', name: 'Mona Client', company: 'Brand Co' });
+  const { publicId, ...rest } = r.body.client;
+  assert.deepEqual(rest, { email: 'mona@brand.example', name: 'Mona Client', company: 'Brand Co' });
+  assert.match(publicId, /^cl_[a-z0-9]{10}$/, 'the client id in their game links');
   const row = (await db.query('SELECT * FROM clients')).rows[0];
   assert.equal(row.phone, '+201001234567', 'Arabic digits and spaces are accepted');
   assert.equal(row.marketing, true);

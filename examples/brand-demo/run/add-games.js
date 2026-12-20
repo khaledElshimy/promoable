@@ -21,13 +21,17 @@ async function api(method, p, body) {
   if (!r.ok) throw new Error(`${method} ${p}: ${r.status} ${j.error || ''}`);
   return j;
 }
-// The website shows the same link: the play site's embed page with the campaign id.
-const linkOf = (cc) => cc.link || `${PLAY}embed/?c=${cc.id}`;
+// The website shows the same link as the account page: the client's id, then the game id.
+let publicId = null;
+const linkOf = (cc) => cc.link || `${PLAY}embed/?client=${publicId}&game=${cc.setup.game}`;
 const dataUrl = (file, type) => `data:${type};base64,` + fs.readFileSync(path.join(BRAND, file)).toString('base64');
 
 (async () => {
   const base = await api('GET', '/client/campaigns/' + s.id);
-  const mine = (await api('GET', '/me')).campaigns;
+  const me = await api('GET', '/me');
+  const mine = me.campaigns;
+  publicId = me.client.publicId;
+  if (!publicId) throw new Error('the API has no client id yet: deploy the client game links first');
   const links = fs.existsSync(OUTFILE) ? JSON.parse(fs.readFileSync(OUTFILE, 'utf8')).links : {};
   links[base.setup.game] = linkOf(base);
   for (const [game, g] of Object.entries(C.games)) {

@@ -235,7 +235,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop',
       assert.match(await page.locator('.review').textContent(), /plays for real at its link straight away/);
       await page.getByRole('button', { name: 'Launch game' }).click();
       await page.locator('.banner .status', { hasText: 'Live' }).waitFor();
-      assert.equal(await page.locator('p.msg.ok[role=status]').textContent(), 'Your game is live. Share the link below or embed it in your site.');
+      assert.equal(await page.locator('p.msg.ok[role=status]').textContent(), 'Your game is live. Open the link below in your website or app, or share it.');
 
       const row = (await db.query('SELECT * FROM client_campaigns')).rows[0];
       assert.equal(row.status, 'live');
@@ -247,16 +247,19 @@ for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop',
       assert.equal((await (await fetch(apiBase + '/campaign/' + row.id)).json()).brand.name, 'Café Nile');
       await page.reload();
       await page.locator('.banner .status', { hasText: 'Live' }).waitFor();
-      const embed = `${siteBase}/play/embed/?c=${row.id}`;
+      // One link per client and game: client id, then game id; no embed code to paste.
+      const pub = (await db.query('SELECT public_id FROM clients')).rows[0].public_id;
+      assert.match(pub, /^cl_[a-z0-9]{10}$/);
+      const embed = `${siteBase}/play/embed/?client=${pub}&game=scratch-card`;
+      assert.deepEqual(await (await fetch(`${apiBase}/link/${pub}/scratch-card`)).json(), { campaignId: row.id, gameId: 'scratch-card' });
       assert.equal(await page.getByRole('link', { name: 'Open your game' }).getAttribute('href'), embed);
       assert.equal(await page.getByRole('link', { name: 'Open in Arabic' }).getAttribute('href'), embed + '&locale=ar');
       assert.equal(await page.getByLabel('Game link').inputValue(), embed);
-      const code = await page.getByLabel('Embed code').inputValue();
-      assert.ok(code.startsWith(`<iframe src="${embed}" title="Café Nile game"`) && code.includes('allow="clipboard-write"'), code);
-      assert.ok(code.includes(`e.origin!=="${siteBase}"`) && code.includes('promoable:height'), 'the resize script only listens to the games');
-      await page.getByRole('button', { name: 'Copy embed code' }).click();
+      assert.equal(await page.getByLabel('Embed code').count(), 0);
+      assert.match(await page.locator('.live-box').textContent(), new RegExp(`client id, ${pub}, then the game id, scratch-card`));
+      await page.getByRole('button', { name: 'Copy link' }).click();
       await page.locator('.live-box .note[role=status]').filter({ hasText: /copied|Selected/ }).waitFor();
-      assert.match(await page.locator('.live-box .note[role=status]').textContent(), /^(Embed code copied\.|Selected: press Ctrl\+C or ⌘C to copy\.)$/);
+      assert.match(await page.locator('.live-box .note[role=status]').textContent(), /^(Link copied\.|Selected: press Ctrl\+C or ⌘C to copy\.)$/);
       const [tab] = await Promise.all([ctx.waitForEvent('page'), page.getByRole('button', { name: 'Preview in Arabic' }).click()]);
       await tab.waitForURL(/\/play\/scratch-card\/\?preview=cc_[a-z0-9]{12}&locale=ar$/);
       await tab.close();

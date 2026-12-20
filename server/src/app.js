@@ -10,6 +10,7 @@
 //   GET  /demo/slots, POST /demo/bookings, GET /admin/demo-bookings.csv   (book a demo, see demo.js; no longer on the website)
 //   /auth/*, /me, /client/*, /admin/client-campaigns   (client accounts and campaign setup, see accounts.js)
 //   GET  /preview/:id, /campaign/:id, /logo/:id         (public: preview, live embed link, logo; see accounts.js)
+//   GET  /link/:clientId/:gameId                       (public: the campaign a client's game link opens)
 //   GET  /client/campaigns/:id/leads.csv                (the signed-in client's own leads, any time)
 //   /client/campaigns/:id/postback*                     (server-to-server postback settings, see postback.js)
 
